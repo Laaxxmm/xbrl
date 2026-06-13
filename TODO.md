@@ -203,9 +203,29 @@ key for live LLM disambiguation.
   rule + regression case (Phase 7).
 
 ## Phase 7 — Pilot hardening (ongoing)
-- [ ] File 3–5 real clients; every V5.1 error becomes a permanent validator
-      rule + regression case. Then decide: Ind-AS taxonomy, multi-user,
-      Mac Mini/Ollama local matcher.
+Forward-path completion (autonomous, toward a real first filing):
+- [x] Company-master facts from profile.json (engine/profile.py +
+      data/profile_fields.json, DB-validated binding). Forward generation now
+      satisfies the 6 company-identity mandatory checks; a Syed profile.json is
+      committed. (13 Jun 2026; full suite 224 passed, 1 skipped.)
+- [ ] Directors / auditor / KMP facts via typed contexts (engine has typed
+      context generation; needs profile directors+auditor block + field
+      binding). 
+- [ ] Textblock facts from the auditor/director report DOCX (extraction/
+      docx_text.py exists; wire to the disclosure textblock elements).
+- [ ] Dimensional note schedules (PPE movement, share-capital classes,
+      related parties) so the forward path emits the full fact set.
+- [ ] Once the above land, forward generation (extraction→generate) produces a
+      complete instance that passes validators clean — not just the round-trip.
+
+Manual / gated on you:
+- [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
+      (Windows-only). Every V5.1 error → a permanent validator rule + regression
+      case. File 3–5 real clients.
+- [ ] Set ANTHROPIC_API_KEY + `pip install anthropic` to enable live LLM
+      disambiguation and unskip the matcher live eval.
+- [ ] Then decide: Ind-AS taxonomy, multi-user auth/billing, Mac Mini/Ollama
+      local matcher.
 
 ## Notes
 - Golden filing in data/golden/: `Syeds Modern Rice Mills Financials310325.xml`

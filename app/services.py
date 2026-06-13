@@ -10,6 +10,7 @@ the matcher only proposes element NAMES for human confirmation.
 """
 
 import os
+import json
 from dataclasses import dataclass, field, asdict
 from decimal import Decimal
 from typing import List, Optional
@@ -150,8 +151,19 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db) -> di
     rp = reporting_period_from_fy(fy)
     contexts = generate_base_contexts(rp, cin)
     units = standard_units()
-    result = extract_statements(xlsx_path)
     facts, unmapped = [], 0
+
+    # company-master facts from the client profile (CIN, name, dates, ...)
+    prof_path = os.path.join(memory.dir, "profile.json")
+    if os.path.exists(prof_path):
+        from engine.profile import company_facts
+        with open(prof_path, encoding="utf-8") as f:
+            profile = json.load(f)
+        profile.setdefault("reporting_start_date", rp.cy_start.isoformat())
+        profile.setdefault("reporting_end_date", rp.cy_end.isoformat())
+        facts.extend(company_facts(profile, db))
+
+    result = extract_statements(xlsx_path)
     for li in result.with_values():
         element = memory.element_for(li.label)
         if element is None:

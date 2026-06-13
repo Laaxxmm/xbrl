@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "taxonomy": "C&I Taxonomy 2016",
+  "description": "Binding of client profile fields to taxonomy elements for the company-master facts that come from profile.json (not the financials). Every element is validated against taxonomy.db at load (fail closed). Values live in data/clients/<CIN>/profile.json; reporting-period dates are injected from the filing's reporting period.",
+  "company_identity": [
+    {"field": "cin", "element": "CorporateIdentityNumber"},
+    {"field": "name", "element": "NameOfCompany"},
+    {"field": "registered_office", "element": "AddressOfRegisteredOfficeOfCompany"},
+    {"field": "pan", "element": "PermanentAccountNumberOfEntity"},
+    {"field": "listed", "element": "WhetherCompanyIsListedCompany"},
+    {"field": "registration_date", "element": "RegistrationDate"},
+    {"field": "industry_type", "element": "TypeOfIndustry"},
+    {"field": "nature_of_report", "element": "NatureOfReportStandaloneConsolidated"},
+    {"field": "presentation_currency", "element": "DescriptionOfPresentationCurrency"},
+    {"field": "level_of_rounding", "element": "LevelOfRoundingUsedInFinancialStatements"},
+    {"field": "number_of_employees", "element": "NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear"},
+    {"field": "reporting_start_date", "element": "DateOfStartOfReportingPeriod"},
+    {"field": "reporting_end_date", "element": "DateOfEndOfReportingPeriod"}
+  ]
+}
