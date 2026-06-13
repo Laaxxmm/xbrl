@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Review & confirm{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Review &amp; confirm</h1>
+  <p class="muted">Left is the line item as it reads in your accounts (with its
+  source cell). Right is the proposed MCA element — change it from the list if
+  needed, then confirm. <strong>{{ confirmed }}</strong> of {{ total }} confirmed.</p>
+  <p>
+    <span class="badge green">Green</span> auto-folded &nbsp;
+    <span class="badge amber">Amber</span> look at this &nbsp;
+    <span class="badge red">Red</span> you must decide
+  </p>
+</div>
+
+{% for title, scode, rows in sections %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  <table>
+    <tr>
+      <th style="width:34%">Line item</th>
+      <th class="num">Current yr</th><th class="num">Prev yr</th>
+      <th style="width:30%">MCA element</th>
+      <th>Confidence</th><th>Status</th>
+    </tr>
+    {% for r in rows %}
+    {% set rid = "st-" ~ scode ~ "-" ~ loop.index %}
+    <tr>
+      <td>
+        {{ r.label }}
+        <div class="src">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
+        {% if r.confidence != 'green' and r.reasons %}
+          <div class="flag">⚠ {{ r.reasons | join('; ') }}</div>
+        {% endif %}
+      </td>
+      <td class="num">{{ r.cy_value or '' }}</td>
+      <td class="num">{{ r.py_value or '' }}</td>
+      <td>
+        <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
+              hx-swap="innerHTML">
+          <input type="hidden" name="label" value="{{ r.label }}">
+          <input type="hidden" name="confidence" value="{{ r.confidence }}">
+          {% if r.candidates %}
+          <select name="element">
+            {% for c in r.candidates %}
+              <option value="{{ c.element }}"
+                {% if (r.confirmed_element or r.proposed_element) == c.element %}selected{% endif %}>
+                {{ c.label or c.element }}
+              </option>
+            {% endfor %}
+          </select>
+          <button class="btn" type="submit" style="margin-top:6px">Confirm</button>
+          {% else %}
+          <span class="muted">No candidate — manual search needed</span>
+          {% endif %}
+        </form>
+      </td>
+      <td><span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span></td>
+      <td id="{{ rid }}">
+        {% if r.confirmed_element %}
+          <span class="badge green">✓ {{ r.confirmed_element }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+{% endfor %}
+
+<div class="card">
+  <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+</div>
+{% endblock %}

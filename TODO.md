@@ -170,14 +170,42 @@ line items are extracted; note schedules feed Phase 6's full filing flow.
 taxonomy.db, semantic from DB metadata. Findings are machine-readable
 (code + plain-English message) for Phase 6's jump-to-fix UI.
 
-## Phase 6 — Flask wizard  ← NEXT
-- [ ] Not started. Six-step wizard per PRD 1.4; Step 4 (review/confirm) gets the
-      design effort. Wire extraction → matcher → engine → validators end-to-end;
-      audit log on every confirm. Accept via Loop D E2E + a real filing through
-      MCA V5.1 on the ThinkPad.
+## Phase 6 — Flask wizard  ✅ DONE (autonomous part) (13 Jun 2026)
+- [x] app factory + app/db.py — SQLite app DB (clients, filings, audit_log)
+- [x] app/services.py — extraction→matcher→review; confirm→memory+audit;
+      generate (forward-from-confirmed + round-trip-from-instance) + validators
+- [x] app/routes.py + Jinja2 templates — six steps, HTMX + Alpine via CDN
+- [x] Step 4 review/confirm: two-column, green/amber/red badges, constrained
+      element dropdown, inline semantic flags, grouped by statement
+- [x] tests/test_services.py (7) + tests/test_wizard.py (Loop D, 2)
+- [x] Full suite: 220 passed, 1 skipped (live LLM)
 
-## Phase 7 — Pilot hardening
-- [ ] Not started
+**Loop D acceptance (Flask test client, six steps, golden client):**
+- Review screen shows mapping rows grouped by statement, with confidence and a
+  constrained element dropdown.
+- Confirm persists to per-client mappings.json AND writes an audit_log row
+  with full provenance (source/confidence/model/prompt_hash/confirmed_by).
+- Generate (round-trip path from the uploaded complete instance) → validators
+  **clean** and the produced XML **diffs CLEAN against the golden**.
+- Forward generation from only the confirmed primary line items is **fail
+  closed**: blocks on missing mandatory facts (no "generate anyway" path).
+
+**Offline by default:** without ANTHROPIC_API_KEY the wizard uses a
+deterministic retrieval-#1 matcher (confidence computed identically); set the
+key for live LLM disambiguation.
+
+**Remaining for a real first filing (the non-autonomous gate):**
+- Wire note/dimensional + company-identity + directors/auditor facts so the
+  FORWARD path (extraction→generate) produces a complete instance, not just
+  primaries. Today the clean full-filing generation is the round-trip path.
+- Run a generated XML through **MCA Validation Tool V5.1 on the ThinkPad**
+  (Windows-only; can't run in the loop). Every V5.1 error → a new validator
+  rule + regression case (Phase 7).
+
+## Phase 7 — Pilot hardening (ongoing)
+- [ ] File 3–5 real clients; every V5.1 error becomes a permanent validator
+      rule + regression case. Then decide: Ind-AS taxonomy, multi-user,
+      Mac Mini/Ollama local matcher.
 
 ## Notes
 - Golden filing in data/golden/: `Syeds Modern Rice Mills Financials310325.xml`

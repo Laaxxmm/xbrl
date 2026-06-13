@@ -1,6 +1,10 @@
-# xbrl-cs-tool runtime + test deps. Phases add to this as modules land
-# (HANDOFF Section 3 fixes the full stack: openpyxl/pdfplumber/PyMuPDF/
-# python-docx for Phase 4, Flask/Jinja2/WeasyPrint for Phase 6).
+# xbrl-cs-tool runtime + test deps.
 lxml>=5.0          # taxonomy + instance XML (Phase 1/3)
 anthropic>=0.40    # matcher classifier (Phase 2); reads ANTHROPIC_API_KEY from .env
+openpyxl>=3.1      # Excel extraction (Phase 4)
+pdfplumber>=0.11   # PDF table extraction (Phase 4)
+python-docx>=1.1   # auditor/director report text (Phase 4)
+Flask>=3.0         # wizard (Phase 6); HTMX + Alpine via CDN, no build step
 pytest>=8.0        # test + regression backbone
+# WeasyPrint (HTML->PDF preview) is optional; install with system libs when
+# the PDF preview is needed. The wizard renders an HTML preview without it.

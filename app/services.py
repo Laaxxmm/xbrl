@@ -1,0 +1,203 @@
+"""
+Wizard pipeline orchestration — ties the real Phase 1-5 components together:
+
+  extraction (Phase 4) -> matcher (Phase 2) -> review rows
+  confirm -> per-client mapping memory + audit log (Guardrail 8)
+  generate -> engine (Phase 3) -> validators (Phase 5)
+
+No numbers pass through the LLM (rule 5): extraction is deterministic;
+the matcher only proposes element NAMES for human confirmation.
+"""
+
+import os
+from dataclasses import dataclass, field, asdict
+from decimal import Decimal
+from typing import List, Optional
+
+from datetime import date
+
+from extraction.excel import extract_statements
+from matcher.match import Matcher
+from matcher.classify import Classifier
+from matcher.memory import ClientMemory
+from engine.load import parse_instance
+from engine.instance import InstanceBuilder
+from engine.facts import Fact, standard_units, derive_unit
+from engine.contexts import ReportingPeriod, generate_base_contexts
+from validators import validate_all
+
+# statement display order for the review screen
+SECTION_ORDER = {"BS": 0, "PL": 1, "CFS": 2}
+SECTION_TITLE = {"BS": "Balance Sheet", "PL": "Statement of Profit & Loss",
+                 "CFS": "Cash Flow Statement"}
+
+
+@dataclass
+class ReviewRow:
+    label: str                       # as it reads in the accounts
+    section: str
+    cy_value: Optional[Decimal]
+    py_value: Optional[Decimal]
+    source: str                      # e.g. "BS!E13"
+    proposed_element: Optional[str]
+    confidence: str                  # green | amber | red
+    reasons: List[str] = field(default_factory=list)
+    candidates: List[dict] = field(default_factory=list)  # {element,label}
+    note_ref: Optional[str] = None
+    prompt_hash: Optional[str] = None
+    model: Optional[str] = None
+
+
+def make_matcher(db, memory=None) -> Matcher:
+    """Real LLM matcher when ANTHROPIC_API_KEY is set; otherwise a
+    deterministic retrieval-only matcher (propose retrieval #1) so the wizard
+    and Loop D run offline. Confidence is computed identically either way."""
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return Matcher(db, memory=memory)
+    top1 = Classifier(decide_fn=lambda prompt: '{"choice": 0}')
+    return Matcher(db, classifier=top1, memory=memory)
+
+
+def _src(ref) -> str:
+    if ref is None:
+        return ""
+    if ref.cell:
+        return f"{ref.sheet}!{ref.cell}"
+    if ref.page:
+        return f"p.{ref.page}"
+    return ref.document
+
+
+def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[ReviewRow]:
+    """Extract primary statements and propose an element for each valued line
+    item. Returns review rows ordered by statement."""
+    matcher = matcher or make_matcher(db, memory)
+    result = extract_statements(xlsx_path)
+    rows = []
+    for li in result.with_values():
+        m = matcher.match(li.label)
+        rows.append(ReviewRow(
+            label=li.label, section=li.section,
+            cy_value=li.cy_value, py_value=li.py_value,
+            source=_src(li.cy_source or li.py_source),
+            proposed_element=m.element,
+            confidence=m.confidence.level,
+            reasons=m.confidence.reasons,
+            candidates=[{"element": c.element, "label": c.standard_label}
+                        for c in m.candidates[:8]],
+            note_ref=li.note_ref,
+            prompt_hash=m.provenance.get("prompt_hash"),
+            model=m.provenance.get("model")))
+    rows.sort(key=lambda r: (SECTION_ORDER.get(r.section, 99), r.label))
+    return rows
+
+
+def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
+                    confirmed_by: str, source: str = "manual",
+                    confidence: str = None, model: str = None,
+                    prompt_hash: str = None, app_con=None, cin=None, fy=None):
+    """Persist a confirmed mapping (memory) and record it in the audit log."""
+    rec = memory.confirm(label, element, source=source, confidence=confidence,
+                         model=model, prompt_hash=prompt_hash,
+                         confirmed_by=confirmed_by)
+    if app_con is not None:
+        from app import db as appdb
+        appdb.log_audit(app_con, cin, fy, "confirm", label=label,
+                        element=element, source=source, confidence=confidence,
+                        model=model, prompt_hash=prompt_hash,
+                        confirmed_by=confirmed_by)
+    return rec
+
+
+def generate_from_instance(xml_path: str, db) -> dict:
+    """Round-trip path (also used to regenerate from last year's XML): parse a
+    complete instance, re-emit through the DB-verified engine, and validate."""
+    cin, contexts, units, facts = parse_instance(xml_path)
+    builder = InstanceBuilder(db)
+    xml = builder.to_bytes(cin, contexts, units, facts)
+    report = validate_all(facts, contexts, db)
+    return {"cin": cin, "xml": xml, "report": report,
+            "fact_count": len(facts), "context_count": len(contexts)}
+
+
+def rows_to_dicts(rows: List[ReviewRow]) -> list:
+    """JSON-serializable review rows (Decimals -> str) for caching/render."""
+    out = []
+    for r in rows:
+        d = asdict(r)
+        d["cy_value"] = str(r.cy_value) if r.cy_value is not None else None
+        d["py_value"] = str(r.py_value) if r.py_value is not None else None
+        out.append(d)
+    return out
+
+
+def reporting_period_from_fy(fy: str) -> ReportingPeriod:
+    """'2024-25' -> Indian FY periods (Apr 1 .. Mar 31)."""
+    start_year = int(fy.split("-")[0])
+    cy_start, cy_end = date(start_year, 4, 1), date(start_year + 1, 3, 31)
+    py_start, py_end = date(start_year - 1, 4, 1), date(start_year, 3, 31)
+    ppy_end = date(start_year - 1, 3, 31)
+    return ReportingPeriod(cy_start, cy_end, py_start, py_end, ppy_end)
+
+
+def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db) -> dict:
+    """Forward path: build an instance from the CONFIRMED (label -> element)
+    mappings + extracted values, then validate. Only confirmed primary line
+    items become facts (fail closed — Guardrail 7: unmapped items are not
+    emitted), so the validator report typically still flags missing mandatory
+    company-identity facts until the rest of the filing is captured. Returns
+    the emitted XML, the report, and the count of unmapped valued rows."""
+    rp = reporting_period_from_fy(fy)
+    contexts = generate_base_contexts(rp, cin)
+    units = standard_units()
+    result = extract_statements(xlsx_path)
+    facts, unmapped = [], 0
+    for li in result.with_values():
+        element = memory.element_for(li.label)
+        if element is None:
+            unmapped += 1
+            continue
+        e = db.element(element)
+        if e is None:
+            continue
+        instant = e["period_type"] == "instant"
+        unit_id, decimals = derive_unit(e["data_type"])
+        if li.cy_value is not None:
+            facts.append(Fact(element=element,
+                              context_id="I_CY" if instant else "D_CY",
+                              value=str(li.cy_value), unit_id=unit_id,
+                              decimals=decimals))
+        if li.py_value is not None:
+            facts.append(Fact(element=element,
+                              context_id="I_PY" if instant else "D_PY",
+                              value=str(li.py_value), unit_id=unit_id,
+                              decimals=decimals))
+    builder = InstanceBuilder(db)
+    xml = builder.to_bytes(cin, contexts, units, facts)
+    report = validate_all(facts, contexts, db)
+    return {"cin": cin, "xml": xml, "report": report,
+            "fact_count": len(facts), "unmapped": unmapped}
+
+
+def preview_html(rows: List[ReviewRow]) -> str:
+    """Minimal human-readable preview of the proposed mappings, grouped by
+    statement (WeasyPrint renders this to PDF when available)."""
+    parts = ["<html><head><meta charset='utf-8'><style>"
+             "table{border-collapse:collapse;width:100%}"
+             "td,th{border:1px solid #ccc;padding:4px;font:13px sans-serif}"
+             "h2{font:600 16px sans-serif}</style></head><body>"]
+    by_section = {}
+    for r in rows:
+        by_section.setdefault(r.section, []).append(r)
+    for section in sorted(by_section, key=lambda s: SECTION_ORDER.get(s, 99)):
+        parts.append(f"<h2>{SECTION_TITLE.get(section, section)}</h2><table>")
+        parts.append("<tr><th>Line item</th><th>Element</th>"
+                     "<th>Current year</th><th>Previous year</th></tr>")
+        for r in by_section[section]:
+            parts.append(
+                f"<tr><td>{r.label}</td><td>{r.proposed_element or ''}</td>"
+                f"<td>{r.cy_value if r.cy_value is not None else ''}</td>"
+                f"<td>{r.py_value if r.py_value is not None else ''}</td></tr>")
+        parts.append("</table>")
+    parts.append("</body></html>")
+    return "".join(parts)

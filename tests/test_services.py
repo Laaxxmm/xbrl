@@ -1,0 +1,99 @@
+"""Tests for the wizard pipeline services (app/services.py) + app DB."""
+
+import os
+
+import pytest
+
+from app import db as appdb
+from app.services import (process_filing, confirm_mapping,
+                          generate_from_instance, preview_html, make_matcher)
+from matcher.memory import ClientMemory
+from tests.regression.diff_instances import diff_instances
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CIN = "U51909KA2021PTC153732"
+FY = "2024-25"
+XLSX = os.path.join(REPO_ROOT, "data", "clients", CIN, "filings", FY,
+                    "source", "Syeds Modern rice mill Final FS FY 24-25 V7.xlsx")
+GOLDEN = os.path.join(REPO_ROOT, "data", "golden",
+                      "Syeds Modern Rice Mills Financials310325.xml")
+
+
+# ---------------------------------------------------------------- app DB
+def test_app_db_clients_filings_audit(tmp_path):
+    con = appdb.connect(str(tmp_path / "app.db"))
+    appdb.init_db(con)
+    appdb.upsert_client(con, CIN, "Syeds Modern Rice Mills", "C&I")
+    assert appdb.get_client(con, CIN)["name"].startswith("Syeds")
+    f = appdb.start_filing(con, CIN, FY)
+    assert f["status"] == "started"
+    appdb.log_audit(con, CIN, FY, "confirm", label="Share capital",
+                    element="ShareCapital", source="manual", confirmed_by="laxman")
+    log = appdb.audit_for(con, CIN, FY)
+    assert len(log) == 1 and log[0]["element"] == "ShareCapital"
+
+
+# ---------------------------------------------------------------- process
+@pytest.fixture(scope="module")
+def rows(db):
+    return process_filing(XLSX, db)
+
+
+def test_process_filing_returns_review_rows(rows):
+    assert len(rows) > 20
+    sections = {r.section for r in rows}
+    assert {"BS", "PL", "CFS"} <= sections
+    # statement ordering: all BS rows before PL before CFS
+    order = [r.section for r in rows]
+    assert order == sorted(order, key=lambda s: {"BS": 0, "PL": 1, "CFS": 2}[s])
+
+
+def test_review_rows_have_confidence_and_candidates(rows, db):
+    for r in rows:
+        assert r.confidence in {"green", "amber", "red"}
+        assert "!" in r.source              # e.g. "BS!E13"
+        if r.proposed_element:
+            assert db.element(r.proposed_element) is not None
+            assert r.candidates                      # constrained dropdown
+            for c in r.candidates:
+                assert db.element(c["element"]) is not None
+
+
+def test_share_capital_row_proposes_sharecapital(rows):
+    sc = next((r for r in rows if r.section == "BS"
+               and "share capital" in r.label.lower()), None)
+    assert sc is not None
+    cand_elements = {c["element"] for c in sc.candidates}
+    assert "ShareCapital" in cand_elements      # present in the constrained list
+
+
+# ---------------------------------------------------------------- confirm
+def test_confirm_persists_to_memory_and_audit(tmp_path, db):
+    con = appdb.connect(str(tmp_path / "app.db"))
+    appdb.init_db(con)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    confirm_mapping(mem, "Share capital", "ShareCapital", confirmed_by="laxman",
+                    source="manual", confidence="green", app_con=con,
+                    cin=CIN, fy=FY)
+    # memory persisted
+    mem2 = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    assert mem2.element_for("Share capital") == "ShareCapital"
+    # audit row with provenance
+    log = appdb.audit_for(con, CIN, FY)
+    assert log and log[0]["confirmed_by"] == "laxman"
+    assert log[0]["confidence"] == "green"
+
+
+# ---------------------------------------------------------------- generate
+def test_generate_from_instance_clean_and_round_trips(db, tmp_path):
+    out = generate_from_instance(GOLDEN, db)
+    assert out["report"].is_clean, out["report"].summary()
+    assert out["fact_count"] > 1500
+    p = tmp_path / "regen.xml"
+    p.write_bytes(out["xml"])
+    assert diff_instances(GOLDEN, str(p)).clean
+
+
+def test_preview_html(rows):
+    html = preview_html(rows)
+    assert "Balance Sheet" in html and "<table>" in html

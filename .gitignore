@@ -6,3 +6,9 @@ venv/
 .venv/
 .claude/settings.local.json
 .playwright-mcp/
+
+# wizard runtime artifacts (the app DB + per-filing working files)
+data/app.db
+data/clients/**/filings/**/uploads/
+data/clients/**/filings/**/review.json
+data/clients/**/filings/**/generated.xml

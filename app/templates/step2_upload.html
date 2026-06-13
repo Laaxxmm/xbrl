@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Upload documents{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Upload documents</h1>
+  <p class="muted">Audited financials are required (Excel — the reliable fast
+  path). Reports and last year's XBRL are optional.</p>
+  {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
+  <form method="post" enctype="multipart/form-data" action="{{ url_for('wizard.upload') }}">
+    <label>Audited financials (Excel) <span class="muted">— required</span></label>
+    <input type="file" name="financials" accept=".xlsx,.xls">
+    <label>Director's report (Word) <span class="muted">— optional</span></label>
+    <input type="file" name="directors_report" accept=".docx">
+    <label>Auditor's report (Word) <span class="muted">— optional</span></label>
+    <input type="file" name="auditors_report" accept=".docx">
+    <label>Last year's XBRL (XML) <span class="muted">— optional, speeds up mapping</span></label>
+    <input type="file" name="last_year_xml" accept=".xml">
+    <p style="margin-top:18px"><button class="btn" type="submit">Continue →</button></p>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Final gate{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Final gate — MCA Validation Tool V5.1</h1>
+  <p class="muted">This step is non-negotiable on every filing and runs on
+  Windows, so it can't be automated here.</p>
+  <ol>
+    <li>Download the generated XML on the previous step.</li>
+    <li>Open the <strong>MCA XBRL Validation Tool V5.1</strong> on the Windows machine.</li>
+    <li>Load the XML and run validation.</li>
+    <li>If it reports any structural error, note it — every V5.1 error becomes a
+        permanent validator rule here so it can never recur silently.</li>
+    <li>On a clean pass, proceed to upload on the MCA portal.</li>
+  </ol>
+  <p><a class="btn secondary" href="{{ url_for('wizard.download') }}">Download XML again</a></p>
+</div>
+{% endblock %}
