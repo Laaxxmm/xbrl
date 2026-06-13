@@ -111,6 +111,17 @@ def _last_year_xml(cin, fy):
     return None
 
 
+def _report_docx(cin, fy):
+    """Map report source -> uploaded .docx path (directors/auditor reports)."""
+    updir = os.path.join(_filing_dir(cin, fy), "uploads")
+    out = {}
+    for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
+        for src in ("directors_report", "auditors_report"):
+            if f.startswith(src + "_") and f.lower().endswith(".docx"):
+                out[src] = os.path.join(updir, f)
+    return out
+
+
 # ---- Step 3: auto-process ---------------------------------------------
 @bp.route("/process", methods=["GET", "POST"])
 def process():
@@ -198,7 +209,8 @@ def generate():
             mode = "round-trip from uploaded instance"
         else:
             out = services.generate_from_confirmed(
-                _financials_path(cin, fy), fy, cin, _memory(cin), db)
+                _financials_path(cin, fy), fy, cin, _memory(cin), db,
+                report_docx=_report_docx(cin, fy))
             mode = "forward from confirmed mappings"
         with open(os.path.join(_filing_dir(cin, fy), "generated.xml"), "wb") as fh:
             fh.write(out["xml"])

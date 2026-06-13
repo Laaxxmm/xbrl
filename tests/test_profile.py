@@ -7,7 +7,8 @@ import os
 import pytest
 from lxml import etree
 
-from engine.profile import company_facts, dimensional_facts, load_profile_fields
+from engine.profile import (company_facts, dimensional_facts, textblock_facts,
+                            load_profile_fields)
 from engine.contexts import generate_base_contexts
 from engine.facts import standard_units
 from engine.instance import InstanceBuilder
@@ -115,6 +116,40 @@ def test_dimensional_facts_emit_cleanly(full_profile, db):
                                        + dfacts)
     assert b"AuditorsDomain" in xml and b"NameOfAuditFirm" in xml
     assert b"DirectorsSigningBoardReportDomain" in xml
+
+
+SRC = os.path.join(CLIENTS, CIN, "filings", FY, "source")
+REPORT_DOCX = {
+    "directors_report": os.path.join(SRC, "Syeds Modern Director Report.docx"),
+    "auditors_report": os.path.join(SRC, "Syed modern AUDIT REPORT - 2025.docx"),
+}
+
+
+def test_textblock_facts_from_reports(db):
+    facts = textblock_facts(REPORT_DOCX, db)
+    by_el = {f.element: f for f in facts}
+    assert "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock" in by_el
+    assert "DisclosureInAuditorsReportExplanatoryTextBlock" in by_el
+    bod = by_el["DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"]
+    assert bod.unit_id is None and "<p>" in bod.value      # non-numeric HTML
+    assert len(bod.value) > 200
+
+
+def test_textblock_facts_emit_under_d_cy(db):
+    rp = reporting_period_from_fy(FY)
+    base = generate_base_contexts(rp, CIN)
+    facts = textblock_facts(REPORT_DOCX, db)
+    xml = InstanceBuilder(db).to_bytes(CIN, base, standard_units(), facts)
+    assert b"DisclosureInBoardOfDirectorsReportExplanatoryTextBlock" in xml
+
+
+def test_textblock_binding_fails_closed(db, tmp_path):
+    from engine.profile import load_textblock_bindings
+    bad = tmp_path / "pf.json"
+    bad.write_text(json.dumps({"textblocks": [
+        {"source": "x", "element": "NotARealTextBlock"}]}))
+    with pytest.raises(LookupError):
+        load_textblock_bindings(str(bad), db)
 
 
 def test_forward_generation_closes_identity_mandatory_gap(db):

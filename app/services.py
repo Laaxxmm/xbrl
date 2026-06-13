@@ -141,7 +141,8 @@ def reporting_period_from_fy(fy: str) -> ReportingPeriod:
     return ReportingPeriod(cy_start, cy_end, py_start, py_end, ppy_end)
 
 
-def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db) -> dict:
+def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
+                            report_docx: dict = None) -> dict:
     """Forward path: build an instance from the CONFIRMED (label -> element)
     mappings + extracted values, then validate. Only confirmed primary line
     items become facts (fail closed — Guardrail 7: unmapped items are not
@@ -165,6 +166,11 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db) -> di
         dctx, dfacts = dimensional_facts(profile, db, rp)
         contexts.extend(dctx)
         facts.extend(dfacts)
+
+    # narrative disclosures from the auditor/director report DOCX
+    if report_docx:
+        from engine.profile import textblock_facts
+        facts.extend(textblock_facts(report_docx, db))
 
     result = extract_statements(xlsx_path)
     for li in result.with_values():

@@ -73,5 +73,9 @@
         {"field": "srn_adt1", "element": "SRNOfFormADT1"}
       ]
     }
+  ],
+  "textblocks": [
+    {"source": "directors_report", "element": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"},
+    {"source": "auditors_report", "element": "DisclosureInAuditorsReportExplanatoryTextBlock"}
   ]
 }

@@ -76,6 +76,38 @@ def load_dimensional_groups(path: str, db) -> list:
     return groups
 
 
+def load_textblock_bindings(path: str, db) -> list:
+    """Load the report-source -> textblock-element bindings, failing closed if
+    any element is absent from taxonomy.db."""
+    with open(path, encoding="utf-8") as f:
+        groups = json.load(f).get("textblocks", [])
+    bad = [g["element"] for g in groups if db.element(g["element"]) is None]
+    if bad:
+        raise LookupError(
+            f"profile_fields.json names textblock elements absent from "
+            f"taxonomy.db: {sorted(set(bad))}")
+    return groups
+
+
+def textblock_facts(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS,
+                    context_id: str = "D_CY") -> list:
+    """Build textblock disclosure facts from report DOCX files. report_docx
+    maps a source key (e.g. 'directors_report') to a .docx path; each bound
+    element gets a fact whose value is the report's HTML (textBlockItemType is
+    non-numeric, so no unit). Text is read deterministically (Guardrail 6)."""
+    from extraction.docx_text import extract_docx
+    facts = []
+    for g in load_textblock_bindings(fields_path, db):
+        path = report_docx.get(g["source"])
+        if not path or not os.path.exists(path):
+            continue
+        html = extract_docx(path).to_html()
+        if html:
+            facts.append(Fact(element=g["element"], context_id=context_id,
+                              value=html))
+    return facts
+
+
 def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     """Build typed-dimension contexts + facts for the directors, KMP and
     auditor groups (one typed context per entity, indexed 1..N), from the

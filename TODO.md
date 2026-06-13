@@ -213,8 +213,11 @@ Forward-path completion (autonomous, toward a real first filing):
       directors emit under DirectorsSigningBoardReport / SigningFinancial-
       Statements / KMP axes; auditor under AuditorsAxis. Generated typed
       context signatures all occur in the golden. (13 Jun 2026; 227 passed.)
-- [ ] Textblock facts from the auditor/director report DOCX (extraction/
-      docx_text.py exists; wire to the disclosure textblock elements).
+- [x] Textblock facts from the auditor/director report DOCX (engine/profile.py
+      textblock_facts + data/profile_fields.json textblocks binding). The board
+      and auditor report DOCX emit as DisclosureIn{BoardOfDirectors,Auditors}-
+      ReportExplanatoryTextBlock under D_CY; wired into the wizard's forward
+      generate. (13 Jun 2026; 230 passed.)
 - [ ] Dimensional note schedules (PPE movement, share-capital classes,
       related parties) so the forward path emits the full fact set.
 - [ ] Once the above land, forward generation (extraction→generate) produces a
