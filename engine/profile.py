@@ -15,7 +15,7 @@ import os
 import json
 
 from engine.facts import Fact, derive_unit
-from engine.contexts import generate_typed_dim_contexts
+from engine.contexts import generate_typed_dim_contexts, Context, ExplicitDim
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FIELDS = os.path.join(REPO_ROOT, "data", "profile_fields.json")
@@ -127,3 +127,54 @@ def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
                 contexts.append(ctx)
                 facts.extend(entity_facts)
     return contexts, facts
+
+
+def load_explicit_schedules(path: str, db) -> list:
+    """Load explicit-dimension schedule bindings, failing closed if any axis or
+    bound element is absent from taxonomy.db (members are data, validated at
+    build time)."""
+    with open(path, encoding="utf-8") as f:
+        schedules = json.load(f).get("explicit_schedules", [])
+    bad = []
+    for s in schedules:
+        if db.element(s["axis"]) is None:
+            bad.append(s["axis"])
+        bad += [m["element"] for m in s["fields"] if db.element(m["element"]) is None]
+    if bad:
+        raise LookupError(
+            f"profile_fields.json names elements absent from taxonomy.db: "
+            f"{sorted(set(bad))}")
+    return schedules
+
+
+def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
+    """Build explicit-dimension note-schedule contexts + facts (e.g. share
+    capital by class) from the profile's schedule lists. Each fact is routed to
+    the instant or duration member context per the element's period type, so a
+    schedule mixing both (ShareCapital instant + ParValuePerShare duration)
+    lands in the right contexts. Member QNames come from taxonomy.db. Returns
+    (contexts, facts)."""
+    base_for = {"instant": "I_CY", "duration": "D_CY"}
+    period_for = {"instant": ("instant", rp.cy_end),
+                  "duration": ("duration", rp.cy_start, rp.cy_end)}
+    contexts, facts = {}, []
+    for s in load_explicit_schedules(fields_path, db):
+        axis_q = db.element(s["axis"])["qname"]
+        for entry in profile.get(s["source"], []):
+            member = entry.get(s.get("member_field", "member"))
+            me = db.element(member)
+            if me is None:
+                raise LookupError(f"schedule member {member!r} not in taxonomy.db")
+            for m in s["fields"]:
+                e = db.element(m["element"])
+                cid = f"{member}_{base_for[e['period_type']]}"
+                f = _fact_for(m, entry.get(m["field"]), db, cid)
+                if f is None:
+                    continue
+                if cid not in contexts:
+                    contexts[cid] = Context(
+                        id=cid, entity_cin=profile.get("cin", ""),
+                        period=period_for[e["period_type"]],
+                        dims=(ExplicitDim(axis=axis_q, member=me["qname"]),))
+                facts.append(f)
+    return list(contexts.values()), facts

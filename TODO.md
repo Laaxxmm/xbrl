@@ -218,8 +218,20 @@ Forward-path completion (autonomous, toward a real first filing):
       and auditor report DOCX emit as DisclosureIn{BoardOfDirectors,Auditors}-
       ReportExplanatoryTextBlock under D_CY; wired into the wizard's forward
       generate. (13 Jun 2026; 230 passed.)
-- [ ] Dimensional note schedules (PPE movement, share-capital classes,
-      related parties) so the forward path emits the full fact set.
+- [~] Dimensional note schedules — explicit-dimension pattern PROVEN end-to-end
+      on share-capital-by-class (engine/profile.py explicit_schedule_facts +
+      data/profile_fields.json explicit_schedules). ShareCapital + share counts
+      land in the instant member context, ParValuePerShare in the duration one;
+      both generated context signatures occur in the golden. (13 Jun 2026; 233
+      passed.) The generator is generic — remaining schedules (PPE movement [3
+      axes], related parties [typed], inventories, borrowings, reserves) are
+      adding data-file bindings + sourcing their values (note-sheet extraction).
+- [ ] Note-sheet extraction (extraction/excel.py covers BS/PL/CFS; the note
+      sheets that feed the schedules above are not yet extracted — today
+      schedule values come from profile.json).
+- [ ] Refinement: mandatory-element check currently counts a fact in ANY
+      context as "present"; tighten to require a NON-dimensional fact for the
+      primary totals (golden stays clean; would catch a dimensional-only total).
 - [ ] Once the above land, forward generation (extraction→generate) produces a
       complete instance that passes validators clean — not just the round-trip.
 

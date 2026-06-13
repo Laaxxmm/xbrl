@@ -77,5 +77,23 @@
   "textblocks": [
     {"source": "directors_report", "element": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"},
     {"source": "auditors_report", "element": "DisclosureInAuditorsReportExplanatoryTextBlock"}
+  ],
+  "explicit_schedules": [
+    {
+      "id": "share_capital_classes",
+      "axis": "ClassesOfShareCapitalAxis",
+      "source": "share_capital_classes",
+      "member_field": "member",
+      "fields": [
+        {"field": "share_capital", "element": "ShareCapital"},
+        {"field": "shares_authorised", "element": "NumberOfSharesAuthorised"},
+        {"field": "value_shares_authorised", "element": "ValueOfSharesAuthorised"},
+        {"field": "shares_issued", "element": "NumberOfSharesIssued"},
+        {"field": "value_shares_issued", "element": "ValueOfSharesIssued"},
+        {"field": "shares_subscribed_fully_paid", "element": "NumberOfSharesSubscribedAndFullyPaid"},
+        {"field": "value_shares_subscribed_fully_paid", "element": "ValueOfSharesSubscribedAndFullyPaid"},
+        {"field": "par_value_per_share", "element": "ParValuePerShare"}
+      ]
+    }
   ]
 }

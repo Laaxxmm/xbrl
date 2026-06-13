@@ -51,5 +51,18 @@
       "date_signing_bs": "2025-09-30",
       "srn_adt1": "N23691579"
     }
+  ],
+  "share_capital_classes": [
+    {
+      "member": "EquityShares1Member",
+      "share_capital": 51000000,
+      "shares_authorised": 11000000,
+      "value_shares_authorised": 110000000,
+      "shares_issued": 5100000,
+      "value_shares_issued": 51000000,
+      "shares_subscribed_fully_paid": 5100000,
+      "value_shares_subscribed_fully_paid": 51000000,
+      "par_value_per_share": 10
+    }
   ]
 }

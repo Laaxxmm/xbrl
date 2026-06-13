@@ -8,7 +8,7 @@ import pytest
 from lxml import etree
 
 from engine.profile import (company_facts, dimensional_facts, textblock_facts,
-                            load_profile_fields)
+                            explicit_schedule_facts, load_profile_fields)
 from engine.contexts import generate_base_contexts
 from engine.facts import standard_units
 from engine.instance import InstanceBuilder
@@ -152,6 +152,36 @@ def test_textblock_binding_fails_closed(db, tmp_path):
         load_textblock_bindings(str(bad), db)
 
 
+def test_share_capital_schedule_facts(full_profile, db):
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = explicit_schedule_facts(full_profile, db, rp)
+    by_el = {f.element: f for f in facts}
+    # ShareCapital by class (instant) + ParValuePerShare (duration) both land
+    assert by_el["ShareCapital"].value == "51000000"
+    assert by_el["ShareCapital"].context_id == "EquityShares1Member_I_CY"
+    assert by_el["ParValuePerShare"].context_id == "EquityShares1Member_D_CY"
+    assert by_el["NumberOfSharesIssued"].unit_id == "Shares"
+    # two member contexts (instant + duration), both carrying the explicit dim
+    assert {c.id for c in contexts} == {"EquityShares1Member_I_CY",
+                                        "EquityShares1Member_D_CY"}
+
+
+def test_share_capital_schedule_signatures_in_golden(full_profile, db):
+    rp = reporting_period_from_fy(FY)
+    contexts, _ = explicit_schedule_facts(full_profile, db, rp)
+    golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    for ctx in contexts:
+        assert ctx.signature() in golden_sigs, ctx.id
+
+
+def test_share_capital_schedule_emits_cleanly(full_profile, db):
+    rp = reporting_period_from_fy(FY)
+    base = generate_base_contexts(rp, CIN)
+    sctx, sfacts = explicit_schedule_facts(full_profile, db, rp)
+    xml = InstanceBuilder(db).to_bytes(CIN, base + sctx, standard_units(), sfacts)
+    assert b"ClassesOfShareCapitalAxis" in xml and b"EquityShares1Member" in xml
+
+
 def test_forward_generation_closes_identity_mandatory_gap(db):
     """With the profile wired in but no financial mappings confirmed, forward
     generation must satisfy the company-identity mandatory checks while still
@@ -162,6 +192,8 @@ def test_forward_generation_closes_identity_mandatory_gap(db):
                if f.code == "MANDATORY_MISSING"}
     # company-identity now present -> not missing
     assert not (IDENTITY_MANDATORY & missing), IDENTITY_MANDATORY & missing
-    # financial totals still missing (nothing confirmed) -> fail closed
-    assert "ShareCapital" in missing and "Assets" in missing
+    # financial totals not supplied by the profile/schedules are still missing
+    # (nothing confirmed) -> fail closed. (ShareCapital now comes from the
+    # share-capital-class schedule, so it is no longer among the missing.)
+    assert "Assets" in missing and "EquityAndLiabilities" in missing
     assert out["unmapped"] > 0
