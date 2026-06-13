@@ -1,0 +1,149 @@
+"""
+Synonym table — Indian-terminology retrieval aid for the matcher.
+
+Real Indian financial statements say "Sundry Debtors", "Net Block", "PAT",
+"CWIP" — the taxonomy says TradeReceivables, TangibleAssets,
+ProfitLossForPeriod, CapitalWorkInProgress. FTS over standard labels alone
+will not bridge that gap, so we seed a synonym table from the firm's
+hand-curated legacy mapping file.
+
+Critical guardrails (HANDOFF Section 6, CLAUDE.md rule 2):
+  - This is a *retrieval aid only*. A synonym hit INJECTS its element into
+    the candidate list; it never decides the mapping. Disambiguation is left
+    to the classifier + computed confidence.
+  - Every element named in the table MUST resolve in taxonomy.db. The seed
+    builder drops legacy elements that don't, and the runtime loader
+    re-validates and raises (fail closed) — a stale data file can never
+    smuggle a non-existent element into the pipeline.
+
+Build (one-off, regenerate when legacy mappings change):
+    python matcher/synonyms.py            # writes data/synonyms.json + report
+"""
+
+import os
+import json
+from collections import defaultdict
+
+from matcher.normalize import normalize_label
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LEGACY_MAPPINGS = os.path.join(
+    REPO_ROOT, "legacy", "xbrl_generator", "mappings", "element_mappings.json")
+SYNONYMS_PATH = os.path.join(REPO_ROOT, "data", "synonyms.json")
+
+
+def build_seed(legacy_path: str, db) -> dict:
+    """Read the firm's legacy element_mappings.json and turn its label
+    patterns into DB-validated (phrase -> element) synonyms.
+
+    Returns {"synonyms": [...], "dropped": [...]} where dropped lists legacy
+    element names that do NOT resolve in taxonomy.db (a finding in itself —
+    these were wrong/renamed mappings the static file carried silently).
+    """
+    with open(legacy_path, "r", encoding="utf-8") as f:
+        raw = json.load(f)
+
+    seen = set()
+    synonyms = []
+    dropped = set()
+    for m in raw.get("mappings", []):
+        element = m.get("element")
+        if not element:
+            continue
+        if db.element(element) is None:
+            dropped.add(element)
+            continue
+        for pattern in m.get("patterns", []):
+            phrase = normalize_label(pattern)
+            if not phrase:
+                continue
+            # skip a phrase that is just the element's own standard label
+            # tokens in disguise? no — keep; FTS handles standard labels,
+            # synonyms add the *non-standard* variants. dedupe (phrase,element).
+            key = (phrase, element)
+            if key in seen:
+                continue
+            seen.add(key)
+            synonyms.append(
+                {"phrase": phrase, "element": element, "source": "legacy_curated"})
+
+    synonyms.sort(key=lambda e: (e["phrase"], e["element"]))
+    return {"synonyms": synonyms, "dropped": sorted(dropped)}
+
+
+class SynonymTable:
+    """Runtime synonym lookup. Construct via load() so DB validation runs."""
+
+    def __init__(self, entries):
+        self._map = defaultdict(set)
+        for e in entries:
+            self._map[e["phrase"]].add(e["element"])
+
+    @classmethod
+    def load(cls, path: str, db) -> "SynonymTable":
+        """Load the synonym data file and fail closed if any element in it
+        no longer resolves in taxonomy.db."""
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        entries = data.get("synonyms", [])
+        bad = sorted({e["element"] for e in entries
+                      if db.element(e["element"]) is None})
+        if bad:
+            raise LookupError(
+                f"synonyms.json names elements absent from taxonomy.db: {bad}. "
+                "Rebuild with `python matcher/synonyms.py`.")
+        return cls(entries)
+
+    @classmethod
+    def empty(cls) -> "SynonymTable":
+        return cls([])
+
+    def expand(self, label: str) -> set:
+        """Element names whose synonym phrase exactly matches the normalized
+        label. May be empty, or contain several (an ambiguous phrase like
+        'depreciation and amortisation expense' that legacy mapped to both a
+        P&L and a cash-flow concept) — the classifier disambiguates."""
+        return set(self._map.get(normalize_label(label), set()))
+
+    def __len__(self):
+        return sum(len(v) for v in self._map.values())
+
+    @property
+    def phrase_count(self):
+        return len(self._map)
+
+
+def _main():
+    import sys
+    sys.path.insert(0, REPO_ROOT)
+    from taxonomy_index.query import TaxonomyDB
+
+    db_path = os.path.join(REPO_ROOT, "data", "taxonomy.db")
+    db = TaxonomyDB(db_path)
+    seed = build_seed(LEGACY_MAPPINGS, db)
+    out = {
+        "version": "1.0",
+        "taxonomy": "C&I Taxonomy 2016",
+        "source": ("seeded from legacy/xbrl_generator/mappings/"
+                   "element_mappings.json (firm-curated), every element "
+                   "validated against data/taxonomy.db"),
+        "synonyms": seed["synonyms"],
+        "_dropped_legacy_elements": seed["dropped"],
+    }
+    os.makedirs(os.path.dirname(SYNONYMS_PATH), exist_ok=True)
+    with open(SYNONYMS_PATH, "w", encoding="utf-8") as f:
+        json.dump(out, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"wrote {SYNONYMS_PATH}")
+    print(f"  synonyms: {len(seed['synonyms'])} "
+          f"phrase->element pairs over "
+          f"{len({s['phrase'] for s in seed['synonyms']})} phrases")
+    if seed["dropped"]:
+        print(f"  DROPPED {len(seed['dropped'])} legacy elements not in "
+              f"taxonomy.db (wrong/renamed in the static file):")
+        for el in seed["dropped"]:
+            print(f"    - {el}")
+
+
+if __name__ == "__main__":
+    _main()
