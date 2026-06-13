@@ -208,9 +208,11 @@ Forward-path completion (autonomous, toward a real first filing):
       data/profile_fields.json, DB-validated binding). Forward generation now
       satisfies the 6 company-identity mandatory checks; a Syed profile.json is
       committed. (13 Jun 2026; full suite 224 passed, 1 skipped.)
-- [ ] Directors / auditor / KMP facts via typed contexts (engine has typed
-      context generation; needs profile directors+auditor block + field
-      binding). 
+- [x] Directors / auditor / KMP facts via typed contexts (engine/profile.py
+      dimensional_facts + data/profile_fields.json dimensional_groups). Two
+      directors emit under DirectorsSigningBoardReport / SigningFinancial-
+      Statements / KMP axes; auditor under AuditorsAxis. Generated typed
+      context signatures all occur in the golden. (13 Jun 2026; 227 passed.)
 - [ ] Textblock facts from the auditor/director report DOCX (extraction/
       docx_text.py exists; wire to the disclosure textblock elements).
 - [ ] Dimensional note schedules (PPE movement, share-capital classes,

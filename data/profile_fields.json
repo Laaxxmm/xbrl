@@ -16,5 +16,62 @@
     {"field": "number_of_employees", "element": "NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear"},
     {"field": "reporting_start_date", "element": "DateOfStartOfReportingPeriod"},
     {"field": "reporting_end_date", "element": "DateOfEndOfReportingPeriod"}
+  ],
+  "dimensional_groups": [
+    {
+      "id": "directors_signing_board",
+      "axis": "DirectorsSigningBoardReportAxis",
+      "source": "directors",
+      "fields": [
+        {"field": "name", "element": "FirstNameOfDirector"},
+        {"field": "designation", "element": "DesignationOfDirector"},
+        {"field": "din", "element": "DirectorIdentificationNumberOfDirector"},
+        {"field": "date_signing_board_report", "element": "DateOfSigningBoardReport"}
+      ]
+    },
+    {
+      "id": "directors_signing_fs",
+      "axis": "DirectorsSigningFinancialStatementsAxis",
+      "source": "directors",
+      "fields": [
+        {"field": "name", "element": "FirstNameOfDirector"},
+        {"field": "designation", "element": "DesignationOfDirector"},
+        {"field": "din", "element": "DirectorIdentificationNumberOfDirector"},
+        {"field": "date_signing_fs", "element": "DateOfSigningOfFinancialStatementsByDirector"}
+      ]
+    },
+    {
+      "id": "kmp",
+      "axis": "KeyManagerialPersonnelsAndDirectorsAxis",
+      "source": "directors",
+      "fields": [
+        {"field": "name", "element": "NameOfKeyManagerialPersonnelOrDirector"},
+        {"field": "designation", "element": "DesignationOfKeyManagerialPersonnelOrDirector"},
+        {"field": "din", "element": "DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector"},
+        {"field": "date_of_birth", "element": "DateOfBirthOfKeyManagerialPersonnelOrDirector"},
+        {"field": "pan", "element": "PermanentAccountNumberOfKeyManagerialPersonnelOrDirector"},
+        {"field": "qualification", "element": "QualificationOfKeyManagerialPersonnelOrDirector"},
+        {"field": "shares_held", "element": "SharesHeldByKeyManagerialPersonnelOrDirector"},
+        {"field": "gross_salary", "element": "GrossSalaryToKeyManagerialPersonnelOrDirector"},
+        {"field": "remuneration", "element": "KeyManagerialPersonnelOrDirectorRemuneration"}
+      ]
+    },
+    {
+      "id": "auditor",
+      "axis": "AuditorsAxis",
+      "source": "auditors",
+      "fields": [
+        {"field": "name_of_audit_firm", "element": "NameOfAuditFirm"},
+        {"field": "frn", "element": "FirmsRegistrationNumberOfAuditFirm"},
+        {"field": "name_signing", "element": "NameOfAuditorSigningReport"},
+        {"field": "membership_no", "element": "MembershipNumberOfAuditor"},
+        {"field": "address", "element": "AddressOfAuditors"},
+        {"field": "category", "element": "CategoryOfAuditor"},
+        {"field": "pan", "element": "PermanentAccountNumberOfAuditorOrAuditorsFirm"},
+        {"field": "date_signing_audit_report", "element": "DateOfSigningAuditReportByAuditors"},
+        {"field": "date_signing_bs", "element": "DateOfSigningOfBalanceSheetByAuditors"},
+        {"field": "srn_adt1", "element": "SRNOfFormADT1"}
+      ]
+    }
   ]
 }

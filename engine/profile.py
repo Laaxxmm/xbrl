@@ -15,6 +15,7 @@ import os
 import json
 
 from engine.facts import Fact, derive_unit
+from engine.contexts import generate_typed_dim_contexts
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FIELDS = os.path.join(REPO_ROOT, "data", "profile_fields.json")
@@ -33,6 +34,18 @@ def load_profile_fields(path: str, db) -> list:
     return fields
 
 
+def _fact_for(m, value, db, context_id):
+    """Build one Fact for a {field, element} binding + value, or None."""
+    if value is None or value == "":
+        return None
+    e = db.element(m["element"])
+    unit_id, decimals = derive_unit(e["data_type"])
+    if isinstance(value, bool):
+        value = "true" if value else "false"
+    return Fact(element=m["element"], context_id=context_id,
+                value=str(value), unit_id=unit_id, decimals=decimals)
+
+
 def company_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS,
                   context_id: str = "D_CY") -> list:
     """Build company-master facts from a profile dict. Each profile field
@@ -40,15 +53,45 @@ def company_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS,
     context (all company-identity concepts are duration)."""
     facts = []
     for m in load_profile_fields(fields_path, db):
-        if m["field"] not in profile:
-            continue
-        val = profile[m["field"]]
-        if val is None or val == "":
-            continue
-        e = db.element(m["element"])
-        unit_id, decimals = derive_unit(e["data_type"])
-        if isinstance(val, bool):
-            val = "true" if val else "false"
-        facts.append(Fact(element=m["element"], context_id=context_id,
-                          value=str(val), unit_id=unit_id, decimals=decimals))
+        f = _fact_for(m, profile.get(m["field"]), db, context_id)
+        if f is not None:
+            facts.append(f)
     return facts
+
+
+def load_dimensional_groups(path: str, db) -> list:
+    """Load the typed-dimension group bindings (directors/auditor/KMP),
+    failing closed if any axis or bound element is absent from taxonomy.db."""
+    with open(path, encoding="utf-8") as f:
+        groups = json.load(f).get("dimensional_groups", [])
+    bad = []
+    for g in groups:
+        if db.element(g["axis"]) is None:
+            bad.append(g["axis"])
+        bad += [m["element"] for m in g["fields"] if db.element(m["element"]) is None]
+    if bad:
+        raise LookupError(
+            f"profile_fields.json names elements absent from taxonomy.db: "
+            f"{sorted(set(bad))}")
+    return groups
+
+
+def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
+    """Build typed-dimension contexts + facts for the directors, KMP and
+    auditor groups (one typed context per entity, indexed 1..N), from the
+    profile's `directors` / `auditors` lists. Returns (contexts, facts)."""
+    period = ("duration", rp.cy_start, rp.cy_end)
+    contexts, facts = [], []
+    for g in load_dimensional_groups(fields_path, db):
+        entities = profile.get(g["source"], [])
+        for i, entity in enumerate(entities, start=1):
+            ctx = generate_typed_dim_contexts(
+                db, f"in-ca:{g['axis']}", "D_CY", period,
+                profile.get("cin", ""), values=[str(i)])[0]
+            entity_facts = [f for m in g["fields"]
+                            if (f := _fact_for(m, entity.get(m["field"]), db,
+                                               ctx.id)) is not None]
+            if entity_facts:
+                contexts.append(ctx)
+                facts.extend(entity_facts)
+    return contexts, facts

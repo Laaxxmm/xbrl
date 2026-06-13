@@ -9,5 +9,47 @@
   "nature_of_report": "Standalone",
   "presentation_currency": "INR",
   "level_of_rounding": "Thousands",
-  "number_of_employees": 20
+  "number_of_employees": 20,
+  "directors": [
+    {
+      "name": "SYED HIDAYATH ULLA",
+      "din": "07629108",
+      "designation": "Director",
+      "date_of_birth": "1963-02-14",
+      "pan": "AAZPH4814L",
+      "qualification": "GRADUATE",
+      "shares_held": 2550000,
+      "gross_salary": 0,
+      "remuneration": 0,
+      "date_signing_board_report": "2025-09-30",
+      "date_signing_fs": "2025-09-30"
+    },
+    {
+      "name": "YASMEEN TAJ",
+      "din": "09380231",
+      "designation": "Director",
+      "date_of_birth": "1974-07-06",
+      "pan": "ACRPT1958P",
+      "qualification": "GRADUATE",
+      "shares_held": 2550000,
+      "gross_salary": 0,
+      "remuneration": 0,
+      "date_signing_board_report": "2025-09-30",
+      "date_signing_fs": "2025-09-30"
+    }
+  ],
+  "auditors": [
+    {
+      "name_of_audit_firm": "SAMUEL & RAJ",
+      "frn": "022859S",
+      "name_signing": "Rajkumar Annamalai",
+      "membership_no": "255220",
+      "address": "NO. 57, Nandanam colony, 13th C cross, 9th cross, 10th main road, Horamavu, Bangalore - 560043, Karnataka, India.",
+      "category": "Auditors firm",
+      "pan": "AEHFS4241J",
+      "date_signing_audit_report": "2025-09-30",
+      "date_signing_bs": "2025-09-30",
+      "srn_adt1": "N23691579"
+    }
+  ]
 }

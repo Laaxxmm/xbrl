@@ -156,12 +156,15 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db) -> di
     # company-master facts from the client profile (CIN, name, dates, ...)
     prof_path = os.path.join(memory.dir, "profile.json")
     if os.path.exists(prof_path):
-        from engine.profile import company_facts
+        from engine.profile import company_facts, dimensional_facts
         with open(prof_path, encoding="utf-8") as f:
             profile = json.load(f)
         profile.setdefault("reporting_start_date", rp.cy_start.isoformat())
         profile.setdefault("reporting_end_date", rp.cy_end.isoformat())
         facts.extend(company_facts(profile, db))
+        dctx, dfacts = dimensional_facts(profile, db, rp)
+        contexts.extend(dctx)
+        facts.extend(dfacts)
 
     result = extract_statements(xlsx_path)
     for li in result.with_values():

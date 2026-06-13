@@ -5,13 +5,15 @@ import json
 import os
 
 import pytest
+from lxml import etree
 
-from engine.profile import company_facts, load_profile_fields
+from engine.profile import company_facts, dimensional_facts, load_profile_fields
 from engine.contexts import generate_base_contexts
 from engine.facts import standard_units
 from engine.instance import InstanceBuilder
 from app.services import generate_from_confirmed, reporting_period_from_fy
 from matcher.memory import ClientMemory
+from tests.regression.diff_instances import _context_signatures
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CIN = "U51909KA2021PTC153732"
@@ -65,6 +67,54 @@ def test_profile_fields_fail_closed(db, tmp_path):
         {"field": "x", "element": "NotARealElement"}]}))
     with pytest.raises(LookupError):
         load_profile_fields(str(bad), db)
+
+
+GOLDEN = os.path.join(REPO_ROOT, "data", "golden",
+                      "Syeds Modern Rice Mills Financials310325.xml")
+
+
+@pytest.fixture(scope="module")
+def full_profile():
+    with open(PROFILE) as f:
+        return json.load(f)
+
+
+def test_dimensional_facts_for_directors_and_auditor(full_profile, db):
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = dimensional_facts(full_profile, db, rp)
+    by_el = {}
+    for f in facts:
+        by_el.setdefault(f.element, []).append(f.value)
+    # 2 directors x 3 director axes -> FirstNameOfDirector appears twice (board+fs)
+    assert "SYED HIDAYATH ULLA" in by_el.get("FirstNameOfDirector", [])
+    assert "YASMEEN TAJ" in by_el.get("NameOfKeyManagerialPersonnelOrDirector", [])
+    # auditor (single) under AuditorsAxis
+    assert "SAMUEL & RAJ" in by_el.get("NameOfAuditFirm", [])
+    assert "022859S" in by_el.get("FirmsRegistrationNumberOfAuditFirm", [])
+
+
+def test_dimensional_context_signatures_occur_in_golden(full_profile, db):
+    """Every typed director/auditor context the profile generates must match a
+    context actually used in the golden filing."""
+    rp = reporting_period_from_fy(FY)
+    contexts, _ = dimensional_facts(full_profile, db, rp)
+    golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    assert contexts
+    for ctx in contexts:
+        assert ctx.signature() in golden_sigs, ctx.id
+
+
+def test_dimensional_facts_emit_cleanly(full_profile, db):
+    rp = reporting_period_from_fy(FY)
+    base = generate_base_contexts(rp, CIN)
+    dctx, dfacts = dimensional_facts(full_profile, db, rp)
+    xml = InstanceBuilder(db).to_bytes(CIN, base + dctx, standard_units(),
+                                       company_facts({**full_profile,
+                                           "reporting_start_date": "2024-04-01",
+                                           "reporting_end_date": "2025-03-31"}, db)
+                                       + dfacts)
+    assert b"AuditorsDomain" in xml and b"NameOfAuditFirm" in xml
+    assert b"DirectorsSigningBoardReportDomain" in xml
 
 
 def test_forward_generation_closes_identity_mandatory_gap(db):
