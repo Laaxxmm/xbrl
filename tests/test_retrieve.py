@@ -45,12 +45,19 @@ SYNONYM_CASES = [
 
 
 @pytest.mark.parametrize("label,expected", SYNONYM_CASES, ids=[c[0] for c in SYNONYM_CASES])
-def test_synonym_labels_rank_top1(retriever, label, expected):
+def test_synonym_labels_present_for_classifier(retriever, label, expected):
+    """Synonyms guarantee RECALL: the target is in the candidate list (and
+    marked synonym-backed) so the classifier can pick it. Synonyms do NOT
+    force rank-1 — that would manufacture confidence and risk wrong-greens."""
     cands = retriever.retrieve(label, limit=15)
-    assert cands, f"no candidates for {label!r}"
-    assert cands[0].element == expected, \
-        f"{label!r} top-1 was {cands[0].element}, expected {expected}"
-    assert "synonym" in cands[0].source
+    by_name = {c.element: c for c in cands}
+    assert expected in by_name, \
+        f"{label!r}: {expected} absent from candidates {list(by_name)[:5]}"
+    assert "synonym" in by_name[expected].source
+    # and it must be usefully ranked (top-10), not buried
+    names = [c.element for c in cands]
+    assert names.index(expected) < 10, \
+        f"{label!r}: {expected} ranked {names.index(expected)+1}, too low"
 
 
 def test_candidates_are_clean_and_real(retriever, db):

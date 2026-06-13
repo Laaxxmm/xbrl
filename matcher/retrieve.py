@@ -32,7 +32,12 @@ from matcher.synonyms import SynonymTable, SYNONYMS_PATH
 _STOP = {"and", "or", "of", "the", "for", "to", "in", "on", "at", "by",
          "a", "an", "as", "is", "from", "with"}
 
-_SYN_LIFT = 1000.0   # places a synonym-backed element above the FTS field
+# Synonyms aid RECALL, not confidence. A synonym hit (a) expands the FTS
+# query with the target's label words and (b) guarantees the target is in the
+# candidate list — but it never manufactures a score gap. Confidence comes
+# from genuine FTS separation, so a synonym pointing at one of several
+# near-equal concepts (e.g. "cash and cash equivalents" -> three cash
+# concepts) stays amber for the human, instead of a confident wrong-green.
 
 
 @dataclass
@@ -96,8 +101,9 @@ class Retriever:
 
         # element -> Candidate (best/merged)
         found = {}
+        max_fts = 0.0
 
-        # 1) FTS
+        # 1) FTS — score = -bm25 (higher = better; #1-vs-#2 gap is meaningful)
         if terms:
             match = " OR ".join(f'"{t}"' for t in terms)
             try:
@@ -110,20 +116,22 @@ class Retriever:
                 rows = []
             for r in rows:
                 name = (r["element_name"] or "").split(" ", 1)[0]
-                cand = self._make_candidate(name, score=-float(r["rank"]),
-                                            source="fts",
+                score = -float(r["rank"])
+                cand = self._make_candidate(name, score=score, source="fts",
                                             std_label=r["standard_label"])
                 if cand:
                     found[cand.element] = cand
+                    max_fts = max(max_fts, score)
 
-        # 2) synonym injection (+ lift if already present)
+        # 2) synonyms = recall only. Mark merged hits (no score change so the
+        #    gap stays honest); inject a missing target tied for the top so it
+        #    is considered, but never above the FTS field.
+        inject = max_fts if max_fts > 0 else 1.0
         for el in synonym_elements:
             if el in found:
-                found[el].score += _SYN_LIFT
                 found[el].source = "fts+synonym"
             else:
-                cand = self._make_candidate(el, score=_SYN_LIFT,
-                                            source="synonym")
+                cand = self._make_candidate(el, score=inject, source="synonym")
                 if cand:
                     found[cand.element] = cand
 

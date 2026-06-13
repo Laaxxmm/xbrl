@@ -36,13 +36,50 @@ ELRs = 137 · typed domains = 44 · text blocks = 161
 3. Element count stats no longer count duplicate-name inserts that were
    ignored.
 
-## Phase 2 — Matcher + mapping memory  ← NEXT
-- [ ] Not started. Exact next step: write `tests/build_gold_set.py` to extract
-      (line-item label → element) pairs from data/golden/ XMLs, then
-      matcher/retrieve.py per HANDOFF Section 8 Phase 2.
+## Phase 2 — Matcher + mapping memory  ✅ DONE (13 Jun 2026)
+- [x] matcher/normalize.py — deterministic label normalization (shared)
+- [x] matcher/synonyms.py + data/synonyms.json — 276 DB-validated phrase→element
+      pairs seeded from the firm's legacy element_mappings.json; fail-closed loader
+- [x] matcher/retrieve.py — FTS + synonym query-expansion + injection (recall only)
+- [x] matcher/memory.py — per-client confirmed store, audit trail, fail-closed
+- [x] matcher/classify.py — constrained index-only LLM choice, offline-testable
+- [x] matcher/confidence.py — computed green/amber/red (Guardrail 5)
+- [x] matcher/match.py — orchestrator (memory→retrieve→classify→confidence)
+- [x] tests/build_gold_set.py + tests/test_loop_b.py — Loop B harness
+- [x] 71 Phase-2 tests green; full suite 137 passed, 1 skipped (live LLM)
 
-## Phase 3 — Engine refactor
-- [ ] Not started
+**Loop B metrics (gold set = 419 concepts filed in Syed Modern, 0 unresolved):**
+- Standard-label retrieval (synonyms on): **top-1 = 0.990, top-5 = 0.998**
+  → meets HANDOFF targets (top-1 ≥ 0.85, top-5 ≥ 0.98) ✅
+- **Wrong-greens = 0** over all 419 (242 correct greens, 177 amber, 0 red).
+  Proved as an *upper bound* for any classifier: confidence awards green only
+  to the strict top-scored candidate, so a deterministic top-1 classifier
+  bounds wrong-greens for the real LLM too — validated offline, no API. ✅
+- Messy real-world labels (266 legacy variants): FTS-only top-5 = **0.647**
+  (honest floor for unseen terminology); synonyms-on top-5 = **0.944**
+  (partly in-sample — synonyms seeded from these patterns — so a wiring/
+  improvement check, not a generalization number).
+
+**Wired but pending external dependency (not blocking acceptance):**
+- Live-LLM eval (`test_llm_classification_zero_wrong_greens_live`) is SKIPPED:
+  needs `ANTHROPIC_API_KEY` in .env + `pip install anthropic`. Safety
+  (zero wrong-greens) is already proved offline; the live test only measures
+  LLM top-1 selection accuracy. Run it once a key is available.
+
+**Findings surfaced for CS review (legacy mappings wrong for real taxonomy):**
+- 6 legacy elements don't exist in C&I 2016 (recorded in data/synonyms.json
+  `_dropped_legacy_elements`); 3 are renames (CWIP → TangibleAssetsCapital-
+  WorkInProgress, etc.), 3 are genuine semantic gaps.
+- Legacy maps "cash and cash equivalents" → CashAndBankBalances, but the
+  golden filing uses CashAndCashEquivalents. The recall-only synonym scoring
+  keeps this ambiguous case at amber (no wrong-green); confirm the intended
+  cash element.
+
+## Phase 3 — Engine refactor  ← NEXT
+- [ ] Not started (blocked on nothing — Phase 2 accepted). Per HANDOFF Section 4:
+      read legacy/xbrl_generator/generator.py first, then port into
+      engine/{contexts,facts,instance}.py with data-driven contexts and
+      DB-verified emission. Accept via Loop C regression diff vs the golden XML.
 
 ## Phase 4 — Extraction
 - [ ] Not started
