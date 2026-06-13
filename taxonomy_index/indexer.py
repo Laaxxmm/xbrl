@@ -31,6 +31,13 @@ NS = {
 
 SUBST_ITEM = "{http://www.xbrl.org/2003/instance}item"
 
+# Only true XBRL concepts are indexed: their substitutionGroup must resolve
+# to one of these heads. This excludes infrastructure declarations in the
+# spec schemas (xlink, linkbase…) and any stray sample schema shipped inside
+# the taxonomy folder (e.g. MCA's example.xsd declares namespace-less toy
+# elements that would otherwise shadow real concepts of the same name).
+CONCEPT_SUBST_HEADS = {"item", "hypercubeItem", "dimensionItem"}
+
 
 # ---------------------------------------------------------------- schema
 def build_db(db_path: str) -> sqlite3.Connection:
@@ -51,9 +58,20 @@ def build_db(db_path: str) -> sqlite3.Connection:
             nillable INTEGER DEFAULT 1,
             substitution_group TEXT,         -- item | dimensionItem | hypercubeItem
             is_text_block INTEGER DEFAULT 0,
+            typed_domain_ref TEXT,           -- for typed axes: domain element name
             source_file TEXT
         );
         CREATE UNIQUE INDEX idx_el_name ON elements(name);
+
+        -- typed-dimension domains (xbrldt:typedDomainRef targets). Not fact
+        -- concepts — kept out of elements/search, but context generation
+        -- (directors/auditors/banks…) needs their qname + namespace.
+        CREATE TABLE typed_domains (
+            name TEXT PRIMARY KEY,
+            qname TEXT NOT NULL,
+            namespace TEXT,
+            source_file TEXT
+        );
 
         CREATE TABLE labels (
             element_name TEXT NOT NULL,
@@ -138,36 +156,50 @@ def find_files(root: str):
 
 
 # ---------------------------------------------------------------- parsers
-def parse_xsd(path: str, con: sqlite3.Connection) -> int:
+def parse_xsd(path: str, con: sqlite3.Connection):
+    """Index concept declarations. Returns (count, decls, typed_refs) where
+    decls maps every non-concept declaration name -> (qname, namespace, file)
+    and typed_refs is the set of domain names referenced by typed axes —
+    resolved across all schema files in index_taxonomy()."""
     tree = etree.parse(path)
     root = tree.getroot()
     tns = root.get("targetNamespace", "")
     # prefix for this namespace, from root nsmap
     prefix = next((p for p, u in root.nsmap.items() if u == tns and p), "")
     count = 0
+    decls, typed_refs = {}, set()
     for el in root.iter("{%s}element" % NS["xsd"]):
         name = el.get("name")
         if not name:
             continue
+        qname = f"{prefix}:{name}" if prefix else name
         subst = el.get("substitutionGroup", "")
+        if localname(subst) not in CONCEPT_SUBST_HEADS:
+            # not a fact concept (typed-dimension domain, spec machinery…)
+            decls[name] = (qname, tns, os.path.basename(path))
+            continue
         dtype = el.get("type", "")
         period = el.get("{%s}periodType" % NS["xbrli"])
         balance = el.get("{%s}balance" % NS["xbrli"])
         abstract = 1 if el.get("abstract") == "true" else 0
         nillable = 0 if el.get("nillable") == "false" else 1
         is_tb = 1 if "textBlock" in dtype or "TextBlock" in name else 0
-        qname = f"{prefix}:{name}" if prefix else name
-        try:
-            con.execute(
-                "INSERT OR IGNORE INTO elements(name,qname,namespace,data_type,"
-                "period_type,balance,abstract,nillable,substitution_group,"
-                "is_text_block,source_file) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                (name, qname, tns, localname(dtype), period, balance, abstract,
-                 nillable, localname(subst), is_tb, os.path.basename(path)),
-            )
-            count += 1
-        except sqlite3.Error:
-            pass
+        tdr = el.get("{%s}typedDomainRef" % NS["xbrldt"])
+        tdr_name = href_to_element(tdr) if tdr else None
+        if tdr_name:
+            typed_refs.add(tdr_name)
+        cur = con.execute(
+            "INSERT OR IGNORE INTO elements(name,qname,namespace,data_type,"
+            "period_type,balance,abstract,nillable,substitution_group,"
+            "is_text_block,typed_domain_ref,source_file) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (name, qname, tns, localname(dtype), period, balance, abstract,
+             nillable, localname(subst), is_tb, tdr_name,
+             os.path.basename(path)),
+        )
+        # rowcount is 0 when OR IGNORE skipped a duplicate name — a shadowing
+        # collision the stats must not hide
+        count += cur.rowcount
     # roleTypes (ELR definitions) can live in the schema too
     for rt in root.iter("{%s}roleType" % NS["link"]):
         uri = rt.get("roleURI")
@@ -175,7 +207,7 @@ def parse_xsd(path: str, con: sqlite3.Connection) -> int:
         if uri:
             con.execute("INSERT OR REPLACE INTO elrs(uri,definition) VALUES(?,?)",
                         (uri, dfn))
-    return count
+    return count, decls, typed_refs
 
 
 def _locator_map(link_el) -> dict:
@@ -315,8 +347,23 @@ def index_taxonomy(taxonomy_dir: str, db_path: str) -> dict:
     stats = {"xsd_files": len(xsds), "elements": 0, "labels": 0,
              "presentation_arcs": 0, "calculation_arcs": 0,
              "definition_arcs": 0}
+    all_decls, all_typed_refs = {}, set()
     for p in xsds:
-        stats["elements"] += parse_xsd(p, con)
+        n, decls, typed_refs = parse_xsd(p, con)
+        stats["elements"] += n
+        all_decls.update(decls)
+        all_typed_refs |= typed_refs
+    # resolve typed-dimension domains across all schema files — fail closed:
+    # an axis pointing at an undeclared domain means a broken taxonomy copy
+    for ref in sorted(all_typed_refs):
+        if ref not in all_decls:
+            raise LookupError(
+                f"typed axis references domain {ref!r} declared in no schema")
+        qname, ns, src = all_decls[ref]
+        con.execute(
+            "INSERT OR REPLACE INTO typed_domains(name,qname,namespace,"
+            "source_file) VALUES(?,?,?,?)", (ref, qname, ns, src))
+    stats["typed_domains"] = len(all_typed_refs)
     for p in xmls:
         kinds = classify_linkbase(p)
         if "labelLink" in kinds:

@@ -6,17 +6,40 @@
 ## Phase 1 — Taxonomy indexer (pre-built package)
 - [x] indexer.py + query.py delivered and smoke-tested on synthetic test_taxonomy/
 
-## Phase 1H — Harden indexer against real taxonomy  ← CURRENT
-- [ ] Write tests/test_indexer.py from HANDOFF Section 5 Loop A (assertions first)
-- [ ] Run indexer on real taxonomy/ → data/taxonomy.db
-- [ ] Loop A green twice in a row: counts (elements ≥ 2500, labels ≥ 5000, calc arcs ≥ 1000) + 20 canned searches hit expected top-3
-- [ ] Log real element/label/arc counts here
-- [ ] Commit
+## Phase 1H — Harden indexer against real taxonomy  ✅ DONE (13 Jun 2026)
+- [x] tests/test_indexer.py written first (Loop A assertions + 20 canned searches + API-shape tests; 33 tests)
+- [x] Indexer run on real taxonomy/ → data/taxonomy.db (5.7 MB, committed)
+- [x] Loop A green twice in a row; synthetic test_taxonomy/ smoke still passes
+- [x] Counts logged below
+- [x] Committed
 
-**Counts (to fill):** elements = ?, labels = ?, calc arcs = ?
+**Real counts:** elements = 3,618 · labels = 7,875 (3,937 en + 3,938 hi) ·
+calculation arcs = 960 · presentation arcs = 3,816 · definition arcs = 2,811 ·
+ELRs = 137 · typed domains = 44 · text blocks = 161
 
-## Phase 2 — Matcher + mapping memory
-- [ ] Not started (blocked on 1H)
+**Deviations from HANDOFF estimates (verified against raw files):**
+- Calc arcs: the real C&I 2016 taxonomy holds exactly **960** calculation arcs,
+  not ≥1000 (HANDOFF was a pre-build estimate). The test now independently
+  counts arcs in the raw linkbases and asserts the DB captures 100% of them.
+
+**Parser fixes made (Loop A iterations):**
+1. `taxonomy/example.xsd` (a sample schema MCA ships inside the taxonomy)
+   declared 9 namespace-less toy elements that shadowed real concepts
+   (RevenueFromOperations, ReservesAndSurplus, ProfitBeforeTax…) via
+   first-wins INSERT OR IGNORE. Fix: only declarations whose
+   substitutionGroup resolves to item/hypercubeItem/dimensionItem are
+   indexed as concepts.
+2. 44 typed-dimension domains (AuditorsDomain, BanksDomain, KMP/Directors…)
+   have no substitutionGroup and are now captured in a new `typed_domains`
+   table; typed axes store `typed_domain_ref`, resolution is fail-closed
+   (LookupError on dangling ref). Phase 3 typed contexts depend on this.
+3. Element count stats no longer count duplicate-name inserts that were
+   ignored.
+
+## Phase 2 — Matcher + mapping memory  ← NEXT
+- [ ] Not started. Exact next step: write `tests/build_gold_set.py` to extract
+      (line-item label → element) pairs from data/golden/ XMLs, then
+      matcher/retrieve.py per HANDOFF Section 8 Phase 2.
 
 ## Phase 3 — Engine refactor
 - [ ] Not started

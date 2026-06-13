@@ -82,9 +82,16 @@ class TaxonomyDB:
                     frontier.append(r["to_el"])
         return members
 
+    def typed_domain(self, name: str):
+        """Typed-dimension domain (e.g. the directors/auditors domains an
+        axis points at via xbrldt:typedDomainRef) — feeds typed contexts."""
+        r = self.con.execute("SELECT * FROM typed_domains WHERE name=?",
+                             (name,)).fetchone()
+        return dict(r) if r else None
+
     def stats(self):
         s = {}
         for t in ("elements", "labels", "presentation", "calculation",
-                  "dimensions", "elrs"):
+                  "dimensions", "elrs", "typed_domains"):
             s[t] = self.con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         return s
