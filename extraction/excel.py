@@ -14,12 +14,11 @@ from a "Note" header.
 """
 
 import re
-from decimal import Decimal, InvalidOperation
 
 import openpyxl
 from openpyxl.utils import get_column_letter
 
-from extraction.model import LineItem, SourceRef, ExtractionResult
+from extraction.model import LineItem, SourceRef, ExtractionResult, parse_decimal
 from matcher.normalize import normalize_label
 
 # sheet-name aliases -> section code. Matched case-insensitively, longest first.
@@ -45,31 +44,6 @@ def _section_for_sheet(title: str) -> str:
                 if best is None or len(an) > len(best[1]):
                     best = (section, an)
     return best[0] if best else None
-
-
-def _to_decimal(v):
-    """Parse a cell value to Decimal, or None. Booleans and non-numeric text
-    are not figures. Handles commas, parentheses-negatives, and ₹/` symbols."""
-    if v is None or isinstance(v, bool):
-        return None
-    if isinstance(v, int):
-        return Decimal(v)
-    if isinstance(v, float):
-        if v != v:                      # NaN
-            return None
-        return Decimal(str(v))
-    if isinstance(v, str):
-        s = v.strip()
-        if not s:
-            return None
-        clean = re.sub(r"[,\s₹`]", "", s)
-        if clean.startswith("(") and clean.endswith(")"):
-            clean = "-" + clean[1:-1]
-        try:
-            return Decimal(clean)
-        except InvalidOperation:
-            return None
-    return None
 
 
 def _find_header_row(ws):
@@ -130,8 +104,8 @@ def extract_sheet(ws, document: str, section: str) -> list:
     for r in range(header_row + 1, ws.max_row + 1):
         label = ws.cell(r, label_col).value
         label = label.strip() if isinstance(label, str) else ""
-        cy = _to_decimal(ws.cell(r, cy_col).value) if cy_col else None
-        py = _to_decimal(ws.cell(r, py_col).value) if py_col else None
+        cy = parse_decimal(ws.cell(r, cy_col).value) if cy_col else None
+        py = parse_decimal(ws.cell(r, py_col).value) if py_col else None
         note = ws.cell(r, note_col).value if note_col else None
         if not label and cy is None and py is None:
             continue                                  # blank spacer row

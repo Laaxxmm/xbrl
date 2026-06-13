@@ -7,11 +7,38 @@ figure is re-locatable in the original document (Guardrail 6). Mapping a
 LineItem to an XBRL element is the matcher's job (Phase 2), not extraction's.
 """
 
+import re
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import List, Optional
 
 from matcher.normalize import normalize_label
+
+
+def parse_decimal(v):
+    """Deterministic numeric parse shared by all extractors. Returns a Decimal
+    or None. Booleans and non-numeric text are not figures. Handles commas,
+    whitespace, ₹/` symbols, and parentheses-negatives."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, int):
+        return Decimal(v)
+    if isinstance(v, float):
+        if v != v:                       # NaN
+            return None
+        return Decimal(str(v))
+    if isinstance(v, str):
+        s = v.strip()
+        if not s:
+            return None
+        clean = re.sub(r"[,\s₹`]", "", s)
+        if clean.startswith("(") and clean.endswith(")"):
+            clean = "-" + clean[1:-1]
+        try:
+            return Decimal(clean)
+        except InvalidOperation:
+            return None
+    return None
 
 
 @dataclass(frozen=True)
