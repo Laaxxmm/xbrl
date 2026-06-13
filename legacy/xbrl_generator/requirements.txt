@@ -1,0 +1,30 @@
+# XBRL Generator Dependencies
+# Install with: pip install -r requirements.txt
+
+# Core XML handling
+lxml>=4.9.0
+
+# Excel file handling
+openpyxl>=3.1.0
+pandas>=2.0.0
+
+# Word document handling
+python-docx>=0.8.11
+
+# Configuration handling
+pyyaml>=6.0
+pydantic>=2.0.0
+
+# Date/time handling
+python-dateutil>=2.8.0
+
+# CLI interface
+click>=8.1.0
+rich>=13.0.0
+
+# Validation
+jsonschema>=4.17.0
+
+# Testing
+pytest>=7.0.0
+pytest-cov>=4.0.0

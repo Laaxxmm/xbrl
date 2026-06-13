@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Step 3: Reports{% endblock %}
+{% block content %}
+{% include "wizard/step_indicator.html" %}
+
+<div class="max-w-3xl mx-auto">
+    <h2 class="text-xl font-bold text-gray-900 mb-2">Upload Reports (Optional)</h2>
+    <p class="text-sm text-gray-500 mb-6">Upload Word documents for text block disclosures.</p>
+
+    <form method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        {% for label, field, current in [
+            ("Director's Report", "docx_directors", filing.docx_directors_path),
+            ("Auditor's Report", "docx_auditors", filing.docx_auditors_path),
+            ("Accounting Policies", "docx_policies", filing.docx_policies_path),
+        ] %}
+        <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-4">
+            <h3 class="font-semibold text-gray-700 mb-3">{{ label }}</h3>
+            <div class="drop-zone">
+                <input type="file" name="{{ field }}" accept=".docx,.doc" class="hidden">
+                <p class="text-gray-500">Drop .docx here or click to browse</p>
+            </div>
+            {% if current %}
+            <div class="mt-2 text-sm text-green-600">Uploaded: {{ current.split('/')[-1] }}</div>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="flex justify-between mt-6">
+            <a href="{{ url_for('wizard.step2', filing_id=filing.id) }}"
+               class="text-gray-600 hover:text-gray-900 px-4 py-2">Back</a>
+            <button type="submit"
+                    class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 font-medium">
+                Next
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

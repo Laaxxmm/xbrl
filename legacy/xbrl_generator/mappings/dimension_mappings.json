@@ -1,0 +1,328 @@
+{
+  "version": "1.0",
+  "taxonomy": "C&I Taxonomy 2016",
+  "description": "Dimension configurations for dimensional contexts",
+  "configurations": {
+    "share_capital": {
+      "name": "Share Capital",
+      "context_id_pattern": "Tab_{period}_198_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassesOfShareCapitalAxis",
+          "is_typed": false,
+          "members": {
+            "equity": "in-gaap:EquityShares1Member",
+            "preference": "in-gaap:PreferenceSharesMember",
+            "preference_cumulative": "in-gaap:CumulativePreferenceSharesMember",
+            "preference_non_cumulative": "in-gaap:NonCumulativePreferenceSharesMember",
+            "preference_redeemable": "in-gaap:RedeemablePreferenceSharesMember",
+            "preference_convertible": "in-gaap:ConvertiblePreferenceSharesMember"
+          }
+        }
+      ]
+    },
+    "shareholders": {
+      "name": "Shareholders",
+      "context_id_pattern": "Tab_{period}_309_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassesOfShareCapitalAxis",
+          "is_typed": false,
+          "members": {
+            "equity": "in-gaap:EquityShares1Member"
+          }
+        },
+        {
+          "axis": "in-gaap:NameOfShareholderAxis",
+          "is_typed": true,
+          "typed_domain": "in-gaap:NameOfShareholderDomain"
+        }
+      ]
+    },
+    "borrowings": {
+      "name": "Borrowings",
+      "context_id_pattern": "Tab_{period}_406_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassificationBasedOnTimePeriodAxis",
+          "is_typed": false,
+          "members": {
+            "long_term": "in-gaap:LongTermMember",
+            "short_term": "in-gaap:ShortTermMember"
+          }
+        },
+        {
+          "axis": "in-gaap:ClassificationOfBorrowingsAxis",
+          "is_typed": false,
+          "members": {
+            "from_banks": "in-gaap:LoansRepayableOnDemandFromBanksMember",
+            "from_directors": "in-gaap:LoansAndAdvancesFromDirectorsMember",
+            "from_related_parties": "in-gaap:LoansAndAdvancesFromRelatedPartiesMember",
+            "from_others": "in-gaap:LoansAndAdvancesFromOthersMember",
+            "term_loans": "in-gaap:TermLoansMember",
+            "term_loans_banks": "in-gaap:TermLoansFromBanksMember",
+            "term_loans_others": "in-gaap:TermLoansFromOthersMember",
+            "deposits": "in-gaap:DepositsMember",
+            "debentures": "in-gaap:DebenturesMember",
+            "other_loans": "in-gaap:OtherLoansMember"
+          }
+        },
+        {
+          "axis": "in-gaap:SubclassificationOfBorrowingsAxis",
+          "is_typed": false,
+          "members": {
+            "secured": "in-gaap:SecuredBorrowingsMember",
+            "unsecured": "in-gaap:UnsecuredBorrowingsMember"
+          }
+        }
+      ]
+    },
+    "fixed_assets": {
+      "name": "Fixed Assets / PPE",
+      "context_id_pattern": "PPE_{asset_class}_{value_type}_{period}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassesOfTangibleAssetsAxis",
+          "is_typed": false,
+          "members": {
+            "land": "in-gaap:LandMember",
+            "freehold_land": "in-gaap:FreeholdLandMember",
+            "leasehold_land": "in-gaap:LeaseholdLandMember",
+            "buildings": "in-gaap:BuildingsMember",
+            "plant_equipment": "in-gaap:PlantAndEquipmentMember",
+            "plant_machinery": "in-gaap:PlantAndMachineryMember",
+            "furniture": "in-gaap:FurnitureAndFixturesMember",
+            "vehicles": "in-gaap:VehiclesMember",
+            "office_equipment": "in-gaap:OfficeEquipmentMember",
+            "computers": "in-gaap:ComputerEquipmentMember",
+            "electrical": "in-gaap:ElectricalEquipmentMember",
+            "leasehold": "in-gaap:LeaseholdImprovementsMember"
+          }
+        },
+        {
+          "axis": "in-gaap:SubClassesOfTangibleAssetsAxis",
+          "is_typed": false,
+          "members": {
+            "owned": "in-gaap:OwnedAssetsMember",
+            "leased": "in-gaap:LeasedAssetsMember"
+          }
+        },
+        {
+          "axis": "in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis",
+          "is_typed": false,
+          "members": {
+            "gross": "in-gaap:GrossCarryingAmountMember",
+            "accumulated": "in-gaap:AccumulatedDepreciationAndImpairmentMember"
+          }
+        }
+      ]
+    },
+    "intangible_assets": {
+      "name": "Intangible Assets",
+      "context_id_pattern": "IASSET_{asset_class}_{value_type}_{period}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassesOfIntangibleAssetsAxis",
+          "is_typed": false,
+          "members": {
+            "goodwill": "in-gaap:GoodwillMember",
+            "software": "in-gaap:ComputerSoftwareMember",
+            "patents": "in-gaap:PatentsMember",
+            "copyrights": "in-gaap:CopyrightsMember",
+            "trademarks": "in-gaap:TrademarksMember",
+            "licenses": "in-gaap:LicensesMember"
+          }
+        },
+        {
+          "axis": "in-gaap:CarryingAmountAccumulatedAmortizationAndGrossCarryingAmountAxis",
+          "is_typed": false,
+          "members": {
+            "gross": "in-gaap:GrossCarryingAmountMember",
+            "accumulated": "in-gaap:AccumulatedAmortizationAndImpairmentMember"
+          }
+        }
+      ]
+    },
+    "inventories": {
+      "name": "Inventories",
+      "context_id_pattern": "Tab_{period}_767_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassificationOfInventoriesAxis",
+          "is_typed": false,
+          "members": {
+            "raw_materials": "in-gaap:RawMaterialsMember",
+            "work_in_progress": "in-gaap:WorkInProgressMember",
+            "finished_goods": "in-gaap:FinishedGoodsMember",
+            "stock_in_trade": "in-gaap:StockInTradeMember",
+            "stores_spares": "in-gaap:StoresAndSparesMember",
+            "loose_tools": "in-gaap:LooseToolsMember",
+            "packing_materials": "in-gaap:PackingMaterialsMember"
+          }
+        }
+      ]
+    },
+    "loans_advances": {
+      "name": "Loans and Advances",
+      "context_id_pattern": "Tab_{period}_667_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassificationBasedOnTimePeriodAxis",
+          "is_typed": false,
+          "members": {
+            "long_term": "in-gaap:LongTermMember",
+            "short_term": "in-gaap:ShortTermMember"
+          }
+        },
+        {
+          "axis": "in-gaap:ClassificationOfLoansAndAdvancesAxis",
+          "is_typed": false,
+          "members": {
+            "capital_advances": "in-gaap:CapitalAdvancesMember",
+            "security_deposits": "in-gaap:SecurityDepositsMember",
+            "loans_related_parties": "in-gaap:LoansAndAdvancesToRelatedPartiesMember",
+            "other_loans": "in-gaap:OtherLoansAndAdvancesMember",
+            "prepaid_expenses": "in-gaap:PrepaidExpensesMember",
+            "balances_revenue": "in-gaap:BalancesWithRevenuAuthoritiesMember"
+          }
+        },
+        {
+          "axis": "in-gaap:ClassificationOfAssetsBasedOnSecurityAxis",
+          "is_typed": false,
+          "members": {
+            "secured": "in-gaap:SecuredConsideredGoodMember",
+            "unsecured_good": "in-gaap:UnsecuredConsideredGoodMember",
+            "doubtful": "in-gaap:DoubtfulMember"
+          }
+        }
+      ]
+    },
+    "reserves": {
+      "name": "Reserves and Surplus",
+      "context_id_pattern": "Tab_{period}_353_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ComponentsOfReservesAndSurplusAxis",
+          "is_typed": false,
+          "members": {
+            "capital_reserve": "in-gaap:CapitalReserveMember",
+            "capital_redemption": "in-gaap:CapitalRedemptionReserveMember",
+            "securities_premium": "in-gaap:SecuritiesPremiumMember",
+            "debenture_redemption": "in-gaap:DebentureRedemptionReserveMember",
+            "revaluation": "in-gaap:RevaluationReserveMember",
+            "share_options": "in-gaap:ShareOptionsOutstandingAccountMember",
+            "general_reserve": "in-gaap:GeneralReserveMember",
+            "surplus": "in-gaap:SurplusMember"
+          }
+        }
+      ]
+    },
+    "related_parties": {
+      "name": "Related Parties",
+      "context_id_pattern": "Tab_{period}_rp_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:CategoriesOfRelatedPartiesAxis",
+          "is_typed": true,
+          "typed_domain": "in-gaap:RelatedPartiesDomain"
+        }
+      ]
+    },
+    "directors": {
+      "name": "Directors",
+      "context_id_pattern": "Tab_{period}_dir_{index}",
+      "axes": [
+        {
+          "axis": "in-ca:KeyManagerialPersonnelsAndDirectorsAxis",
+          "is_typed": true,
+          "typed_domain": "in-ca:KeyManagerialPersonnelsAndDirectorsDomain"
+        }
+      ]
+    },
+    "auditors": {
+      "name": "Auditors",
+      "context_id_pattern": "Tab_{period}_aud_{index}",
+      "axes": [
+        {
+          "axis": "in-ca:AuditorsAxis",
+          "is_typed": true,
+          "typed_domain": "in-ca:AuditorsDomain"
+        }
+      ]
+    },
+    "signing_directors_fs": {
+      "name": "Signing Directors - Financial Statements",
+      "context_id_pattern": "Tab_{period}_sd_fs_{index}",
+      "axes": [
+        {
+          "axis": "in-ca:DirectorsSigningFinancialStatementsAxis",
+          "is_typed": true,
+          "typed_domain": "in-ca:DirectorsSigningFinancialStatementsDomain"
+        }
+      ]
+    },
+    "signing_directors_br": {
+      "name": "Signing Directors - Board Report",
+      "context_id_pattern": "Tab_{period}_sd_br_{index}",
+      "axes": [
+        {
+          "axis": "in-ca:DirectorsSigningBoardReportAxis",
+          "is_typed": true,
+          "typed_domain": "in-ca:DirectorsSigningBoardReportDomain"
+        }
+      ]
+    },
+    "shareholding_pattern": {
+      "name": "Shareholding Pattern",
+      "context_id_pattern": "Tab_{period}_shp_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassificationOfShareholdingAxis",
+          "is_typed": false,
+          "members": {
+            "promoters": "in-gaap:PromotersMember",
+            "indian": "in-gaap:IndianMember",
+            "individual_huf": "in-gaap:IndividualsAndHinduUndividedFamilyMember",
+            "bodies_corporate": "in-gaap:BodiesCorporateMember",
+            "central_government": "in-gaap:CentralGovernmentMember",
+            "state_government": "in-gaap:StateGovernmentMember",
+            "financial_institutions": "in-gaap:FinancialInstitutionsBanksMember",
+            "public": "in-gaap:PublicMember",
+            "institutions": "in-gaap:InstitutionsMember",
+            "non_institutions": "in-gaap:NonInstitutionsMember",
+            "foreign": "in-gaap:ForeignMember"
+          }
+        }
+      ]
+    },
+    "trade_payables": {
+      "name": "Trade Payables",
+      "context_id_pattern": "Tab_{period}_tp_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassificationOfTradePayablesAxis",
+          "is_typed": false,
+          "members": {
+            "micro_small": "in-gaap:MicroAndSmallEnterprisesMember",
+            "others": "in-gaap:OtherThanMicroAndSmallEnterprisesMember"
+          }
+        }
+      ]
+    },
+    "trade_receivables": {
+      "name": "Trade Receivables",
+      "context_id_pattern": "Tab_{period}_tr_{index}",
+      "axes": [
+        {
+          "axis": "in-gaap:ClassificationOfTradeReceivablesAxis",
+          "is_typed": false,
+          "members": {
+            "secured_good": "in-gaap:SecuredConsideredGoodMember",
+            "unsecured_good": "in-gaap:UnsecuredConsideredGoodMember",
+            "doubtful": "in-gaap:DoubtfulMember"
+          }
+        }
+      ]
+    }
+  }
+}

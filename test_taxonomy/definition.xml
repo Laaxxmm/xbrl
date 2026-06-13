@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <link:definitionLink xlink:type="extended" xlink:role="http://www.icai.org/role/ShareCapital">
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_ClassesOfShareCapitalAxis" xlink:label="loc_axis"/>
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_EquityShares1Member" xlink:label="loc_mem"/>
+  <link:definitionArc xlink:type="arc" xlink:arcrole="http://xbrl.org/int/dim/arcrole/dimension-domain" xlink:from="loc_axis" xlink:to="loc_mem" order="1"/>
+ </link:definitionLink>
+</link:linkbase>

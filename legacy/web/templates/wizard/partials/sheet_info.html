@@ -1,0 +1,75 @@
+<div class="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+    {% if sheet_info.get('format') == 'real_fs' %}
+    <div class="mb-3 p-2 bg-indigo-50 rounded text-sm text-indigo-700">
+        Auto-detected financial statements format
+    </div>
+    <h3 class="font-semibold text-gray-700 mb-3">Extracted Data</h3>
+    {% set report = sheet_info.get('extraction_report', {}) %}
+    <div class="grid grid-cols-3 gap-2 mb-3 text-center">
+        <div class="bg-gray-50 p-2 rounded">
+            <div class="text-lg font-bold">{{ report.get('total_extracted', 0) }}</div>
+            <div class="text-xs text-gray-500">Items Found</div>
+        </div>
+        <div class="bg-green-50 p-2 rounded">
+            <div class="text-lg font-bold text-green-600">{{ report.get('total_mapped', 0) }}</div>
+            <div class="text-xs text-gray-500">XBRL Mapped</div>
+        </div>
+        <div class="bg-yellow-50 p-2 rounded">
+            <div class="text-lg font-bold text-yellow-600">{{ report.get('total_unmapped', 0) }}</div>
+            <div class="text-xs text-gray-500">Unmapped</div>
+        </div>
+    </div>
+    <div class="space-y-2">
+        {% for key, val in sheet_info.items() %}
+            {% if key not in ('format', 'error', 'extraction_report') and val is mapping %}
+            <div class="flex items-center justify-between py-1">
+                <span class="text-sm">
+                    <span class="text-green-600 mr-1">&#10003;</span>
+                    {{ key|replace('_', ' ')|title }}
+                </span>
+                <span class="text-xs text-gray-500">
+                    {{ val.mapped }} mapped, {{ val.unmapped }} unmapped
+                </span>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% if report.get('unmapped_items') %}
+    <details class="mt-3">
+        <summary class="text-xs text-gray-500 cursor-pointer hover:text-gray-700">
+            Show unmapped items ({{ report.get('total_unmapped', 0) }})
+        </summary>
+        <div class="mt-2 space-y-1 max-h-40 overflow-y-auto">
+            {% for item in report.get('unmapped_items', []) %}
+            <div class="text-xs text-gray-500 py-0.5">
+                {{ item.description }}
+                <span class="text-gray-400">({{ item.sheet }})</span>
+            </div>
+            {% endfor %}
+        </div>
+    </details>
+    {% endif %}
+
+    {% elif sheet_info.get('error') %}
+        <div class="text-red-600 text-sm">{{ sheet_info.error }}</div>
+    {% else %}
+    <h3 class="font-semibold text-gray-700 mb-3">Detected Sheets</h3>
+    <div class="space-y-2">
+        {% for key, val in sheet_info.items() %}
+            {% if key not in ('format', 'error') %}
+            <div class="flex items-center justify-between py-1">
+                <span class="text-sm">
+                    {% if val > 0 %}
+                        <span class="text-green-600 mr-1">&#10003;</span>
+                    {% else %}
+                        <span class="text-gray-400 mr-1">&#10007;</span>
+                    {% endif %}
+                    {{ key|replace('_', ' ')|title }}
+                </span>
+                <span class="text-xs text-gray-500">{{ val }} row(s)</span>
+            </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>

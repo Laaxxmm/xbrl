@@ -1,0 +1,232 @@
+{
+  "version": "1.0",
+  "taxonomy": "C&I Taxonomy 2016",
+  "description": "Mandatory elements required for XBRL filings",
+  
+  "always_required": {
+    "description": "Elements that must always be present",
+    "elements": [
+      "in-ca:CorporateIdentificationNumber",
+      "in-ca:NameOfCompany",
+      "in-ca:DateOfIncorporation",
+      "in-ca:TypeOfCompany",
+      "in-ca:CategoryOfCompany",
+      "in-ca:RegistrarOfCompanies",
+      "in-ca:AddressOfRegisteredOfficeOfCompany",
+      "in-ca:DateOfStartOfReportingPeriod",
+      "in-ca:DateOfEndOfReportingPeriod",
+      "in-ca:WhetherCompanyIsListed",
+      "in-gaap:ShareCapital",
+      "in-gaap:ReservesAndSurplus",
+      "in-gaap:ShareholdersFunds",
+      "in-gaap:NoncurrentLiabilities",
+      "in-gaap:CurrentLiabilities",
+      "in-gaap:EquityAndLiabilities",
+      "in-gaap:NoncurrentAssets",
+      "in-gaap:CurrentAssets",
+      "in-gaap:Assets",
+      "in-gaap:Revenue",
+      "in-gaap:Expenses",
+      "in-gaap:ProfitBeforeTax",
+      "in-gaap:TaxExpense",
+      "in-gaap:ProfitLossForPeriod"
+    ]
+  },
+  
+  "director_required": {
+    "description": "Elements required for each director",
+    "elements": [
+      "in-ca:DirectorIdentificationNumber",
+      "in-ca:NameOfDirector",
+      "in-ca:DesignationOfDirector",
+      "in-ca:DateOfAppointmentOfDirector"
+    ]
+  },
+  
+  "auditor_required": {
+    "description": "Elements required for auditor information",
+    "elements": [
+      "in-ca:NameOfAuditFirm",
+      "in-ca:FirmRegistrationNumber",
+      "in-ca:NameOfAuditorSigningReport",
+      "in-ca:MembershipNumberOfAuditor",
+      "in-ca:DateOfAuditReport"
+    ]
+  },
+  
+  "share_capital_details": {
+    "description": "Elements for share capital disclosure",
+    "elements": [
+      "in-gaap:NumberOfSharesAuthorised",
+      "in-gaap:NumberOfSharesIssued",
+      "in-gaap:NumberOfSharesSubscribedAndFullyPaid",
+      "in-gaap:NominalValueOfPerEquityShare",
+      "in-gaap:ValueOfSharesAuthorised",
+      "in-gaap:ValueOfSharesIssued"
+    ]
+  },
+  
+  "conditional_mandatory": {
+    "description": "Elements required based on conditions",
+    "rules": [
+      {
+        "trigger": "in-gaap:TangibleAssets",
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:DepreciationExpense",
+          "in-gaap:GrossCarryingAmount",
+          "in-gaap:AccumulatedDepreciation"
+        ]
+      },
+      {
+        "trigger": "in-gaap:LongTermBorrowings",
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:FinanceCosts"
+        ]
+      },
+      {
+        "trigger": "in-gaap:ShortTermBorrowings",
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:FinanceCosts"
+        ]
+      },
+      {
+        "trigger": "in-gaap:TradeReceivables",
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:RevenueFromOperations"
+        ]
+      },
+      {
+        "trigger": "in-gaap:Inventories",
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:CostOfMaterialsConsumed"
+        ]
+      },
+      {
+        "trigger": "in-gaap:IntangibleAssets",
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:AmortizationExpense"
+        ]
+      },
+      {
+        "trigger_any": ["in-gaap:RevenueFromSaleOfProducts", "in-gaap:RevenueFromSaleOfServices"],
+        "condition": "has_value_greater_than_zero",
+        "required": [
+          "in-gaap:RevenueFromOperations"
+        ]
+      }
+    ]
+  },
+  
+  "balance_equations": {
+    "description": "Balance validations",
+    "rules": [
+      {
+        "name": "assets_liabilities",
+        "description": "Total Assets must equal Total Equity and Liabilities",
+        "left": ["in-gaap:Assets"],
+        "right": ["in-gaap:EquityAndLiabilities"],
+        "tolerance": 1
+      },
+      {
+        "name": "shareholders_funds",
+        "description": "Shareholders' Funds = Share Capital + Reserves",
+        "left": ["in-gaap:ShareholdersFunds"],
+        "right": ["in-gaap:ShareCapital", "in-gaap:ReservesAndSurplus", "in-gaap:MoneyReceivedAgainstShareWarrants"],
+        "tolerance": 1,
+        "note": "Some components may be zero"
+      },
+      {
+        "name": "noncurrent_liabilities",
+        "description": "Non-current Liabilities = Sum of components",
+        "left": ["in-gaap:NoncurrentLiabilities"],
+        "right": [
+          "in-gaap:LongTermBorrowings",
+          "in-gaap:DeferredTaxLiabilitiesNet",
+          "in-gaap:OtherLongTermLiabilities",
+          "in-gaap:LongTermProvisions"
+        ],
+        "tolerance": 1,
+        "optional_right": true
+      },
+      {
+        "name": "current_liabilities",
+        "description": "Current Liabilities = Sum of components",
+        "left": ["in-gaap:CurrentLiabilities"],
+        "right": [
+          "in-gaap:ShortTermBorrowings",
+          "in-gaap:TradePayables",
+          "in-gaap:OtherCurrentLiabilities",
+          "in-gaap:ShortTermProvisions"
+        ],
+        "tolerance": 1,
+        "optional_right": true
+      },
+      {
+        "name": "current_assets",
+        "description": "Current Assets = Sum of components",
+        "left": ["in-gaap:CurrentAssets"],
+        "right": [
+          "in-gaap:CurrentInvestments",
+          "in-gaap:Inventories",
+          "in-gaap:TradeReceivables",
+          "in-gaap:CashAndBankBalances",
+          "in-gaap:ShortTermLoansAndAdvances",
+          "in-gaap:OtherCurrentAssets"
+        ],
+        "tolerance": 1,
+        "optional_right": true
+      },
+      {
+        "name": "noncurrent_assets",
+        "description": "Non-current Assets = Sum of components",
+        "left": ["in-gaap:NoncurrentAssets"],
+        "right": [
+          "in-gaap:TangibleAssets",
+          "in-gaap:IntangibleAssets",
+          "in-gaap:CapitalWorkInProgress",
+          "in-gaap:IntangibleAssetsUnderDevelopment",
+          "in-gaap:NoncurrentInvestments",
+          "in-gaap:LongTermLoansAndAdvances",
+          "in-gaap:OtherNoncurrentAssets"
+        ],
+        "tolerance": 1,
+        "optional_right": true
+      },
+      {
+        "name": "total_revenue",
+        "description": "Total Revenue = Operating Revenue + Other Income",
+        "left": ["in-gaap:Revenue"],
+        "right": ["in-gaap:RevenueFromOperations", "in-gaap:OtherIncome"],
+        "tolerance": 1
+      },
+      {
+        "name": "profit_calculation",
+        "description": "Profit = Revenue - Expenses (approximately)",
+        "left": ["in-gaap:ProfitBeforeTax"],
+        "formula": "Revenue - Expenses",
+        "tolerance_percent": 1,
+        "note": "Due to exceptional items, may not balance exactly"
+      }
+    ]
+  },
+  
+  "presentation_groups": {
+    "description": "Grouping of elements for presentation",
+    "groups": {
+      "equity": ["in-gaap:ShareCapital", "in-gaap:ReservesAndSurplus", "in-gaap:MoneyReceivedAgainstShareWarrants", "in-gaap:ShareholdersFunds"],
+      "non_current_liabilities": ["in-gaap:LongTermBorrowings", "in-gaap:DeferredTaxLiabilitiesNet", "in-gaap:OtherLongTermLiabilities", "in-gaap:LongTermProvisions", "in-gaap:NoncurrentLiabilities"],
+      "current_liabilities": ["in-gaap:ShortTermBorrowings", "in-gaap:TradePayables", "in-gaap:OtherCurrentLiabilities", "in-gaap:ShortTermProvisions", "in-gaap:CurrentLiabilities"],
+      "non_current_assets": ["in-gaap:TangibleAssets", "in-gaap:IntangibleAssets", "in-gaap:CapitalWorkInProgress", "in-gaap:NoncurrentInvestments", "in-gaap:LongTermLoansAndAdvances", "in-gaap:OtherNoncurrentAssets", "in-gaap:NoncurrentAssets"],
+      "current_assets": ["in-gaap:CurrentInvestments", "in-gaap:Inventories", "in-gaap:TradeReceivables", "in-gaap:CashAndBankBalances", "in-gaap:ShortTermLoansAndAdvances", "in-gaap:OtherCurrentAssets", "in-gaap:CurrentAssets"],
+      "income": ["in-gaap:RevenueFromSaleOfProducts", "in-gaap:RevenueFromSaleOfServices", "in-gaap:RevenueFromOperations", "in-gaap:OtherIncome", "in-gaap:Revenue"],
+      "expenses": ["in-gaap:CostOfMaterialsConsumed", "in-gaap:PurchasesOfStockInTrade", "in-gaap:EmployeeBenefitExpense", "in-gaap:FinanceCosts", "in-gaap:DepreciationExpense", "in-gaap:OtherExpenses", "in-gaap:Expenses"],
+      "profit": ["in-gaap:ProfitBeforeExceptionalItemsAndTax", "in-gaap:ExceptionalItems", "in-gaap:ProfitBeforeTax", "in-gaap:TaxExpense", "in-gaap:ProfitLossForPeriod"]
+    }
+  }
+}

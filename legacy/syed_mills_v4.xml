@@ -1,0 +1,2578 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<xbrl xmlns="http://www.xbrl.org/2003/instance" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:xbrldi="http://xbrl.org/2006/xbrldi" xmlns:xbrldt="http://xbrl.org/2005/xbrldt" xmlns:xl="http://www.xbrl.org/2003/XLink" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:iso4217="http://www.xbrl.org/2003/iso4217" xmlns:in-gaap="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap" xmlns:in-ca="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca" xmlns:in-ca-ent="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca/in-ca-ent" xmlns:in-ci-ent="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap/in-ci-ent" xmlns:in-ca-types="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca-types" xmlns:in-ca-roles="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca-roles" xmlns:in-gaap-roles="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap-roles" xmlns:ref="http://www.xbrl.org/2006/ref" xmlns:num="http://www.xbrl.org/dtr/type/numeric" xmlns:nonnum="http://www.xbrl.org/dtr/type/non-numeric" xmlns:negated="http://www.xbrl.org/2009/role/negated" xmlns:net="http://www.xbrl.org/2009/role/net" xsi:schemaLocation="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap/in-ci-ent https://www.mca.gov.in/V3XBRL/2016/07/26/Taxonomy/CnI/in-ci-ent-2016-03-31.xsd">
+  <link:schemaRef xlink:type="simple" xlink:href="https://www.mca.gov.in/V3XBRL/2016/07/26/Taxonomy/CnI/in-ci-ent-2016-03-31.xsd"/>
+  <context id="D_CY">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Shareholder1Member">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+        <xbrldi:typedMember dimension="in-gaap:NameOfShareholderAxis">
+          <in-gaap:NameOfShareholderDomain>1</in-gaap:NameOfShareholderDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_PY_Shareholder1Member">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+        <xbrldi:typedMember dimension="in-gaap:NameOfShareholderAxis">
+          <in-gaap:NameOfShareholderDomain>1</in-gaap:NameOfShareholderDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_CY_Shareholder2Member">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+        <xbrldi:typedMember dimension="in-gaap:NameOfShareholderAxis">
+          <in-gaap:NameOfShareholderDomain>2</in-gaap:NameOfShareholderDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_PY_Shareholder2Member">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfShareCapitalAxis">in-gaap:EquityShares1Member</xbrldi:explicitMember>
+        <xbrldi:typedMember dimension="in-gaap:NameOfShareholderAxis">
+          <in-gaap:NameOfShareholderDomain>2</in-gaap:NameOfShareholderDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_CY_SurplusMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SurplusMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_SurplusMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SurplusMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_SurplusMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SurplusMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_SurplusMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SurplusMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_SurplusMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SurplusMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Capital_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:CapitalReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_Capital_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:CapitalReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_Capital_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:CapitalReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_Capital_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:CapitalReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_Capital_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:CapitalReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Securities_PremiumMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SecuritiesPremiumReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_Securities_PremiumMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SecuritiesPremiumReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_Securities_PremiumMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SecuritiesPremiumReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_Securities_PremiumMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SecuritiesPremiumReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_Securities_PremiumMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:SecuritiesPremiumReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_General_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:GeneralReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_General_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:GeneralReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_General_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:GeneralReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_General_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:GeneralReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_General_ReserveMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ComponentsOfReservesAxis">in-gaap:GeneralReserveMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="I_CY_Borrowing_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:LongTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansAndAdvancesFromDirectorsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PY_Borrowing_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:LongTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansAndAdvancesFromDirectorsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_CY_Borrowing_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:LongTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansAndAdvancesFromRelatedPartiesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PY_Borrowing_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:LongTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansAndAdvancesFromRelatedPartiesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_CY_Borrowing_3">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:LongTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:TermLoansMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:SecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PY_Borrowing_3">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:LongTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:TermLoansMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:SecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_CY_Borrowing_4">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:ShortTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansRepayableOnDemandFromBanksMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:SecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PY_Borrowing_4">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:ShortTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansRepayableOnDemandFromBanksMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:SecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_CY_Borrowing_5">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:ShortTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansRepayableOnDemandFromBanksMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PY_Borrowing_5">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:ShortTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansRepayableOnDemandFromBanksMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_CY_Borrowing_6">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:ShortTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansAndAdvancesFromDirectorsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PY_Borrowing_6">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationBasedOnTimePeriodAxis">in-gaap:ShortTermMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfBorrowingsAxis">in-gaap:LoansAndAdvancesFromDirectorsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubclassificationOfBorrowingsAxis">in-gaap:UnsecuredBorrowingsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_land_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_land_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_land_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_land_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_land_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_land_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_land_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_land_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_land_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_land_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:LandMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_buildings_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_buildings_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_buildings_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_buildings_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_buildings_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_buildings_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_buildings_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_buildings_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_buildings_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_buildings_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:BuildingsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_plant_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_plant_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_plant_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_plant_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_plant_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_plant_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_plant_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_plant_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_plant_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_plant_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:PlantAndEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_furniture_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_furniture_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_furniture_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_furniture_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_furniture_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_furniture_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_furniture_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_furniture_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_furniture_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_furniture_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:FurnitureAndFixturesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_vehicles_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_vehicles_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_vehicles_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_vehicles_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_vehicles_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_vehicles_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_vehicles_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_vehicles_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_vehicles_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_vehicles_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:VehiclesMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_office_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_office_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_office_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_office_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_office_equipment_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_office_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_office_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_office_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_office_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_office_equipment_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:OfficeEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_computers_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_computers_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_computers_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_computers_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_computers_GrossCarrying">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:GrossCarryingAmountMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_PPE_computers_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_PPE_computers_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_PPE_computers_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_PPE_computers_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="I_PPY_PPE_computers_AccumulatedDep">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassesOfTangibleAssetsAxis">in-gaap:ComputerEquipmentMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:SubClassesOfTangibleAssetsAxis">in-gaap:OwnedAssetsMember</xbrldi:explicitMember>
+        <xbrldi:explicitMember dimension="in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis">in-gaap:AccumulatedDepreciationAndImpairmentMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2023-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Inventory_raw_materials">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:RawMaterialsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_Inventory_raw_materials">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:RawMaterialsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_Inventory_raw_materials">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:RawMaterialsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_Inventory_raw_materials">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:RawMaterialsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Inventory_work_in_progress">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:WorkInProgressMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_Inventory_work_in_progress">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:WorkInProgressMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_Inventory_work_in_progress">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:WorkInProgressMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_Inventory_work_in_progress">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:WorkInProgressMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Inventory_finished_goods">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:FinishedGoodsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_Inventory_finished_goods">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:FinishedGoodsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_Inventory_finished_goods">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:FinishedGoodsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_Inventory_finished_goods">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:FinishedGoodsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Inventory_stock_in_trade">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:StockInTradeMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_Inventory_stock_in_trade">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:StockInTradeMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_Inventory_stock_in_trade">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:StockInTradeMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_Inventory_stock_in_trade">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-gaap:ClassificationOfInventoriesAxis">in-gaap:StockInTradeMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_Director_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:typedMember dimension="in-ca:KeyManagerialPersonnelsAndDirectorsAxis">
+          <in-ca:KeyManagerialPersonnelsAndDirectorsDomain>1</in-ca:KeyManagerialPersonnelsAndDirectorsDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_PY_Director_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:typedMember dimension="in-ca:KeyManagerialPersonnelsAndDirectorsAxis">
+          <in-ca:KeyManagerialPersonnelsAndDirectorsDomain>1</in-ca:KeyManagerialPersonnelsAndDirectorsDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_CY_Director_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:typedMember dimension="in-ca:KeyManagerialPersonnelsAndDirectorsAxis">
+          <in-ca:KeyManagerialPersonnelsAndDirectorsDomain>2</in-ca:KeyManagerialPersonnelsAndDirectorsDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_PY_Director_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:typedMember dimension="in-ca:KeyManagerialPersonnelsAndDirectorsAxis">
+          <in-ca:KeyManagerialPersonnelsAndDirectorsDomain>2</in-ca:KeyManagerialPersonnelsAndDirectorsDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_CY_Auditor_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:typedMember dimension="in-ca:AuditorsAxis">
+          <in-ca:AuditorsDomain>1</in-ca:AuditorsDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_PY_Auditor_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:typedMember dimension="in-ca:AuditorsAxis">
+          <in-ca:AuditorsDomain>1</in-ca:AuditorsDomain>
+        </xbrldi:typedMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_promoters">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PromotersMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_promoters">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PromotersMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_promoters">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PromotersMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_promoters">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PromotersMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_indian">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndianMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_indian">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndianMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_indian">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndianMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_indian">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndianMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_individual_huf">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndividualHUFMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_individual_huf">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndividualHUFMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_individual_huf">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndividualHUFMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_individual_huf">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:IndividualHUFMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_bodies_corporate">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:BodiesCorporateMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_bodies_corporate">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:BodiesCorporateMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_bodies_corporate">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:BodiesCorporateMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_bodies_corporate">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:BodiesCorporateMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_public">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PublicShareholdingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_public">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PublicShareholdingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_public">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PublicShareholdingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_public">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:PublicShareholdingMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:InstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:InstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:InstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:InstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="D_CY_ShareholdingPattern_non_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:NonInstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_CY_ShareholdingPattern_non_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:NonInstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="D_PY_ShareholdingPattern_non_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:NonInstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="I_PY_ShareholdingPattern_non_institutions">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+      <segment>
+        <xbrldi:explicitMember dimension="in-ca:ShareholdingPatternAxis">in-ca:NonInstitutionsMember</xbrldi:explicitMember>
+      </segment>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="Axis_D_CY_198_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="Axis_I_PY_198_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="Axis_D_PY_198_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2023-04-01</startDate>
+      <endDate>2024-03-31</endDate>
+    </period>
+  </context>
+  <context id="Directors_I_CY_3631_PromotersMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="AuditorsDomain_D_CY_3066_1_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="Directors_D_CY_3631_IndianMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="Directors_I_CY_3631_IndianMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="Directors_I_PY_3631_IndianMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="Axis_I_CY_198_EquitySharesMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2025-03-31</instant>
+    </period>
+  </context>
+  <context id="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="Directors_I_PY_3631_PromotersMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <instant>2024-03-31</instant>
+    </period>
+  </context>
+  <context id="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="Directors_D_CY_3631_PromotersMember">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <context id="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">
+    <entity>
+      <identifier scheme="http://www.mca.gov.in/CIN">U51909KA2021PTC153732</identifier>
+    </entity>
+    <period>
+      <startDate>2024-04-01</startDate>
+      <endDate>2025-03-31</endDate>
+    </period>
+  </context>
+  <unit id="pure">
+    <measure>xbrli:pure</measure>
+  </unit>
+  <unit id="shares">
+    <measure>xbrli:shares</measure>
+  </unit>
+  <unit id="INR">
+    <measure>iso4217:INR</measure>
+  </unit>
+  <unit id="INRPerShare">
+    <divide>
+      <unitNumerator>
+        <measure>iso4217:INR</measure>
+      </unitNumerator>
+      <unitDenominator>
+        <measure>xbrli:shares</measure>
+      </unitDenominator>
+    </divide>
+  </unit>
+  <in-gaap:ShareCapital contextRef="I_CY" unitRef="INR" decimals="0">51000000.0</in-gaap:ShareCapital>
+  <in-gaap:ShareCapital contextRef="I_PY" unitRef="INR" decimals="0">51000000.0</in-gaap:ShareCapital>
+  <in-gaap:ReservesAndSurplus contextRef="I_CY" unitRef="INR" decimals="0">41014809.589663120</in-gaap:ReservesAndSurplus>
+  <in-gaap:ReservesAndSurplus contextRef="I_PY" unitRef="INR" decimals="0">29154221.0</in-gaap:ReservesAndSurplus>
+  <in-gaap:ShareholdersFunds contextRef="I_CY" unitRef="INR" decimals="0">92014809.589663120</in-gaap:ShareholdersFunds>
+  <in-gaap:ShareholdersFunds contextRef="I_PY" unitRef="INR" decimals="0">80154221.0</in-gaap:ShareholdersFunds>
+  <in-gaap:LongTermBorrowings contextRef="I_CY" unitRef="INR" decimals="0">648626099.66000010</in-gaap:LongTermBorrowings>
+  <in-gaap:LongTermBorrowings contextRef="I_PY" unitRef="INR" decimals="0">670244735.0</in-gaap:LongTermBorrowings>
+  <in-gaap:DeferredTaxLiabilitiesNet contextRef="I_CY" unitRef="INR" decimals="0">715081.6157259180</in-gaap:DeferredTaxLiabilitiesNet>
+  <in-gaap:DeferredTaxLiabilitiesNet contextRef="I_PY" unitRef="INR" decimals="0">1272901.0</in-gaap:DeferredTaxLiabilitiesNet>
+  <in-gaap:NoncurrentLiabilities contextRef="I_CY" unitRef="INR" decimals="0">649341181.2757260</in-gaap:NoncurrentLiabilities>
+  <in-gaap:NoncurrentLiabilities contextRef="I_PY" unitRef="INR" decimals="0">671517636.0</in-gaap:NoncurrentLiabilities>
+  <in-gaap:OtherCurrentLiabilities contextRef="I_CY" unitRef="INR" decimals="0">5046049.8743258760</in-gaap:OtherCurrentLiabilities>
+  <in-gaap:OtherCurrentLiabilities contextRef="I_PY" unitRef="INR" decimals="0">4994637.0</in-gaap:OtherCurrentLiabilities>
+  <in-gaap:CurrentLiabilities contextRef="I_CY" unitRef="INR" decimals="0">53743739.2843258750</in-gaap:CurrentLiabilities>
+  <in-gaap:CurrentLiabilities contextRef="I_PY" unitRef="INR" decimals="0">231758563.0</in-gaap:CurrentLiabilities>
+  <in-gaap:EquityAndLiabilities contextRef="I_CY" unitRef="INR" decimals="0">795099730.1497150</in-gaap:EquityAndLiabilities>
+  <in-gaap:EquityAndLiabilities contextRef="I_PY" unitRef="INR" decimals="0">983430420.0</in-gaap:EquityAndLiabilities>
+  <in-gaap:NoncurrentAssets contextRef="I_CY" unitRef="INR" decimals="0">0.0</in-gaap:NoncurrentAssets>
+  <in-gaap:NoncurrentAssets contextRef="I_PY" unitRef="INR" decimals="0">0.0</in-gaap:NoncurrentAssets>
+  <in-gaap:IntangibleAssets contextRef="I_CY" unitRef="INR" decimals="0">62105357.379715070</in-gaap:IntangibleAssets>
+  <in-gaap:IntangibleAssets contextRef="I_PY" unitRef="INR" decimals="0">62466086.0</in-gaap:IntangibleAssets>
+  <in-gaap:OtherNoncurrentAssets contextRef="I_CY" unitRef="INR" decimals="0">34205305.0</in-gaap:OtherNoncurrentAssets>
+  <in-gaap:OtherNoncurrentAssets contextRef="I_PY" unitRef="INR" decimals="0">34000000.0</in-gaap:OtherNoncurrentAssets>
+  <in-gaap:NoncurrentAssets contextRef="I_CY" unitRef="INR" decimals="0">96310662.379715070</in-gaap:NoncurrentAssets>
+  <in-gaap:NoncurrentAssets contextRef="I_PY" unitRef="INR" decimals="0">96466086.0</in-gaap:NoncurrentAssets>
+  <in-gaap:Inventories contextRef="I_CY" unitRef="INR" decimals="0">286246554.770</in-gaap:Inventories>
+  <in-gaap:Inventories contextRef="I_PY" unitRef="INR" decimals="0">584226847.0</in-gaap:Inventories>
+  <in-gaap:TradeReceivables contextRef="I_CY" unitRef="INR" decimals="0">372017810.810</in-gaap:TradeReceivables>
+  <in-gaap:TradeReceivables contextRef="I_PY" unitRef="INR" decimals="0">236950220.0</in-gaap:TradeReceivables>
+  <in-gaap:CashAndBankBalances contextRef="I_CY" unitRef="INR" decimals="0">22664851.350</in-gaap:CashAndBankBalances>
+  <in-gaap:CashAndBankBalances contextRef="I_PY" unitRef="INR" decimals="0">8538321.0</in-gaap:CashAndBankBalances>
+  <in-gaap:ShortTermLoansAndAdvances contextRef="I_CY" unitRef="INR" decimals="0">6217059.0</in-gaap:ShortTermLoansAndAdvances>
+  <in-gaap:ShortTermLoansAndAdvances contextRef="I_PY" unitRef="INR" decimals="0">45393430.0</in-gaap:ShortTermLoansAndAdvances>
+  <in-gaap:OtherCurrentAssets contextRef="I_CY" unitRef="INR" decimals="0">11642791.8799999990</in-gaap:OtherCurrentAssets>
+  <in-gaap:OtherCurrentAssets contextRef="I_PY" unitRef="INR" decimals="0">11855516.0</in-gaap:OtherCurrentAssets>
+  <in-gaap:CurrentAssets contextRef="I_CY" unitRef="INR" decimals="0">698789067.810</in-gaap:CurrentAssets>
+  <in-gaap:CurrentAssets contextRef="I_PY" unitRef="INR" decimals="0">886964334.0</in-gaap:CurrentAssets>
+  <in-gaap:Assets contextRef="I_CY" unitRef="INR" decimals="0">795099730.1897150</in-gaap:Assets>
+  <in-gaap:Assets contextRef="I_PY" unitRef="INR" decimals="0">983430420.0</in-gaap:Assets>
+  <in-gaap:RevenueFromOperations contextRef="D_CY" unitRef="INR" decimals="0">2448621470.280</in-gaap:RevenueFromOperations>
+  <in-gaap:RevenueFromOperations contextRef="D_PY" unitRef="INR" decimals="0">2464047746.0</in-gaap:RevenueFromOperations>
+  <in-gaap:OtherIncome contextRef="D_CY" unitRef="INR" decimals="0">6878133.0</in-gaap:OtherIncome>
+  <in-gaap:OtherIncome contextRef="D_PY" unitRef="INR" decimals="0">1626180.0</in-gaap:OtherIncome>
+  <in-gaap:Revenue contextRef="D_CY" unitRef="INR" decimals="0">2455499603.280</in-gaap:Revenue>
+  <in-gaap:Revenue contextRef="D_PY" unitRef="INR" decimals="0">2465673926.0</in-gaap:Revenue>
+  <in-gaap:CostOfMaterialsConsumed contextRef="D_CY" unitRef="INR" decimals="0">0.0</in-gaap:CostOfMaterialsConsumed>
+  <in-gaap:CostOfMaterialsConsumed contextRef="D_PY" unitRef="INR" decimals="0">0.0</in-gaap:CostOfMaterialsConsumed>
+  <in-gaap:PurchasesOfStockInTrade contextRef="D_CY" unitRef="INR" decimals="0">1923873500.20</in-gaap:PurchasesOfStockInTrade>
+  <in-gaap:PurchasesOfStockInTrade contextRef="D_PY" unitRef="INR" decimals="0">2033049943.0</in-gaap:PurchasesOfStockInTrade>
+  <in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade contextRef="D_CY" unitRef="INR" decimals="0">0.0</in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade>
+  <in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade contextRef="D_PY" unitRef="INR" decimals="0">0.0</in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade>
+  <in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade contextRef="D_CY" unitRef="INR" decimals="0">297980291.940000060</in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade>
+  <in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade contextRef="D_PY" unitRef="INR" decimals="0">-21282845.0</in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade>
+  <in-gaap:EmployeeBenefitExpense contextRef="D_CY" unitRef="INR" decimals="0">1500000.0</in-gaap:EmployeeBenefitExpense>
+  <in-gaap:EmployeeBenefitExpense contextRef="D_PY" unitRef="INR" decimals="0">1379800.0</in-gaap:EmployeeBenefitExpense>
+  <in-gaap:FinanceCosts contextRef="D_CY" unitRef="INR" decimals="0">77200249.860</in-gaap:FinanceCosts>
+  <in-gaap:FinanceCosts contextRef="D_PY" unitRef="INR" decimals="0">64313956.0</in-gaap:FinanceCosts>
+  <in-gaap:AdjustmentForDepreciationAndAmortisation contextRef="D_CY" unitRef="INR" decimals="0">10912709.620284930</in-gaap:AdjustmentForDepreciationAndAmortisation>
+  <in-gaap:AdjustmentForDepreciationAndAmortisation contextRef="D_PY" unitRef="INR" decimals="0">4590775.0</in-gaap:AdjustmentForDepreciationAndAmortisation>
+  <in-gaap:OtherExpenses contextRef="D_CY" unitRef="INR" decimals="0">128758839.220</in-gaap:OtherExpenses>
+  <in-gaap:OtherExpenses contextRef="D_PY" unitRef="INR" decimals="0">366730043.0</in-gaap:OtherExpenses>
+  <in-gaap:Expenses contextRef="D_CY" unitRef="INR" decimals="0">2440225590.84028530</in-gaap:Expenses>
+  <in-gaap:Expenses contextRef="D_PY" unitRef="INR" decimals="0">2448781672.0</in-gaap:Expenses>
+  <in-gaap:ProfitBeforeExceptionalItemsAndTax contextRef="D_CY" unitRef="INR" decimals="0">15274012.4397149090</in-gaap:ProfitBeforeExceptionalItemsAndTax>
+  <in-gaap:ProfitBeforeExceptionalItemsAndTax contextRef="D_PY" unitRef="INR" decimals="0">16892255.0</in-gaap:ProfitBeforeExceptionalItemsAndTax>
+  <in-gaap:ProfitBeforeTax contextRef="D_CY" unitRef="INR" decimals="0">15274012.4397149090</in-gaap:ProfitBeforeTax>
+  <in-gaap:ProfitBeforeTax contextRef="D_PY" unitRef="INR" decimals="0">16892255.0</in-gaap:ProfitBeforeTax>
+  <in-gaap:CurrentTax contextRef="D_CY" unitRef="INR" decimals="0">3971243.23432587650</in-gaap:CurrentTax>
+  <in-gaap:CurrentTax contextRef="D_PY" unitRef="INR" decimals="0">3107188.0</in-gaap:CurrentTax>
+  <in-gaap:DeferredTax contextRef="D_CY" unitRef="INR" decimals="0">-557819.3842740820</in-gaap:DeferredTax>
+  <in-gaap:DeferredTax contextRef="D_PY" unitRef="INR" decimals="0">1035243.0</in-gaap:DeferredTax>
+  <in-gaap:TaxExpense contextRef="D_CY" unitRef="INR" decimals="0">0.0</in-gaap:TaxExpense>
+  <in-gaap:TaxExpense contextRef="D_PY" unitRef="INR" decimals="0">0.0</in-gaap:TaxExpense>
+  <in-gaap:ProfitLossForPeriod contextRef="D_CY" unitRef="INR" decimals="0">11860588.5896631140</in-gaap:ProfitLossForPeriod>
+  <in-gaap:ProfitLossForPeriod contextRef="D_PY" unitRef="INR" decimals="0">12749823.0</in-gaap:ProfitLossForPeriod>
+  <in-gaap:ProfitBeforeTax contextRef="D_CY" unitRef="INR" decimals="0">15274012.4397149090</in-gaap:ProfitBeforeTax>
+  <in-gaap:ProfitBeforeTax contextRef="D_PY" unitRef="INR" decimals="0">16892254.0</in-gaap:ProfitBeforeTax>
+  <in-gaap:FinanceCosts contextRef="D_CY" unitRef="INR" decimals="0">77200249.860</in-gaap:FinanceCosts>
+  <in-gaap:FinanceCosts contextRef="D_PY" unitRef="INR" decimals="0">64313956.0</in-gaap:FinanceCosts>
+  <in-gaap:DepreciationDepletionAndAmortisationExpense contextRef="D_CY" unitRef="INR" decimals="0">10912709.620284930</in-gaap:DepreciationDepletionAndAmortisationExpense>
+  <in-gaap:DepreciationDepletionAndAmortisationExpense contextRef="D_PY" unitRef="INR" decimals="0">4590775.0</in-gaap:DepreciationDepletionAndAmortisationExpense>
+  <in-gaap:AdjustmentForIncreaseDecreaseInTradePayables contextRef="D_CY" unitRef="INR" decimals="0">-178066236.590</in-gaap:AdjustmentForIncreaseDecreaseInTradePayables>
+  <in-gaap:AdjustmentForIncreaseDecreaseInTradePayables contextRef="D_PY" unitRef="INR" decimals="0">68202517.0</in-gaap:AdjustmentForIncreaseDecreaseInTradePayables>
+  <in-gaap:AdjustmentForIncreaseDecreaseInOtherCurrentLiabilities contextRef="D_CY" unitRef="INR" decimals="0">51412.8743258761240</in-gaap:AdjustmentForIncreaseDecreaseInOtherCurrentLiabilities>
+  <in-gaap:AdjustmentForIncreaseDecreaseInOtherCurrentLiabilities contextRef="D_PY" unitRef="INR" decimals="0">1599440.0</in-gaap:AdjustmentForIncreaseDecreaseInOtherCurrentLiabilities>
+  <in-gaap:AdjustmentForDecreaseIncreaseInInventories contextRef="D_CY" unitRef="INR" decimals="0">297980292.230</in-gaap:AdjustmentForDecreaseIncreaseInInventories>
+  <in-gaap:AdjustmentForDecreaseIncreaseInInventories contextRef="D_PY" unitRef="INR" decimals="0">-21282845.0</in-gaap:AdjustmentForDecreaseIncreaseInInventories>
+  <in-gaap:AdjustmentForDecreaseIncreaseInTradeReceivables contextRef="D_CY" unitRef="INR" decimals="0">-135067590.810</in-gaap:AdjustmentForDecreaseIncreaseInTradeReceivables>
+  <in-gaap:AdjustmentForDecreaseIncreaseInTradeReceivables contextRef="D_PY" unitRef="INR" decimals="0">-198279990.0</in-gaap:AdjustmentForDecreaseIncreaseInTradeReceivables>
+  <in-gaap:AdjustmentForDecreaseIncreaseInOtherCurrentAssets contextRef="D_CY" unitRef="INR" decimals="0">4450562.1200000010</in-gaap:AdjustmentForDecreaseIncreaseInOtherCurrentAssets>
+  <in-gaap:AdjustmentForDecreaseIncreaseInOtherCurrentAssets contextRef="D_PY" unitRef="INR" decimals="0">-4016180.0</in-gaap:AdjustmentForDecreaseIncreaseInOtherCurrentAssets>
+  <in-gaap:AdjustmentForIncreaseDecreaseInLongTermBorrowings contextRef="D_CY" unitRef="INR" decimals="0">-656304374.0</in-gaap:AdjustmentForIncreaseDecreaseInLongTermBorrowings>
+  <in-gaap:AdjustmentForIncreaseDecreaseInLongTermBorrowings contextRef="D_PY" unitRef="INR" decimals="0">0.0</in-gaap:AdjustmentForIncreaseDecreaseInLongTermBorrowings>
+  <in-gaap:CashFlowsFromUsedInOperatingActivities contextRef="D_CY" unitRef="INR" decimals="0">-519256000.255674240</in-gaap:CashFlowsFromUsedInOperatingActivities>
+  <in-gaap:CashFlowsFromUsedInOperatingActivities contextRef="D_PY" unitRef="INR" decimals="0">-123140168.0</in-gaap:CashFlowsFromUsedInOperatingActivities>
+  <in-gaap:IncomeTaxesPaidRefundClassifiedAsOperatingActivities contextRef="D_CY" unitRef="INR" decimals="0">0.0</in-gaap:IncomeTaxesPaidRefundClassifiedAsOperatingActivities>
+  <in-gaap:IncomeTaxesPaidRefundClassifiedAsOperatingActivities contextRef="D_PY" unitRef="INR" decimals="0">-3920929.0</in-gaap:IncomeTaxesPaidRefundClassifiedAsOperatingActivities>
+  <in-gaap:CashFlowsFromUsedInOperatingActivities contextRef="D_CY" unitRef="INR" decimals="0">-519256000.255674240</in-gaap:CashFlowsFromUsedInOperatingActivities>
+  <in-gaap:CashFlowsFromUsedInOperatingActivities contextRef="D_PY" unitRef="INR" decimals="0">-127061097.0</in-gaap:CashFlowsFromUsedInOperatingActivities>
+  <in-gaap:CashFlowsFromUsedInInvestingActivities contextRef="D_CY" unitRef="INR" decimals="0">-20131715.0</in-gaap:CashFlowsFromUsedInInvestingActivities>
+  <in-gaap:CashFlowsFromUsedInInvestingActivities contextRef="D_PY" unitRef="INR" decimals="0">-44577006.0</in-gaap:CashFlowsFromUsedInInvestingActivities>
+  <in-gaap:ProceedsFromBorrowings contextRef="D_CY" unitRef="INR" decimals="0">634685738.66000010</in-gaap:ProceedsFromBorrowings>
+  <in-gaap:ProceedsFromBorrowings contextRef="D_PY" unitRef="INR" decimals="0">0.0</in-gaap:ProceedsFromBorrowings>
+  <in-gaap:InterestPaidClassifiedAsOperatingActivities contextRef="D_CY" unitRef="INR" decimals="0">-77200249.860</in-gaap:InterestPaidClassifiedAsOperatingActivities>
+  <in-gaap:InterestPaidClassifiedAsOperatingActivities contextRef="D_PY" unitRef="INR" decimals="0">-64313956.0</in-gaap:InterestPaidClassifiedAsOperatingActivities>
+  <in-gaap:CashFlowsFromUsedInFinancingActivities contextRef="D_CY" unitRef="INR" decimals="0">557485488.80000010</in-gaap:CashFlowsFromUsedInFinancingActivities>
+  <in-gaap:CashFlowsFromUsedInFinancingActivities contextRef="D_PY" unitRef="INR" decimals="0">176302602.0</in-gaap:CashFlowsFromUsedInFinancingActivities>
+  <in-gaap:NetIncreaseDecreaseInCashAndCashEquivalents contextRef="D_CY" unitRef="INR" decimals="0">18097773.544325830</in-gaap:NetIncreaseDecreaseInCashAndCashEquivalents>
+  <in-gaap:NetIncreaseDecreaseInCashAndCashEquivalents contextRef="D_PY" unitRef="INR" decimals="0">4664499.0</in-gaap:NetIncreaseDecreaseInCashAndCashEquivalents>
+  <in-gaap:CashAndCashEquivalentsAtBeginningOfPeriod contextRef="D_CY" unitRef="INR" decimals="0">8538321.0</in-gaap:CashAndCashEquivalentsAtBeginningOfPeriod>
+  <in-gaap:CashAndCashEquivalentsAtBeginningOfPeriod contextRef="D_PY" unitRef="INR" decimals="0">3873822.0</in-gaap:CashAndCashEquivalentsAtBeginningOfPeriod>
+  <in-gaap:CashAndCashEquivalentsAtEndOfPeriod contextRef="D_CY" unitRef="INR" decimals="0">26636094.544325830</in-gaap:CashAndCashEquivalentsAtEndOfPeriod>
+  <in-gaap:CashAndCashEquivalentsAtEndOfPeriod contextRef="D_PY" unitRef="INR" decimals="0">8538321.0</in-gaap:CashAndCashEquivalentsAtEndOfPeriod>
+  <in-gaap:CashOnHand contextRef="D_CY" unitRef="INR" decimals="0">15276308.270</in-gaap:CashOnHand>
+  <in-gaap:CashOnHand contextRef="D_PY" unitRef="INR" decimals="0">8231537.0</in-gaap:CashOnHand>
+  <in-gaap:DepreciationDepletionAndAmortisationExpense contextRef="D_CY" unitRef="INR" decimals="0">10912709.620284930</in-gaap:DepreciationDepletionAndAmortisationExpense>
+  <in-gaap:TangibleAssets contextRef="I_CY" unitRef="INR" decimals="0">62105357.379715070</in-gaap:TangibleAssets>
+  <in-gaap:TangibleAssets contextRef="I_PY" unitRef="INR" decimals="0">62466086.0</in-gaap:TangibleAssets>
+  <in-ca:CorporateIdentityNumber contextRef="D_CY">U51909KA2021PTC153732</in-ca:CorporateIdentityNumber>
+  <in-ca:NameOfCompany contextRef="D_CY">SYEDS MODERN RICE MILLS PRIVATE LIMITED</in-ca:NameOfCompany>
+  <in-ca:RegistrationDate contextRef="D_CY">2021-06-21</in-ca:RegistrationDate>
+  <in-ca:TypeOfCompany contextRef="D_CY">Private</in-ca:TypeOfCompany>
+  <in-ca:CategoryOrSubcategoryOfCompany contextRef="D_CY">Company limited by shares</in-ca:CategoryOrSubcategoryOfCompany>
+  <in-ca:ClassOfCompany contextRef="D_CY">Private</in-ca:ClassOfCompany>
+  <in-ca:RegistrarOfCompanies contextRef="D_CY">ROC-BANGALORE</in-ca:RegistrarOfCompanies>
+  <in-ca:AddressOfRegisteredOfficeOfCompany contextRef="D_CY">NO B-3 &amp; 4, KIADB INDUSTRIAL AREA, Kolar, Karnataka, 563114, IN</in-ca:AddressOfRegisteredOfficeOfCompany>
+  <in-ca:WhetherCompanyIsListedCompany contextRef="D_CY">false</in-ca:WhetherCompanyIsListedCompany>
+  <in-ca:DateOfStartOfReportingPeriod contextRef="D_CY">2024-04-01</in-ca:DateOfStartOfReportingPeriod>
+  <in-ca:DateOfEndOfReportingPeriod contextRef="D_CY">2025-03-31</in-ca:DateOfEndOfReportingPeriod>
+  <in-ca:DirectorIdentificationNumberOfDirector contextRef="D_CY_Director_1">09067843</in-ca:DirectorIdentificationNumberOfDirector>
+  <in-ca:FirstNameOfDirector contextRef="D_CY_Director_1">Syed Mazhar Hidayath Ulla</in-ca:FirstNameOfDirector>
+  <in-ca:DesignationOfDirector contextRef="D_CY_Director_1">Director</in-ca:DesignationOfDirector>
+  <in-ca:DateOfAppointmentOfDirector contextRef="D_CY_Director_1">2021-06-21</in-ca:DateOfAppointmentOfDirector>
+  <in-ca:DirectorIdentificationNumberOfDirector contextRef="D_CY_Director_2">09067840</in-ca:DirectorIdentificationNumberOfDirector>
+  <in-ca:FirstNameOfDirector contextRef="D_CY_Director_2">Syed Muzammil Hidayath Ulla</in-ca:FirstNameOfDirector>
+  <in-ca:DesignationOfDirector contextRef="D_CY_Director_2">Director</in-ca:DesignationOfDirector>
+  <in-ca:DateOfAppointmentOfDirector contextRef="D_CY_Director_2">2021-06-21</in-ca:DateOfAppointmentOfDirector>
+  <in-ca:NameOfAuditFirm contextRef="D_CY_Auditor_1">P.N. RAO &amp; CO</in-ca:NameOfAuditFirm>
+  <in-ca:FirmsRegistrationNumberOfAuditFirm contextRef="D_CY_Auditor_1">003328S</in-ca:FirmsRegistrationNumberOfAuditFirm>
+  <in-ca:NameOfAuditorSigningReport contextRef="D_CY_Auditor_1">P. Narasimha Rao</in-ca:NameOfAuditorSigningReport>
+  <in-ca:MembershipNumberOfAuditor contextRef="D_CY_Auditor_1">020755</in-ca:MembershipNumberOfAuditor>
+  <in-ca:AddressOfAuditors contextRef="D_CY_Auditor_1">Bangalore</in-ca:AddressOfAuditors>
+  <in-ca:DateOfSigningAuditReportByAuditors contextRef="D_CY_Auditor_1">2025-04-25</in-ca:DateOfSigningAuditReportByAuditors>
+  <in-gaap:NameOfShareholder contextRef="D_CY_Shareholder1Member">Syed Mazhar</in-gaap:NameOfShareholder>
+  <in-ca:NumberOfSharesHeld contextRef="D_CY_Shareholder1Member" unitRef="shares" decimals="INF">2601000</in-ca:NumberOfSharesHeld>
+  <in-gaap:PercentageOfShareholdingInCompany contextRef="D_CY_Shareholder1Member" unitRef="pure" decimals="INF">51</in-gaap:PercentageOfShareholdingInCompany>
+  <in-gaap:NameOfShareholder contextRef="D_PY_Shareholder1Member">Syed Mazhar</in-gaap:NameOfShareholder>
+  <in-ca:NumberOfSharesHeld contextRef="D_PY_Shareholder1Member" unitRef="shares" decimals="INF">51000</in-ca:NumberOfSharesHeld>
+  <in-gaap:PercentageOfShareholdingInCompany contextRef="D_PY_Shareholder1Member" unitRef="pure" decimals="INF">51</in-gaap:PercentageOfShareholdingInCompany>
+  <in-gaap:NameOfShareholder contextRef="D_CY_Shareholder2Member">Syed Muzammil</in-gaap:NameOfShareholder>
+  <in-ca:NumberOfSharesHeld contextRef="D_CY_Shareholder2Member" unitRef="shares" decimals="INF">2499000</in-ca:NumberOfSharesHeld>
+  <in-gaap:PercentageOfShareholdingInCompany contextRef="D_CY_Shareholder2Member" unitRef="pure" decimals="INF">49</in-gaap:PercentageOfShareholdingInCompany>
+  <in-gaap:NameOfShareholder contextRef="D_PY_Shareholder2Member">Syed Muzammil</in-gaap:NameOfShareholder>
+  <in-ca:NumberOfSharesHeld contextRef="D_PY_Shareholder2Member" unitRef="shares" decimals="INF">49000</in-ca:NumberOfSharesHeld>
+  <in-gaap:PercentageOfShareholdingInCompany contextRef="D_PY_Shareholder2Member" unitRef="pure" decimals="INF">49</in-gaap:PercentageOfShareholdingInCompany>
+  <in-ca:DisclosureInBoardOfDirectorsReportExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureInBoardOfDirectorsReportExplanatoryTextBlock>
+  <in-ca:DisclosureInAuditorsReportExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureInAuditorsReportExplanatoryTextBlock>
+  <in-ca:DisclosureOfChangeInNatureOfBusinessTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfChangeInNatureOfBusinessTextBlock>
+  <in-ca:DisclosureOfCompaniesWhichHaveBecomeOrCeasedToBeItsSubsidiariesJointVenturesOrAssociateCompaniesDuringYearTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfCompaniesWhichHaveBecomeOrCeasedToBeItsSubsidiariesJointVenturesOrAssociateCompaniesDuringYearTextBlock>
+  <in-ca:DetailsRelatingToDepositsCoveredUnderChapterVOfCompaniesActTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsRelatingToDepositsCoveredUnderChapterVOfCompaniesActTextBlock>
+  <in-ca:DetailsOfDepositsWhichAreNotInComplianceWithRequirementsOfChapterVOfCompaniesActTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsOfDepositsWhichAreNotInComplianceWithRequirementsOfChapterVOfCompaniesActTextBlock>
+  <in-ca:DetailsOfSignificantAndMaterialOrdersPassedByRegulatorsOrCourtsOrTribunalsImpactingGoingConcernStatusAndCompanysOperationsInFutureTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsOfSignificantAndMaterialOrdersPassedByRegulatorsOrCourtsOrTribunalsImpactingGoingConcernStatusAndCompanysOperationsInFutureTextBlock>
+  <in-ca:DetailsOfStatementIndicatingMannerInWhichFormalAnnualEvaluationMadeByBoardOfItsPerformanceAndOfItsCommitteesAndIndividualDirectorsTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsOfStatementIndicatingMannerInWhichFormalAnnualEvaluationMadeByBoardOfItsPerformanceAndOfItsCommitteesAndIndividualDirectorsTextBlock>
+  <in-ca:DetailsOnPolicyDevelopmentAndImplementationByCompanyOnCorporateSocialResponsibilityInitiativesTakenDuringYearTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsOnPolicyDevelopmentAndImplementationByCompanyOnCorporateSocialResponsibilityInitiativesTakenDuringYearTextBlock>
+  <in-ca:DetailsRegardingAdequacyOfInternalFinancialControlsWithReferenceToFinancialStatementsTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsRegardingAdequacyOfInternalFinancialControlsWithReferenceToFinancialStatementsTextBlock>
+  <in-ca:DisclosureOfAppointmentAndRemunerationOfManagerialPersonnelsTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfAppointmentAndRemunerationOfManagerialPersonnelsTextBlock>
+  <in-ca:DisclosureOfFinancialSummaryOrHighlightsTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfFinancialSummaryOrHighlightsTextBlock>
+  <in-ca:DisclosureInSecretarialAuditReportExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureInSecretarialAuditReportExplanatoryTextBlock>
+  <in-ca:DisclosureOfStatementOnDevelopmentAndImplementationOfRiskManagementPolicyTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfStatementOnDevelopmentAndImplementationOfRiskManagementPolicyTextBlock>
+  <in-ca:DisclosureOfSubsidiaryInformationExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfSubsidiaryInformationExplanatoryTextBlock>
+  <in-ca:DetailsOfDirectorsOrKeyManagerialPersonnelsWhoWereAppointedOrHaveResignedDuringYearTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DetailsOfDirectorsOrKeyManagerialPersonnelsWhoWereAppointedOrHaveResignedDuringYearTextBlock>
+  <in-ca:DisclosureOfKeyManagerialPersonnelsAndDirectorsAndRemunerationToKeyManagerialPersonnelsAndDirectorsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	Not Applicable&amp;lt;/p&amp;gt;</in-ca:DisclosureOfKeyManagerialPersonnelsAndDirectorsAndRemunerationToKeyManagerialPersonnelsAndDirectorsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfGeneralInformationAboutCompanyTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfGeneralInformationAboutCompanyTextBlock>
+  <in-gaap:DisclosureOfGeneralInformationAboutCompanyTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfGeneralInformationAboutCompanyTextBlock>
+  <in-gaap:DisclosureOfAccountingPoliciesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfAccountingPoliciesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfAccountingPoliciesExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfAccountingPoliciesExplanatoryTextBlock>
+  <in-gaap:ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock>
+  <in-gaap:ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEventsOccurringAfterBalanceSheetDateExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEventsOccurringAfterBalanceSheetDateExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEventsOccurringAfterBalanceSheetDateExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEventsOccurringAfterBalanceSheetDateExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnTangibleAssetsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnTangibleAssetsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnTangibleAssetsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnTangibleAssetsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfAccountingPolicyOnTangibleAssetsTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfAccountingPolicyOnTangibleAssetsTextBlock>
+  <in-gaap:DisclosureOfAccountingPolicyOnTangibleAssetsTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfAccountingPolicyOnTangibleAssetsTextBlock>
+  <in-gaap:DisclosureOfEmployeeBenefitsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEmployeeBenefitsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEmployeeBenefitsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEmployeeBenefitsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEnterprisesReportableSegmentsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEnterprisesReportableSegmentsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEnterprisesReportableSegmentsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEnterprisesReportableSegmentsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfLeasesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfLeasesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfLeasesExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfLeasesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfImpairmentOfAssetsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfImpairmentOfAssetsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfImpairmentOfAssetsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfImpairmentOfAssetsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnGovernmentGrantsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnGovernmentGrantsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnGovernmentGrantsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnGovernmentGrantsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnBorrowingCostsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnBorrowingCostsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnBorrowingCostsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnBorrowingCostsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnDiscontinuedOperationsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnDiscontinuedOperationsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnDiscontinuedOperationsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnDiscontinuedOperationsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnEffectOfChangesInForeignExchangeRatesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnEffectOfChangesInForeignExchangeRatesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnEffectOfChangesInForeignExchangeRatesExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnEffectOfChangesInForeignExchangeRatesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnEmployeeSharebasedPaymentArrangementsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnEmployeeSharebasedPaymentArrangementsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnEmployeeSharebasedPaymentArrangementsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnEmployeeSharebasedPaymentArrangementsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesPertainingToRealEstateEnterprisesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesPertainingToRealEstateEnterprisesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesPertainingToRealEstateEnterprisesExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesPertainingToRealEstateEnterprisesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfFinancialInstrumentsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfFinancialInstrumentsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfFinancialInstrumentsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfFinancialInstrumentsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfRevenueExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfRevenueExplanatoryTextBlock>
+  <in-gaap:DisclosureOfRevenueExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfRevenueExplanatoryTextBlock>
+  <in-gaap:DisclosureOfRecognisedRevenueFromConstructionContractsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfRecognisedRevenueFromConstructionContractsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfRecognisedRevenueFromConstructionContractsExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfRecognisedRevenueFromConstructionContractsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEarningsPerShareExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEarningsPerShareExplanatoryTextBlock>
+  <in-gaap:DisclosureOfEarningsPerShareExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfEarningsPerShareExplanatoryTextBlock>
+  <in-gaap:AccountingPolicyForDeterminationOfCarryingAmountOfInvestmentsTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:AccountingPolicyForDeterminationOfCarryingAmountOfInvestmentsTextBlock>
+  <in-gaap:AccountingPolicyForDeterminationOfCarryingAmountOfInvestmentsTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:AccountingPolicyForDeterminationOfCarryingAmountOfInvestmentsTextBlock>
+  <in-gaap:DisclosureOfCorporateSocialResponsibilityExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfCorporateSocialResponsibilityExplanatoryTextBlock>
+  <in-gaap:DisclosureOfCorporateSocialResponsibilityExplanatoryTextBlock contextRef="D_PY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfCorporateSocialResponsibilityExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnAmalgamationsExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnAmalgamationsExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnInvestmentInAssociatesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnInvestmentInAssociatesExplanatoryTextBlock>
+  <in-gaap:DisclosureOfNotesOnInterestsInJointVenturesExplanatoryTextBlock contextRef="D_CY">&amp;lt;p&amp;gt; 	NA&amp;lt;/p&amp;gt;</in-gaap:DisclosureOfNotesOnInterestsInJointVenturesExplanatoryTextBlock>
+  <in-gaap:ValueOfSharesIssued contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="INR" decimals="0">51000000</in-gaap:ValueOfSharesIssued>
+  <in-gaap:ValueOfSharesIssued contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="INR" decimals="0">1000000</in-gaap:ValueOfSharesIssued>
+  <in-gaap:ValueOfSharesSubscribedAndFullyPaid contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="INR" decimals="0">51000000</in-gaap:ValueOfSharesSubscribedAndFullyPaid>
+  <in-gaap:ValueOfSharesSubscribedAndFullyPaid contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="INR" decimals="0">1000000</in-gaap:ValueOfSharesSubscribedAndFullyPaid>
+  <in-gaap:ValueOfSharesAuthorised contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="INR" decimals="0">51000000</in-gaap:ValueOfSharesAuthorised>
+  <in-gaap:ValueOfSharesAuthorised contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="INR" decimals="0">1000000</in-gaap:ValueOfSharesAuthorised>
+  <in-gaap:NumberOfSharesIssued contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="shares" decimals="0">5100000</in-gaap:NumberOfSharesIssued>
+  <in-gaap:NumberOfSharesIssued contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="shares" decimals="0">100000</in-gaap:NumberOfSharesIssued>
+  <in-gaap:NumberOfSharesSubscribedAndFullyPaid contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="shares" decimals="0">5100000</in-gaap:NumberOfSharesSubscribedAndFullyPaid>
+  <in-gaap:NumberOfSharesSubscribedAndFullyPaid contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="shares" decimals="0">100000</in-gaap:NumberOfSharesSubscribedAndFullyPaid>
+  <in-gaap:NumberOfSharesAuthorised contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="shares" decimals="0">5100000</in-gaap:NumberOfSharesAuthorised>
+  <in-gaap:NumberOfSharesAuthorised contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="shares" decimals="0">100000</in-gaap:NumberOfSharesAuthorised>
+  <in-gaap:AggregateAmountOfIncreaseInShareCapitalDuringPeriod contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="INR" decimals="0">50000000</in-gaap:AggregateAmountOfIncreaseInShareCapitalDuringPeriod>
+  <in-gaap:AggregateAmountOfIncreaseInShareCapitalDuringPeriod contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AggregateAmountOfIncreaseInShareCapitalDuringPeriod>
+  <in-gaap:AggregateNumberOfSharesIssuedDuringPeriod contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="shares" decimals="0">5000000</in-gaap:AggregateNumberOfSharesIssuedDuringPeriod>
+  <in-gaap:AggregateNumberOfSharesIssuedDuringPeriod contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="shares" decimals="0">0</in-gaap:AggregateNumberOfSharesIssuedDuringPeriod>
+  <in-gaap:NominalValueOfPerEquityShare contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="INRPerShare" decimals="2">10</in-gaap:NominalValueOfPerEquityShare>
+  <in-gaap:NominalValueOfPerEquityShare contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="INRPerShare" decimals="2">10</in-gaap:NominalValueOfPerEquityShare>
+  <in-gaap:AmountOfOtherIssueArisingOutOfConversionOfSecuritiesDuringPeriod contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AmountOfOtherIssueArisingOutOfConversionOfSecuritiesDuringPeriod>
+  <in-gaap:AmountReceivedOnExerciseOfOptions contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AmountReceivedOnExerciseOfOptions>
+  <in-gaap:ReductionInShareCapitalDuringPeriod contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:ReductionInShareCapitalDuringPeriod>
+  <in-gaap:AmountOfSharesBoughtBackDuringPeriod contextRef="Axis_D_CY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AmountOfSharesBoughtBackDuringPeriod>
+  <in-gaap:AmountOfOtherIssueArisingOutOfConversionOfSecuritiesDuringPeriod contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AmountOfOtherIssueArisingOutOfConversionOfSecuritiesDuringPeriod>
+  <in-gaap:AmountReceivedOnExerciseOfOptions contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AmountReceivedOnExerciseOfOptions>
+  <in-gaap:ReductionInShareCapitalDuringPeriod contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:ReductionInShareCapitalDuringPeriod>
+  <in-gaap:AmountOfSharesBoughtBackDuringPeriod contextRef="Axis_D_PY_198_EquitySharesMember" unitRef="INR" decimals="0">0</in-gaap:AmountOfSharesBoughtBackDuringPeriod>
+  <in-gaap:NumberOfSharesForfeitedAndReissuedDuringPeriod contextRef="Axis_I_CY_198_EquitySharesMember" unitRef="shares" decimals="0">0</in-gaap:NumberOfSharesForfeitedAndReissuedDuringPeriod>
+  <in-gaap:NumberOfSharesForfeitedAndReissuedDuringPeriod contextRef="Axis_I_PY_198_EquitySharesMember" unitRef="shares" decimals="0">0</in-gaap:NumberOfSharesForfeitedAndReissuedDuringPeriod>
+  <in-ca:FirstNameOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">Syed</in-ca:FirstNameOfDirector>
+  <in-ca:MiddleNameOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">Mazhar Hidayath</in-ca:MiddleNameOfDirector>
+  <in-ca:LastNameOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">Ulla</in-ca:LastNameOfDirector>
+  <in-ca:DesignationOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">Director</in-ca:DesignationOfDirector>
+  <in-ca:DirectorIdentificationNumberOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">09067843</in-ca:DirectorIdentificationNumberOfDirector>
+  <in-ca:DateOfSigningOfFinancialStatementsByDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_1_1">2025-04-25</in-ca:DateOfSigningOfFinancialStatementsByDirector>
+  <in-ca:FirstNameOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">Syed</in-ca:FirstNameOfDirector>
+  <in-ca:MiddleNameOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">Mazhar Hidayath</in-ca:MiddleNameOfDirector>
+  <in-ca:LastNameOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">Ulla</in-ca:LastNameOfDirector>
+  <in-ca:DesignationOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">Director</in-ca:DesignationOfDirector>
+  <in-ca:DirectorIdentificationNumberOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">09067843</in-ca:DirectorIdentificationNumberOfDirector>
+  <in-ca:DateOfSigningBoardReport contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_1_1">2025-04-25</in-ca:DateOfSigningBoardReport>
+  <in-ca:FirstNameOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">Syed</in-ca:FirstNameOfDirector>
+  <in-ca:MiddleNameOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">Muzammil Hidayath</in-ca:MiddleNameOfDirector>
+  <in-ca:LastNameOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">Ulla</in-ca:LastNameOfDirector>
+  <in-ca:DesignationOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">Director</in-ca:DesignationOfDirector>
+  <in-ca:DirectorIdentificationNumberOfDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">09067840</in-ca:DirectorIdentificationNumberOfDirector>
+  <in-ca:DateOfSigningOfFinancialStatementsByDirector contextRef="DirectorsSigningFinancialStatementsDomain_D_CY_3365_2_2">2025-04-25</in-ca:DateOfSigningOfFinancialStatementsByDirector>
+  <in-ca:FirstNameOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">Syed</in-ca:FirstNameOfDirector>
+  <in-ca:MiddleNameOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">Muzammil Hidayath</in-ca:MiddleNameOfDirector>
+  <in-ca:LastNameOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">Ulla</in-ca:LastNameOfDirector>
+  <in-ca:DesignationOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">Director</in-ca:DesignationOfDirector>
+  <in-ca:DirectorIdentificationNumberOfDirector contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">09067840</in-ca:DirectorIdentificationNumberOfDirector>
+  <in-ca:DateOfSigningBoardReport contextRef="DirectorsSigningBoardReportDomain_D_CY_3124_2_2">2025-04-25</in-ca:DateOfSigningBoardReport>
+  <in-ca:FirmsRegistrationNumberOfAuditFirm contextRef="AuditorsDomain_D_CY_3066_1_1">003328S</in-ca:FirmsRegistrationNumberOfAuditFirm>
+  <in-ca:AddressOfAuditors contextRef="AuditorsDomain_D_CY_3066_1_1">Bangalore</in-ca:AddressOfAuditors>
+  <in-ca:NameOfAuditFirm contextRef="AuditorsDomain_D_CY_3066_1_1">P.N. RAO &amp; CO</in-ca:NameOfAuditFirm>
+  <in-ca:NameOfAuditorSigningReport contextRef="AuditorsDomain_D_CY_3066_1_1">P. Narasimha Rao</in-ca:NameOfAuditorSigningReport>
+  <in-ca:MembershipNumberOfAuditor contextRef="AuditorsDomain_D_CY_3066_1_1">020755</in-ca:MembershipNumberOfAuditor>
+  <in-ca:CategoryOfAuditor contextRef="AuditorsDomain_D_CY_3066_1_1">Auditors</in-ca:CategoryOfAuditor>
+  <in-ca:DateOfSigningAuditReportByAuditors contextRef="AuditorsDomain_D_CY_3066_1_1">2025-04-25</in-ca:DateOfSigningAuditReportByAuditors>
+  <in-ca:DateOfSigningOfBalanceSheetByAuditors contextRef="AuditorsDomain_D_CY_3066_1_1">2025-04-25</in-ca:DateOfSigningOfBalanceSheetByAuditors>
+  <in-ca:FirstNameOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1">Syed</in-ca:FirstNameOfKeyManagerialPersonnelOrDirector>
+  <in-ca:LastNameOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1">Ulla</in-ca:LastNameOfKeyManagerialPersonnelOrDirector>
+  <in-ca:DesignationOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1">Director</in-ca:DesignationOfKeyManagerialPersonnelOrDirector>
+  <in-ca:DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1">09067843</in-ca:DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector>
+  <in-ca:DateOfBirthOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1"></in-ca:DateOfBirthOfKeyManagerialPersonnelOrDirector>
+  <in-ca:GrossSalaryToKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:GrossSalaryToKeyManagerialPersonnelOrDirector>
+  <in-ca:PerquisitesKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:PerquisitesKeyManagerialPersonnelOrDirector>
+  <in-ca:StockOptionKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:StockOptionKeyManagerialPersonnelOrDirector>
+  <in-ca:CommissionAsPercentageOfProfitKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:CommissionAsPercentageOfProfitKeyManagerialPersonnelOrDirector>
+  <in-ca:OtherCompensationKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:OtherCompensationKeyManagerialPersonnelOrDirector>
+  <in-ca:TotalCompensationKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:TotalCompensationKeyManagerialPersonnelOrDirector>
+  <in-ca:CeilingAsPerActKeyManagerialPersonnelOrDirectorRemuneration contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_1_1" unitRef="INR" decimals="0">0</in-ca:CeilingAsPerActKeyManagerialPersonnelOrDirectorRemuneration>
+  <in-ca:FirstNameOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2">Syed</in-ca:FirstNameOfKeyManagerialPersonnelOrDirector>
+  <in-ca:LastNameOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2">Ulla</in-ca:LastNameOfKeyManagerialPersonnelOrDirector>
+  <in-ca:DesignationOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2">Director</in-ca:DesignationOfKeyManagerialPersonnelOrDirector>
+  <in-ca:DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2">09067840</in-ca:DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector>
+  <in-ca:DateOfBirthOfKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2"></in-ca:DateOfBirthOfKeyManagerialPersonnelOrDirector>
+  <in-ca:GrossSalaryToKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:GrossSalaryToKeyManagerialPersonnelOrDirector>
+  <in-ca:PerquisitesKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:PerquisitesKeyManagerialPersonnelOrDirector>
+  <in-ca:StockOptionKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:StockOptionKeyManagerialPersonnelOrDirector>
+  <in-ca:CommissionAsPercentageOfProfitKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:CommissionAsPercentageOfProfitKeyManagerialPersonnelOrDirector>
+  <in-ca:OtherCompensationKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:OtherCompensationKeyManagerialPersonnelOrDirector>
+  <in-ca:TotalCompensationKeyManagerialPersonnelOrDirector contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:TotalCompensationKeyManagerialPersonnelOrDirector>
+  <in-ca:CeilingAsPerActKeyManagerialPersonnelOrDirectorRemuneration contextRef="KeyManagerialPersonnelsAndDirectorsDomain_D_CY_3320_2_2" unitRef="INR" decimals="0">0</in-ca:CeilingAsPerActKeyManagerialPersonnelOrDirectorRemuneration>
+  <in-ca:DescriptionOfProductOrServiceCategory contextRef="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1">Trading</in-ca:DescriptionOfProductOrServiceCategory>
+  <in-ca:DescriptionOfProductOrService contextRef="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1">Trading</in-ca:DescriptionOfProductOrService>
+  <in-ca:TurnoverOfProductOrServiceCategory contextRef="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1" unitRef="INR" decimals="0">0</in-ca:TurnoverOfProductOrServiceCategory>
+  <in-ca:TurnoverOfHighestContributingProductOrService contextRef="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1" unitRef="INR" decimals="0">0</in-ca:TurnoverOfHighestContributingProductOrService>
+  <in-ca:HighestTurnoverContributingProductOrServiceITC8DigitCode contextRef="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1"></in-ca:HighestTurnoverContributingProductOrServiceITC8DigitCode>
+  <in-ca:PercentageOfTotalTurnoverOfHighestContributingProductOrService contextRef="PrincipalProductOrPrincipalServicesDomain_D_CY_3003_1_1" unitRef="pure" decimals="2">100</in-ca:PercentageOfTotalTurnoverOfHighestContributingProductOrService>
+  <in-ca:NumberOfSharesHeld contextRef="Directors_I_CY_3631_PromotersMember" unitRef="shares" decimals="0">5100000</in-ca:NumberOfSharesHeld>
+  <in-ca:NumberOfDematSharesHeld contextRef="Directors_I_CY_3631_PromotersMember" unitRef="shares" decimals="0">0</in-ca:NumberOfDematSharesHeld>
+  <in-ca:PercentageOfSharesHeld contextRef="Directors_I_CY_3631_PromotersMember" unitRef="pure" decimals="2">100</in-ca:PercentageOfSharesHeld>
+  <in-ca:NumberOfSharesHeld contextRef="Directors_I_PY_3631_PromotersMember" unitRef="shares" decimals="0">100000</in-ca:NumberOfSharesHeld>
+  <in-ca:NumberOfDematSharesHeld contextRef="Directors_I_PY_3631_PromotersMember" unitRef="shares" decimals="0">0</in-ca:NumberOfDematSharesHeld>
+  <in-ca:PercentageOfSharesHeld contextRef="Directors_I_PY_3631_PromotersMember" unitRef="pure" decimals="2">100</in-ca:PercentageOfSharesHeld>
+  <in-ca:PercentageOfChangeInSharesHeldDuringYear contextRef="Directors_D_CY_3631_PromotersMember" unitRef="pure" decimals="2">0</in-ca:PercentageOfChangeInSharesHeldDuringYear>
+  <in-ca:NumberOfSharesHeld contextRef="Directors_I_CY_3631_IndianMember" unitRef="shares" decimals="0">5100000</in-ca:NumberOfSharesHeld>
+  <in-ca:NumberOfDematSharesHeld contextRef="Directors_I_CY_3631_IndianMember" unitRef="shares" decimals="0">0</in-ca:NumberOfDematSharesHeld>
+  <in-ca:PercentageOfSharesHeld contextRef="Directors_I_CY_3631_IndianMember" unitRef="pure" decimals="2">100</in-ca:PercentageOfSharesHeld>
+  <in-ca:NumberOfSharesHeld contextRef="Directors_I_PY_3631_IndianMember" unitRef="shares" decimals="0">100000</in-ca:NumberOfSharesHeld>
+  <in-ca:NumberOfDematSharesHeld contextRef="Directors_I_PY_3631_IndianMember" unitRef="shares" decimals="0">0</in-ca:NumberOfDematSharesHeld>
+  <in-ca:PercentageOfSharesHeld contextRef="Directors_I_PY_3631_IndianMember" unitRef="pure" decimals="2">100</in-ca:PercentageOfSharesHeld>
+  <in-ca:PercentageOfChangeInSharesHeldDuringYear contextRef="Directors_D_CY_3631_IndianMember" unitRef="pure" decimals="2">0</in-ca:PercentageOfChangeInSharesHeldDuringYear>
+</xbrl>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Step 4: Validate{% endblock %}
+{% block content %}
+{% include "wizard/step_indicator.html" %}
+
+<div class="max-w-3xl mx-auto">
+    <div class="flex justify-between items-center mb-4">
+        <h2 class="text-xl font-bold text-gray-900">Validation Results</h2>
+        <button hx-post="{{ url_for('wizard.run_validation', filing_id=filing.id) }}"
+                hx-target="#validation-results"
+                hx-indicator="#validate-spinner"
+                class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1 rounded hover:bg-indigo-100">
+            Re-validate
+            <span id="validate-spinner" class="htmx-indicator">...</span>
+        </button>
+    </div>
+
+    <div id="validation-results">
+        {% if validation %}
+        {% include "wizard/partials/validation_results.html" %}
+        {% else %}
+        <div class="bg-yellow-50 p-4 rounded-lg border border-yellow-200 text-yellow-700">
+            No validation results. Make sure financial data is uploaded.
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="flex justify-between mt-6">
+        <a href="{{ url_for('wizard.step3', filing_id=filing.id) }}"
+           class="text-gray-600 hover:text-gray-900 px-4 py-2">Back</a>
+        <a href="{{ url_for('wizard.step5', filing_id=filing.id) }}"
+           class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 font-medium">
+            Generate XBRL
+        </a>
+    </div>
+</div>
+{% endblock %}

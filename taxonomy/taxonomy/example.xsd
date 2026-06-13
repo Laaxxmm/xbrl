@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:element name="EquityShareCapital" type="xs:decimal"/>
+    <xs:element name="ReservesAndSurplus" type="xs:decimal"/>
+    <xs:element name="RevenueFromOperations" type="xs:decimal"/>
+    <xs:element name="ProfitBeforeTax" type="xs:decimal"/>
+    <xs:element name="TradePayablesMSME" type="xs:decimal"/>
+    <xs:element name="TradePayablesOthers" type="xs:decimal"/>
+    <xs:element name="FirmRegistrationNumber" type="xs:string"/>
+    <xs:element name="UDIN" type="xs:string"/>
+    <xs:element name="MembershipNumber" type="xs:string"/>
+</xs:schema>

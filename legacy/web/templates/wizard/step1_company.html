@@ -1,0 +1,351 @@
+{% extends "base.html" %}
+{% block title %}Step 1: Company Details{% endblock %}
+{% block content %}
+{% include "wizard/step_indicator.html" %}
+
+<form method="POST" class="max-w-4xl mx-auto">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <h2 class="text-xl font-bold text-gray-900 mb-4">Company Details</h2>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Basic Information</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">CIN *</label>
+                <input type="text" name="cin" value="{{ config.get('cin', '') }}" required maxlength="21"
+                       placeholder="U51909KA2021PTC153732"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Company Name *</label>
+                <input type="text" name="name" value="{{ config.get('name', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Date of Incorporation *</label>
+                <input type="date" name="incorporation_date" value="{{ config.get('incorporation_date', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">ROC *</label>
+                <input type="text" name="roc" value="{{ config.get('roc', '') }}" required placeholder="ROC-BENGALURU"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Company Type</label>
+                <select name="company_type" class="w-full px-3 py-2 border border-gray-300 rounded-md">
+                    <option {% if config.get('company_type') == 'Private' %}selected{% endif %}>Private</option>
+                    <option {% if config.get('company_type') == 'Public' %}selected{% endif %}>Public</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                <input type="email" name="company_email" value="{{ config.get('email', '') }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Registered Address</h3>
+        {% set addr = config.get('registered_address', {}) %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="md:col-span-2">
+                <label class="block text-sm font-medium text-gray-700 mb-1">Address Line 1 *</label>
+                <input type="text" name="address_line1" value="{{ addr.get('line1', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">City *</label>
+                <input type="text" name="address_city" value="{{ addr.get('city', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">State *</label>
+                <input type="text" name="address_state" value="{{ addr.get('state', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Pincode *</label>
+                <input type="text" name="address_pincode" value="{{ addr.get('pincode', '') }}" required maxlength="6"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Reporting Period</h3>
+        {% set rp = config.get('reporting_period', {}) %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Current Year Start *</label>
+                <input type="date" name="cy_start" value="{{ rp.get('cy_start', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Current Year End *</label>
+                <input type="date" name="cy_end" value="{{ rp.get('cy_end', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Previous Year Start *</label>
+                <input type="date" name="py_start" value="{{ rp.get('py_start', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Previous Year End *</label>
+                <input type="date" name="py_end" value="{{ rp.get('py_end', '') }}" required
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Equity Share Capital</h3>
+        {% set eq = config.get('share_capital', {}).get('equity_shares', {}) %}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Face Value (INR)</label>
+                <input type="number" name="eq_face_value" value="{{ eq.get('face_value', 10) }}" step="0.01"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Authorized Shares</label>
+                <input type="number" name="eq_authorized_shares" value="{{ eq.get('authorized_shares', 0) }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Authorized Amount (INR)</label>
+                <input type="number" name="eq_authorized_amount" value="{{ eq.get('authorized_amount', 0) }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Issued Shares (CY)</label>
+                <input type="number" name="eq_issued_shares_cy" value="{{ eq.get('issued_shares_cy', 0) }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Issued Shares (PY)</label>
+                <input type="number" name="eq_issued_shares_py" value="{{ eq.get('issued_shares_py', 0) }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Paid-up Shares (CY)</label>
+                <input type="number" name="eq_paid_up_shares_cy" value="{{ eq.get('paid_up_shares_cy', 0) }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-semibold text-gray-700">Directors</h3>
+            <button type="button" onclick="addRow('directors-container', 'director-template')"
+                    class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1 rounded hover:bg-indigo-100">
+                + Add Director
+            </button>
+        </div>
+        <div id="directors-container">
+            {% for dir in config.get('directors', []) %}
+            <div class="dynamic-row border border-gray-200 rounded p-4 mb-3">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">DIN</label>
+                        <input type="text" name="director_{{ loop.index0 }}_din" value="{{ dir.get('din', '') }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Name</label>
+                        <input type="text" name="director_{{ loop.index0 }}_name" value="{{ dir.get('name', '') }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Designation</label>
+                        <input type="text" name="director_{{ loop.index0 }}_designation" value="{{ dir.get('designation', 'Director') }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Date of Appointment</label>
+                        <input type="date" name="director_{{ loop.index0 }}_date_of_appointment" value="{{ dir.get('date_of_appointment', '') }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Category</label>
+                        <select name="director_{{ loop.index0 }}_category" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                            <option {% if dir.get('category') == 'Executive' %}selected{% endif %}>Executive</option>
+                            <option {% if dir.get('category', 'Non-Executive') == 'Non-Executive' %}selected{% endif %}>Non-Executive</option>
+                            <option {% if dir.get('category') == 'Independent' %}selected{% endif %}>Independent</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end space-x-4">
+                        <label class="flex items-center text-sm">
+                            <input type="checkbox" name="director_{{ loop.index0 }}_is_signing_director"
+                                   {% if dir.get('is_signing_director') %}checked{% endif %}
+                                   class="rounded border-gray-300 text-indigo-600 mr-1"> Signing Director
+                        </label>
+                        <button type="button" onclick="removeRow(this)" class="text-red-500 text-sm hover:text-red-700">Remove</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <h3 class="font-semibold text-gray-700 mb-4">Auditor</h3>
+        {% set aud = config.get('auditor', {}) %}
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Firm Name</label>
+                <input type="text" name="auditor_firm_name" value="{{ aud.get('firm_name', '') }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Firm Registration No.</label>
+                <input type="text" name="auditor_frn" value="{{ aud.get('firm_registration_number', '') }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Auditor Name</label>
+                <input type="text" name="auditor_name" value="{{ aud.get('auditor_name', '') }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Membership No.</label>
+                <input type="text" name="auditor_membership" value="{{ aud.get('membership_number', '') }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Audit Report Date</label>
+                <input type="date" name="audit_report_date" value="{{ aud.get('audit_report_date', '') }}"
+                       class="w-full px-3 py-2 border border-gray-300 rounded-md">
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <div class="flex justify-between items-center mb-4">
+            <h3 class="font-semibold text-gray-700">Shareholders</h3>
+            <button type="button" onclick="addRow('shareholders-container', 'shareholder-template')"
+                    class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1 rounded hover:bg-indigo-100">
+                + Add Shareholder
+            </button>
+        </div>
+        <div id="shareholders-container">
+            {% for sh in config.get('shareholders', []) %}
+            <div class="dynamic-row border border-gray-200 rounded p-4 mb-3">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Name</label>
+                        <input type="text" name="shareholder_{{ loop.index0 }}_name" value="{{ sh.get('name', '') }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Category</label>
+                        <select name="shareholder_{{ loop.index0 }}_category" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                            <option {% if sh.get('category') == 'Promoter' %}selected{% endif %}>Promoter</option>
+                            <option {% if sh.get('category') == 'Public' %}selected{% endif %}>Public</option>
+                            <option {% if sh.get('category') == 'FII' %}selected{% endif %}>FII</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Shares Held (CY)</label>
+                        <input type="number" name="shareholder_{{ loop.index0 }}_shares_held_cy" value="{{ sh.get('shares_held_cy', 0) }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">% Holding (CY)</label>
+                        <input type="number" name="shareholder_{{ loop.index0 }}_percentage_cy" value="{{ sh.get('percentage_cy', 0) }}" step="0.01"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1">Shares Held (PY)</label>
+                        <input type="number" name="shareholder_{{ loop.index0 }}_shares_held_py" value="{{ sh.get('shares_held_py', 0) }}"
+                               class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    </div>
+                    <div class="flex items-end">
+                        <button type="button" onclick="removeRow(this)" class="text-red-500 text-sm hover:text-red-700">Remove</button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="flex justify-end">
+        <button type="submit" class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 font-medium">
+            Save & Next
+        </button>
+    </div>
+</form>
+
+<template id="director-template">
+    <div class="dynamic-row border border-gray-200 rounded p-4 mb-3">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">DIN</label>
+                <input type="text" name="director___INDEX___din" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Name</label>
+                <input type="text" name="director___INDEX___name" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Designation</label>
+                <input type="text" name="director___INDEX___designation" value="Director" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Date of Appointment</label>
+                <input type="date" name="director___INDEX___date_of_appointment" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Category</label>
+                <select name="director___INDEX___category" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    <option>Executive</option>
+                    <option selected>Non-Executive</option>
+                    <option>Independent</option>
+                </select>
+            </div>
+            <div class="flex items-end space-x-4">
+                <label class="flex items-center text-sm">
+                    <input type="checkbox" name="director___INDEX___is_signing_director" class="rounded border-gray-300 text-indigo-600 mr-1"> Signing
+                </label>
+                <button type="button" onclick="removeRow(this)" class="text-red-500 text-sm hover:text-red-700">Remove</button>
+            </div>
+        </div>
+    </div>
+</template>
+
+<template id="shareholder-template">
+    <div class="dynamic-row border border-gray-200 rounded p-4 mb-3">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Name</label>
+                <input type="text" name="shareholder___INDEX___name" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Category</label>
+                <select name="shareholder___INDEX___category" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+                    <option>Promoter</option><option>Public</option><option>FII</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Shares (CY)</label>
+                <input type="number" name="shareholder___INDEX___shares_held_cy" value="0" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">% (CY)</label>
+                <input type="number" name="shareholder___INDEX___percentage_cy" value="0" step="0.01" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div>
+                <label class="block text-xs text-gray-500 mb-1">Shares (PY)</label>
+                <input type="number" name="shareholder___INDEX___shares_held_py" value="0" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
+            </div>
+            <div class="flex items-end">
+                <button type="button" onclick="removeRow(this)" class="text-red-500 text-sm hover:text-red-700">Remove</button>
+            </div>
+        </div>
+    </div>
+</template>
+{% endblock %}

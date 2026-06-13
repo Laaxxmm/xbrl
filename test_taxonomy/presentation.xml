@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <link:presentationLink xlink:type="extended" xlink:role="http://www.icai.org/role/StatementOfProfitAndLoss">
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_Revenue" xlink:label="loc_rev"/>
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_RevenueFromOperations" xlink:label="loc_rfo"/>
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_OtherIncome" xlink:label="loc_oi"/>
+  <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="loc_rev" xlink:to="loc_rfo" order="1"/>
+  <link:presentationArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/parent-child" xlink:from="loc_rev" xlink:to="loc_oi" order="2"/>
+ </link:presentationLink>
+</link:linkbase>

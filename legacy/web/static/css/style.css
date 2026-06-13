@@ -1,0 +1,46 @@
+.htmx-indicator {
+    display: none;
+}
+.htmx-request .htmx-indicator {
+    display: inline-block;
+}
+.htmx-request.htmx-indicator {
+    display: inline-block;
+}
+
+.drop-zone {
+    border: 2px dashed #d1d5db;
+    border-radius: 0.5rem;
+    padding: 2rem;
+    text-align: center;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+.drop-zone:hover,
+.drop-zone.drag-over {
+    border-color: #6366f1;
+    background-color: #eef2ff;
+}
+
+.step-circle {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 0.875rem;
+}
+.step-circle.active {
+    background-color: #4f46e5;
+    color: white;
+}
+.step-circle.completed {
+    background-color: #22c55e;
+    color: white;
+}
+.step-circle.pending {
+    background-color: #e5e7eb;
+    color: #6b7280;
+}

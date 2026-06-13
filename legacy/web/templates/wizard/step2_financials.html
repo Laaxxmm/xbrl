@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Step 2: Financial Data{% endblock %}
+{% block content %}
+{% include "wizard/step_indicator.html" %}
+
+<div class="max-w-3xl mx-auto">
+    <h2 class="text-xl font-bold text-gray-900 mb-4">Upload Financial Data</h2>
+
+    <div class="bg-white p-6 rounded-lg shadow-sm border border-gray-200 mb-6">
+        <div class="flex justify-between items-center mb-4">
+            <p class="text-sm text-gray-600">Upload your financial data Excel file (.xlsx)</p>
+            <a href="{{ url_for('wizard.download_template') }}"
+               class="text-sm text-indigo-600 hover:text-indigo-800">Download Template</a>
+        </div>
+
+        <form hx-post="{{ url_for('wizard.upload_excel', filing_id=filing.id) }}"
+              hx-target="#sheet-info"
+              hx-encoding="multipart/form-data"
+              hx-indicator="#upload-spinner">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="drop-zone" id="excel-drop">
+                <input type="file" name="excel_file" accept=".xlsx,.xls" class="hidden"
+                       onchange="this.closest('form').dispatchEvent(new Event('submit', {cancelable: true}))">
+                <div class="text-gray-500">
+                    <p class="text-lg mb-1">Drop Excel file here or click to browse</p>
+                    <p class="text-sm">Accepts .xlsx and .xls files (max 16MB)</p>
+                </div>
+                <span id="upload-spinner" class="htmx-indicator text-indigo-600 mt-2">Uploading...</span>
+            </div>
+        </form>
+
+        {% if filing.excel_path %}
+        <div class="mt-3 text-sm text-green-600">
+            Current file: {{ filing.excel_path.split('/')[-1] }}
+        </div>
+        {% endif %}
+    </div>
+
+    <div id="sheet-info">
+        {% if sheet_info %}
+        {% include "wizard/partials/sheet_info.html" %}
+        {% endif %}
+    </div>
+
+    <div class="flex justify-between mt-6">
+        <a href="{{ url_for('wizard.step1', filing_id=filing.id) }}"
+           class="text-gray-600 hover:text-gray-900 px-4 py-2">Back</a>
+        <a href="{{ url_for('wizard.step3', filing_id=filing.id) }}"
+           class="bg-indigo-600 text-white px-6 py-2 rounded-md hover:bg-indigo-700 font-medium
+                  {% if not filing.excel_path %}opacity-50 pointer-events-none{% endif %}">
+            Next
+        </a>
+    </div>
+</div>
+{% endblock %}
