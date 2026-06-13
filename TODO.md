@@ -75,14 +75,42 @@ ELRs = 137 · typed domains = 44 · text blocks = 161
   keeps this ambiguous case at amber (no wrong-green); confirm the intended
   cash element.
 
-## Phase 3 — Engine refactor  ← NEXT
-- [ ] Not started (blocked on nothing — Phase 2 accepted). Per HANDOFF Section 4:
-      read legacy/xbrl_generator/generator.py first, then port into
-      engine/{contexts,facts,instance}.py with data-driven contexts and
-      DB-verified emission. Accept via Loop C regression diff vs the golden XML.
+## Phase 3 — Engine refactor  ✅ DONE (13 Jun 2026)
+- [x] engine/namespaces.py — ported config, verify_against_db()
+- [x] engine/facts.py — neutral Fact + Unit, derive_unit from data type
+- [x] engine/contexts.py — data-driven contexts (base periods + DB axis_members
+      + typed dims); Context.signature() matches the diff harness
+- [x] engine/instance.py — DB-verified emission, dimensions in xbrli:scenario
+- [x] tests/regression/diff_instances.py — signature-based fact-set diff harness
+- [x] Loop C: round-trip golden → engine → re-emit → diff CLEAN
+- [x] 55 Phase-3 tests; full suite 182 passed, 1 skipped (live LLM)
 
-## Phase 4 — Extraction
-- [ ] Not started
+**Loop C acceptance (regenerated Syed Modern vs golden):**
+- Fact-set diff is **CLEAN**: 1,569 facts reproduced, signature-for-signature.
+- DB-verified emission accepted **all 1,569 filed facts with zero raises** —
+  every filed element/period/unit is consistent with taxonomy.db.
+- Data-driven context generation proved against ground truth: generated base
+  (D_CY/I_CY/D_PY/I_PY/I_PPY), explicit-dim (EquityShares1Member), and typed
+  (related-party) context signatures all occur in the golden filing.
+
+**Refactor corrections vs legacy (Section 4):**
+- Legacy emitted dimensions in `xbrli:segment`; the MCA-accepted golden uses
+  `xbrli:scenario`. Engine now emits scenario (would never have matched golden).
+- Mapping removed from the engine (element_mapper killed); the engine takes
+  already-resolved facts. Contexts derived data-driven, not hardcoded.
+- Monolithic generator.py split into pure-function modules; no module state.
+
+**SCOPE BOUNDARY (gated on Phase 4):** Loop C reconstructs contexts/units from
+the golden, not from business inputs. Full Excel/PDF → facts regeneration is
+Phase 4 extraction; the engine's forward path (derive_unit, generate_*_contexts)
+is unit-tested but not yet driven end-to-end from source documents.
+
+## Phase 4 — Extraction  ← NEXT
+- [ ] Not started. Per HANDOFF Section 8: Excel template path first (read
+      legacy parsers/smart_excel_parser.py + excel_parser.py), then pdfplumber
+      tables, then python-docx textblocks. Source-coordinate tracking per
+      figure (Guardrail 6). Accept when golden client's source docs → extracted
+      line items match the golden XML figures to the rupee.
 
 ## Phase 5 — Validators
 - [ ] Not started
