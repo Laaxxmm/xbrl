@@ -1,0 +1,92 @@
+"""
+Instance loader — parse an XBRL instance into the engine's neutral objects.
+
+Used by Loop C (round-trip), the validators (Phase 5), and the wizard's
+"upload last year's XML" path (Phase 6). Preserves periods, dimensions,
+units, and values exactly as filed; QNames are re-expressed with the engine's
+own prefixes so they are independent of the filing's prefix choices.
+"""
+
+from datetime import date
+
+from lxml import etree
+
+from engine.namespaces import NAMESPACES
+from engine.facts import Fact, Unit
+from engine.contexts import Context, ExplicitDim, TypedDim
+
+XBRLI = NAMESPACES["xbrli"]
+XBRLDI = NAMESPACES["xbrldi"]
+XSI = NAMESPACES["xsi"]
+_URI_TO_PREFIX = {u: p for p, u in NAMESPACES.items()}
+
+
+def _qname(text, nsmap):
+    """Resolve a QName (or unprefixed name) against nsmap, re-expressed with
+    the engine's prefix for that namespace."""
+    text = (text or "").strip()
+    if ":" in text:
+        pfx, local = text.split(":", 1)
+        uri = nsmap.get(pfx)
+    else:
+        uri, local = nsmap.get(None), text
+    prefix = _URI_TO_PREFIX.get(uri)
+    if prefix is None:
+        raise KeyError(f"namespace {uri!r} (from {text!r}) not in engine config")
+    return f"{prefix}:{local}"
+
+
+def parse_instance(path):
+    """XBRL instance -> (cin, [Context], [Unit], [Fact])."""
+    root = etree.parse(path).getroot()
+    cin = root.find(f".//{{{XBRLI}}}identifier").text.strip()
+
+    contexts = []
+    for ctx in root.findall(f"{{{XBRLI}}}context"):
+        period = ctx.find(f"{{{XBRLI}}}period")
+        inst = period.find(f"{{{XBRLI}}}instant")
+        if inst is not None:
+            per = ("instant", date.fromisoformat(inst.text.strip()))
+        else:
+            per = ("duration",
+                   date.fromisoformat(period.find(f"{{{XBRLI}}}startDate").text.strip()),
+                   date.fromisoformat(period.find(f"{{{XBRLI}}}endDate").text.strip()))
+        dims = []
+        for em in ctx.iter(f"{{{XBRLDI}}}explicitMember"):
+            dims.append(ExplicitDim(axis=_qname(em.get("dimension"), em.nsmap),
+                                    member=_qname(em.text, em.nsmap)))
+        for tm in ctx.iter(f"{{{XBRLDI}}}typedMember"):
+            child = next(c for c in tm if isinstance(c.tag, str))
+            q = etree.QName(child)
+            domain = f"{_URI_TO_PREFIX[q.namespace]}:{q.localname}"
+            dims.append(TypedDim(axis=_qname(tm.get("dimension"), tm.nsmap),
+                                 domain=domain, value=(child.text or "").strip()))
+        contexts.append(Context(id=ctx.get("id"), entity_cin=cin, period=per,
+                                dims=tuple(dims)))
+
+    units = []
+    for u in root.findall(f"{{{XBRLI}}}unit"):
+        div = u.find(f"{{{XBRLI}}}divide")
+        if div is not None:
+            units.append(Unit(
+                id=u.get("id"),
+                numerator=div.find(f"{{{XBRLI}}}unitNumerator/{{{XBRLI}}}measure").text.strip(),
+                denominator=div.find(f"{{{XBRLI}}}unitDenominator/{{{XBRLI}}}measure").text.strip()))
+        else:
+            units.append(Unit(id=u.get("id"),
+                              measure=u.find(f"{{{XBRLI}}}measure").text.strip()))
+
+    facts = []
+    for el in root.iter():
+        if not isinstance(el.tag, str):
+            continue
+        cref = el.get("contextRef")
+        if cref is None:
+            continue
+        q = etree.QName(el)
+        nil = el.get(f"{{{XSI}}}nil") == "true"
+        facts.append(Fact(
+            element=q.localname, context_id=cref,
+            value=None if nil else el.text,
+            unit_id=el.get("unitRef"), decimals=el.get("decimals"), is_nil=nil))
+    return cin, contexts, units, facts

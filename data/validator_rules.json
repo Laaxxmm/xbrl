@@ -1,0 +1,37 @@
+{
+  "version": "1.0",
+  "taxonomy": "C&I Taxonomy 2016",
+  "source": "mandatory_always seeded from legacy/xbrl_generator/mappings/mandatory_elements.json, then corrected to real taxonomy names (CorporateIdentificationNumber -> CorporateIdentityNumber, WhetherCompanyIsListed -> WhetherCompanyIsListedCompany) and calibrated to elements that resolve in taxonomy.db AND are present in the MCA-accepted golden filing. Every element is re-validated against taxonomy.db at load (fail closed).",
+  "mandatory_always": [
+    "CorporateIdentityNumber",
+    "NameOfCompany",
+    "AddressOfRegisteredOfficeOfCompany",
+    "WhetherCompanyIsListedCompany",
+    "DateOfStartOfReportingPeriod",
+    "DateOfEndOfReportingPeriod",
+    "ShareCapital",
+    "ReservesAndSurplus",
+    "ShareholdersFunds",
+    "NoncurrentLiabilities",
+    "CurrentLiabilities",
+    "EquityAndLiabilities",
+    "NoncurrentAssets",
+    "CurrentAssets",
+    "Assets",
+    "Revenue",
+    "Expenses",
+    "ProfitBeforeTax",
+    "TaxExpense",
+    "ProfitLossForPeriod"
+  ],
+  "balance_identities": [
+    {
+      "id": "bs_equation",
+      "description": "Balance sheet must balance: Assets = Equity and Liabilities",
+      "left": ["Assets"],
+      "right": ["EquityAndLiabilities"],
+      "period_type": "instant",
+      "tolerance": 1000
+    }
+  ]
+}

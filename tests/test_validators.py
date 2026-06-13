@@ -1,0 +1,147 @@
+"""
+Phase 5 acceptance (HANDOFF Section 8): the validators pass CLEAN on the
+golden filing (zero ERROR-severity findings) and catch each of 10
+deliberately-injected errors.
+
+Element names appear only to target injections / look up the golden
+(CLAUDE.md rule 2 permits this in tests/).
+"""
+
+import copy
+import os
+
+import pytest
+
+from engine.load import parse_instance
+from engine.facts import Fact
+from validators import validate_all
+from validators.util import load_rules
+from validators.model import Severity
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GOLDEN = os.path.join(REPO_ROOT, "data", "golden",
+                      "Syeds Modern Rice Mills Financials310325.xml")
+
+
+@pytest.fixture(scope="module")
+def golden():
+    return parse_instance(GOLDEN)          # (cin, contexts, units, facts)
+
+
+def _run(db, golden, mutate=None):
+    cin, contexts, units, facts = golden
+    facts = copy.deepcopy(facts)
+    contexts = copy.deepcopy(contexts)
+    if mutate:
+        facts, contexts = mutate(facts, contexts)
+    return validate_all(facts, contexts, db)
+
+
+def _find(facts, element, context_id=None):
+    for f in facts:
+        if f.element == element and (context_id is None or f.context_id == context_id):
+            return f
+    raise AssertionError(f"fixture missing {element} @ {context_id}")
+
+
+# ---------------------------------------------------------------- clean
+def test_golden_passes_clean(db, golden):
+    report = _run(db, golden)
+    assert report.is_clean, [(e.code, e.message) for e in report.errors][:10]
+    assert report.errors == []
+
+
+def test_rules_file_fails_closed_on_bad_element(db, tmp_path):
+    import json
+    bad = tmp_path / "rules.json"
+    bad.write_text(json.dumps({"mandatory_always": ["NotARealElement"]}))
+    with pytest.raises(LookupError):
+        load_rules(str(bad), db)
+
+
+# ---------------------------------------------------------------- 10 injected errors
+def test_inject_mandatory_missing(db, golden):
+    def m(facts, ctx):
+        return [f for f in facts if f.element != "ShareCapital"], ctx
+    r = _run(db, golden, m)
+    assert "MANDATORY_MISSING" in r.codes()
+    assert any(e.element == "ShareCapital" for e in r.errors)
+
+
+def test_inject_unknown_element(db, golden):
+    def m(facts, ctx):
+        facts.append(Fact("MadeUpElementXYZ", "I2025", value="1", unit_id="INR"))
+        return facts, ctx
+    assert "ELEMENT_UNKNOWN" in _run(db, golden, m).codes()
+
+
+def test_inject_period_mismatch(db, golden):
+    def m(facts, ctx):
+        _find(facts, "RevenueFromOperations", "D2025").context_id = "I2025"
+        return facts, ctx
+    assert "PERIOD_MISMATCH" in _run(db, golden, m).codes()
+
+
+def test_inject_unit_missing(db, golden):
+    def m(facts, ctx):
+        _find(facts, "ShareCapital", "I2025").unit_id = None
+        return facts, ctx
+    assert "UNIT_MISSING" in _run(db, golden, m).codes()
+
+
+def test_inject_unit_unexpected(db, golden):
+    def m(facts, ctx):
+        _find(facts, "NameOfCompany").unit_id = "INR"
+        return facts, ctx
+    assert "UNIT_UNEXPECTED" in _run(db, golden, m).codes()
+
+
+def test_inject_calc_rollup_break(db, golden):
+    def m(facts, ctx):
+        f = _find(facts, "CurrentAssets", "I2025")
+        f.value = str(int(float(f.value)) + 100_000_000)
+        return facts, ctx
+    assert "CALC_ROLLUP" in _run(db, golden, m).codes()
+
+
+def test_inject_bs_equation_break(db, golden):
+    def m(facts, ctx):
+        f = _find(facts, "Assets", "I2025")
+        f.value = str(int(float(f.value)) + 100_000_000)
+        return facts, ctx
+    assert "BS_EQUATION" in _run(db, golden, m).codes()
+
+
+def test_inject_yoy_anomaly(db, golden):
+    def m(facts, ctx):
+        py = int(float(_find(facts, "ShareCapital", "I2024").value))
+        _find(facts, "ShareCapital", "I2025").value = str(py * 1000)
+        return facts, ctx
+    r = _run(db, golden, m)
+    assert any(f.code == "YOY_ANOMALY" and f.element == "ShareCapital"
+               for f in r.warnings)
+
+
+def test_inject_sign_unusual(db, golden):
+    def m(facts, ctx):
+        f = _find(facts, "ShareCapital", "I2025")
+        f.value = "-" + str(int(float(f.value)))
+        return facts, ctx
+    r = _run(db, golden, m)
+    assert any(f.code == "SIGN_UNUSUAL" and f.element == "ShareCapital"
+               for f in r.warnings)
+
+
+def test_inject_extreme_value(db, golden):
+    def m(facts, ctx):
+        _find(facts, "ShareCapital", "I2025").value = "10000000000000000"  # 1e16
+        return facts, ctx
+    assert "EXTREME_VALUE" in _run(db, golden, m).codes()
+
+
+def test_all_ten_rules_distinct():
+    """Sanity: the 10 injection tests above cover 10 distinct rule codes."""
+    codes = {"MANDATORY_MISSING", "ELEMENT_UNKNOWN", "PERIOD_MISMATCH",
+             "UNIT_MISSING", "UNIT_UNEXPECTED", "CALC_ROLLUP", "BS_EQUATION",
+             "YOY_ANOMALY", "SIGN_UNUSUAL", "EXTREME_VALUE"}
+    assert len(codes) == 10

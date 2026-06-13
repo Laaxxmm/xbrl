@@ -138,15 +138,43 @@ provenance), smoke-tested on structure/labels.
 schedules, fixed-asset movement, share-capital classes) — primary BS/PL/CFS
 line items are extracted; note schedules feed Phase 6's full filing flow.
 
-## Phase 5 — Validators  ← NEXT
-- [ ] Not started. Per HANDOFF Section 8: structural.py (mandatory elements per
-      AOC-4, schema/type checks — port legacy validators/business_rules.py),
-      calculation.py (calc-linkbase rollups from taxonomy.db + BS equation),
-      semantic.py (YoY magnitude flags, sign-vs-balance, missing-note). Accept
-      when validators catch 10 injected errors and pass clean on the golden.
+## Phase 5 — Validators  ✅ DONE (13 Jun 2026)
+- [x] engine/load.py — reusable instance parser (shared by Loop C + validators)
+- [x] data/validator_rules.json — mandatory_always (20, DB+golden calibrated) +
+      balance identities; fail-closed loader
+- [x] validators/model.py — Severity / Finding / ValidationReport
+- [x] validators/structural.py — element-in-DB, period-type, unit, mandatory
+- [x] validators/calculation.py — per-ELR calc rollups + BS equation
+- [x] validators/semantic.py — YoY magnitude, sign-on-instant-monetary, extreme
+- [x] 13 acceptance tests; full suite 211 passed, 1 skipped (live LLM)
 
-## Phase 6 — Flask wizard
-- [ ] Not started
+**Acceptance (HANDOFF Section 8):**
+- Validators pass **clean on the golden** — 0 errors (14 YoY warnings, all
+  legitimate "look at this" flags on note items with large swings).
+- **10 deliberately-injected errors each caught** by the expected rule:
+  MANDATORY_MISSING, ELEMENT_UNKNOWN, PERIOD_MISMATCH, UNIT_MISSING,
+  UNIT_UNEXPECTED, CALC_ROLLUP, BS_EQUATION, YOY_ANOMALY, SIGN_UNUSUAL,
+  EXTREME_VALUE.
+
+**Key findings driving the design:**
+- Calc rollups MUST be checked per-(ELR, parent): aggregating a parent's
+  children across all ELRs double-counts (sum = 2× parent). Per-ELR, all 73
+  rollups present in the golden tie to exactly zero residual.
+- The BS equation (Assets = EquityAndLiabilities) is a cross-root identity not
+  in the calc linkbase → kept in data/validator_rules.json (DB-validated).
+- Legacy mandatory list had stale names (CorporateIdentificationNumber vs the
+  taxonomy's CorporateIdentityNumber) and over-broad entries; recalibrated to
+  the 20 elements that resolve in taxonomy.db AND appear in the accepted golden.
+
+**No hardcoded element names in code (rule 2):** rules in data file, calc from
+taxonomy.db, semantic from DB metadata. Findings are machine-readable
+(code + plain-English message) for Phase 6's jump-to-fix UI.
+
+## Phase 6 — Flask wizard  ← NEXT
+- [ ] Not started. Six-step wizard per PRD 1.4; Step 4 (review/confirm) gets the
+      design effort. Wire extraction → matcher → engine → validators end-to-end;
+      audit log on every confirm. Accept via Loop D E2E + a real filing through
+      MCA V5.1 on the ThinkPad.
 
 ## Phase 7 — Pilot hardening
 - [ ] Not started
