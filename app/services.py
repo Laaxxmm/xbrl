@@ -307,6 +307,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         from engine.profile import textblock_facts
         facts.extend(textblock_facts(report_docx, db))
 
+    from engine.profile import _round_thousands
     result = extract_statements(xlsx_path)
     for li in result.with_values():
         element = memory.element_for(li.label)
@@ -318,15 +319,23 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             continue
         instant = e["period_type"] == "instant"
         unit_id, decimals = derive_unit(e["data_type"])
+        monetary = e["data_type"] == "monetaryItemType"
+
+        def _v(value):
+            # full-rupee figures filed in '000 (LevelOfRounding=Thousands), so
+            # primaries round consistently with the note schedules -> a uniform
+            # filing whose calc rollups still tie at the filing's precision
+            return str(_round_thousands(value) if monetary else value)
+
         if li.cy_value is not None:
             facts.append(Fact(element=element,
                               context_id="I_CY" if instant else "D_CY",
-                              value=str(li.cy_value), unit_id=unit_id,
+                              value=_v(li.cy_value), unit_id=unit_id,
                               decimals=decimals))
         if li.py_value is not None:
             facts.append(Fact(element=element,
                               context_id="I_PY" if instant else "D_PY",
-                              value=str(li.py_value), unit_id=unit_id,
+                              value=_v(li.py_value), unit_id=unit_id,
                               decimals=decimals))
     builder = InstanceBuilder(db)
     xml = builder.to_bytes(cin, contexts, units, facts)

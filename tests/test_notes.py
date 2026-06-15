@@ -115,6 +115,21 @@ def test_inventories_note_reconciles_and_drives_schedule(db):
     assert contexts[0].signature() in golden_sigs
 
 
+def test_primary_monetary_facts_rounded_to_thousands(db, tmp_path):
+    """A confirmed primary (Reserves & surplus, full-rupee 41,014,809.59) is
+    emitted at the filing's '000 (41,015,000), consistent with the schedules."""
+    from matcher.memory import ClientMemory
+    from app.services import generate_from_confirmed
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm("(b) Reserves and surplus", "ReservesAndSurplus",
+                confirmed_by="laxman")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    root = etree.fromstring(out["xml"])
+    INGAAP = "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap"
+    vals = [el.text for el in root.iter(f"{{{INGAAP}}}ReservesAndSurplus")]
+    assert "41015000" in vals and "41014809.58966312" not in vals
+
+
 def test_forward_generation_uses_note_without_profile(db, tmp_path):
     """No profile.json and nothing confirmed: the share-capital schedule still
     appears in the generated XML, sourced from the workbook note."""

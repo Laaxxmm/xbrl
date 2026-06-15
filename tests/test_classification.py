@@ -41,10 +41,10 @@ def test_extract_borrowings_note_lines():
     assert len(lines) >= 4
 
 
-def test_propose_members_surfaces_the_right_member(db):
+def test_propose_members_ranks_the_right_member_first(db):
     proposals = propose_members(db, CLASS_AXIS, "a) Loan from Directors", limit=6)
-    members = {p["member"] for p in proposals}
-    assert "in-gaap:LoansAndAdvancesFromDirectorsMember" in members
+    # tuned scoring puts the loan-from-directors member ABOVE deposits-from-directors
+    assert proposals[0]["member"] == "in-gaap:LoansAndAdvancesFromDirectorsMember"
     # every proposed member is a real axis member with a label
     for p in proposals:
         assert db.element(p["member"].split(":")[-1]) is not None
