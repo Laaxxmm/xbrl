@@ -1,0 +1,1936 @@
+{
+  "cin": "U51909KA2021PTC153732",
+  "version": "1.0",
+  "mappings": {
+    "non current assets": {
+      "label": "(1) Non-Current Assets",
+      "element": "NoncurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:35.021989+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "share application money pending allotment": {
+      "label": "(2) Share application money pending allotment",
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:36.538700+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "inventories": {
+      "label": "(a) Inventories",
+      "element": "Inventories",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:38.288021+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "long term borrowings": {
+      "label": "(a) Long-term borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:39.171220+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "share capital": {
+      "label": "(a) Share capital",
+      "element": "ShareCapital",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:39.887613+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "deferred tax laibilities": {
+      "label": "(b) Deferred tax laibilities",
+      "element": "DeferredTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:41.187730+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "other current liabilities": {
+      "label": "(b) Other current liabilities",
+      "element": "OtherCurrentLiabilities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:41.820944+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "reserves and surplus": {
+      "label": "(b) Reserves and surplus",
+      "element": "ReservesAndSurplus",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:43.255359+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "trade receivables": {
+      "label": "(b) Trade Receivables",
+      "element": "TradeReceivables",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:43.937440+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "cash and bank balances": {
+      "label": "(c) Cash and bank balances",
+      "element": "CashAndBankBalances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:45.154244+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "short term loans and advances": {
+      "label": "(d) Short term loans and advances",
+      "element": "ShortTermLoansAndAdvances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:45.737648+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "other current assets": {
+      "label": "(e) Other current assets",
+      "element": "OtherCurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:47.055260+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "micro and small enterprises": {
+      "label": "(i) Micro and Small Enterprises",
+      "element": "NameSupplierBeingMicroSmallMediumEnterprises",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:47.688433+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "others": {
+      "label": "(ii) Others",
+      "element": "Others",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:48.422036+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "basic": {
+      "label": "(1) Basic",
+      "element": "BasicWeightedAverageShares",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:52.304736+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "current tax": {
+      "label": "(1) Current tax",
+      "element": "CurrentTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:53.520842+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "deferred tax": {
+      "label": "(2) Deferred tax",
+      "element": "DeferredTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:54.254169+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "diluted": {
+      "label": "(2) Diluted",
+      "element": "DilutedWeightedAverageShares",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:55.087379+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "changes in inventories of finished goods work in progress": {
+      "label": "Changes in inventories of finished goods, Work-in-progress",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:56.488527+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "cost of materials consumed": {
+      "label": "Cost of materials consumed",
+      "element": "CostOfMaterialsConsumed",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:58.720435+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "depreciation and amortisation expenses": {
+      "label": "Depreciation & Amortisation Expenses",
+      "element": "DepreciationDepletionAndAmortisationExpense",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:00.220635+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "employee benefits expense": {
+      "label": "Employee benefits expense",
+      "element": "EmployeeBenefitExpense",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:01.005162+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "exceptional items": {
+      "label": "Exceptional items",
+      "element": "ExceptionalItems",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:02.971021+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "extraordinary items": {
+      "label": "Extraordinary items",
+      "element": "ExceptionalAndExtraordinaryItems",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:04.428745+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "finance cost": {
+      "label": "Finance Cost",
+      "element": "FinanceCosts",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:05.143017+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "other income": {
+      "label": "Other Income",
+      "element": "OtherIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:06.773093+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "other expenses": {
+      "label": "Other expenses",
+      "element": "OtherExpenses",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:11.204731+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit loss for period from continuing operations vii viii": {
+      "label": "Profit (loss) for period from continuing operations (VII-VIII)",
+      "element": "ProfitLossForPeriodFromContinuingOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:12.037858+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit loss for period from discontinuing operations": {
+      "label": "Profit (loss) for period from discontinuing operations",
+      "element": "ProfitLossFromDiscontinuingOperationsBeforeTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:13.288526+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit loss from discontinuing operations after tax": {
+      "label": "Profit (loss) from discontinuing operations (after tax)",
+      "element": "ProfitLossFromDiscontinuingOperationAfterTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:14.153645+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit loss for the period xi xiv": {
+      "label": "Profit / (Loss) for the period (XI+XIV)",
+      "element": "ProfitLossForPeriod",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:16.438677+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit before exceptional and extraordinary items and tax": {
+      "label": "Profit before exceptional and extraordinary items and tax",
+      "element": "ProfitBeforePriorPeriodItemsExceptionalItemsExtraordinaryItemsAndTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:17.188026+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit before extraordinary items and tax v vi": {
+      "label": "Profit before extraordinary items and tax (V-VI)",
+      "element": "ProfitBeforeExtraordinaryItemsAndTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:21.073954+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "profit before tax vii viii": {
+      "label": "Profit before tax (VII-VIII)",
+      "element": "ProfitBeforeTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:23.306400+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "purchases of stock in trade": {
+      "label": "Purchases of Stock-in-Trade",
+      "element": "PurchasesOfStockInTrade",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:23.988021+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "revenue from operations": {
+      "label": "Revenue from operations",
+      "element": "RevenueFromOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:25.654097+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "tax expense of discontinuing operations": {
+      "label": "Tax expense of discontinuing operations",
+      "element": "TaxExpenseOfDiscontinuingOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:26.604061+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "total income i ii": {
+      "label": "Total Income (I+II)",
+      "element": "OtherIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:27.637216+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "total expenses": {
+      "label": "Total expenses",
+      "element": "Expenses",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:29.270862+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "and stock in trade": {
+      "label": "and Stock-in-Trade",
+      "element": "PurchasesOfStockInTrade",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:29.987603+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "repayment of long term borrowings": {
+      "label": "Repayment of Long -Term Borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:33.487318+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "purchase of property plant and equipments": {
+      "label": "Purchase of property, plant & equipments",
+      "element": "CostOfHiringPlantAndEquipment",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:34.270840+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "proceeds from issue of share capial": {
+      "label": "Proceeds from issue of share capial",
+      "element": "DescriptionOfIssueOfSharesWhenProceedsAreUsedToRepayDebt",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:35.002917+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "proceeds from short term borrowings": {
+      "label": "Proceeds from Short- Term Borrowings",
+      "element": "ShortTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:35.903671+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "proceeds from long term borrowings": {
+      "label": "Proceeds from Long-Term Borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:36.574165+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "operating profit before working capital changes": {
+      "label": "Operating profit before working capital changes",
+      "element": "AdjustmentsForWorkingCapital",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:37.506856+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "net profit before tax": {
+      "label": "Net profit before tax",
+      "element": "ProfitBeforeTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:39.088460+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "net increase in cash and cash equivalents a b c": {
+      "label": "Net increase in cash and cash equivalents (A+B+C)",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:39.790671+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "net cash generated from used in operating activities a": {
+      "label": "Net cash generated from/ (used in) operating activities (A)",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:40.505037+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "net cash generated from used in financing activities c": {
+      "label": "Net cash generated from/ (used in) financing activities (C)",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:41.587011+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "net cash generated from used in investing activities b": {
+      "label": "Net cash generated from/ ( used in) investing activities (B)",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:42.555393+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "movement in trade payables": {
+      "label": "Movement in trade payables",
+      "element": "TradePayables",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:44.254247+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "movement in short term loan and advances": {
+      "label": "Movement in short term loan and advances",
+      "element": "ShortTermLoansAndAdvances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:44.871566+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "movement in other current liabilities": {
+      "label": "Movement in other current liabilities",
+      "element": "OtherCurrentLiabilities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:45.588745+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "movement in long term borrowings": {
+      "label": "Movement in long term borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:47.087028+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "movement in other current assets": {
+      "label": "Movement in other current assets",
+      "element": "OtherCurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:48.186731+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "movement in inventories": {
+      "label": "Movement in inventories",
+      "element": "Inventories",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:49.070744+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "loans and advances": {
+      "label": "Loans and advances",
+      "element": "LoansAndAdvances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:50.006367+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "interest paid": {
+      "label": "Interest paid",
+      "element": "FinanceCosts",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:51.470128+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "investments": {
+      "label": "Investments",
+      "element": "CurrentInvestments",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:52.254020+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "interest income": {
+      "label": "Interest Income",
+      "element": "InterestIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:54.519970+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "interest expense": {
+      "label": "Interest Expense",
+      "element": "FinanceCosts",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:55.238056+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "income tax paid": {
+      "label": "Income tax paid",
+      "element": "IncomeTaxesPaidRefund",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:56.804681+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "dividend income": {
+      "label": "Dividend Income",
+      "element": "DividendIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:58.170300+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "disposal of asset": {
+      "label": "Disposal of asset",
+      "element": "GainOnDisposalOfIntangibleAsset",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:58.886444+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "depreciation expense": {
+      "label": "Depreciation expense",
+      "element": "DepreciationExpense",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:00.770145+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "deposits": {
+      "label": "Deposits",
+      "element": "DepositsRefundableCurrent",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:01.337085+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "cash in hand": {
+      "label": "Cash in hand",
+      "element": "CashAndBankBalances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:01.972370+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "cash generated from operations": {
+      "label": "Cash generated from operations",
+      "element": "CashFlowsFromUsedInOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:02.588292+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "cash and cash equivalents at the end of period": {
+      "label": "Cash and cash equivalents at the end of period",
+      "element": "CashAndCashEquivalents",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:04.493308+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "cash and cash equivalents at the beginning of period": {
+      "label": "Cash and cash equivalents at the beginning of period",
+      "element": "CashAndCashEquivalents",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:05.216231+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "current accounts": {
+      "label": "-Current accounts",
+      "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:05.853282+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    }
+  },
+  "audit_log": [
+    {
+      "action": "confirm",
+      "key": "non current assets",
+      "label": "(1) Non-Current Assets",
+      "element": "NoncurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:34.099335+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "non current assets",
+      "label": "(1) Non-Current Assets",
+      "element": "NoncurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:35.021989+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "share application money pending allotment",
+      "label": "(2) Share application money pending allotment",
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:36.538700+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "inventories",
+      "label": "(a) Inventories",
+      "element": "Inventories",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:38.288021+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "long term borrowings",
+      "label": "(a) Long-term borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:39.171220+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "share capital",
+      "label": "(a) Share capital",
+      "element": "ShareCapital",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:39.887613+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "deferred tax laibilities",
+      "label": "(b) Deferred tax laibilities",
+      "element": "DeferredTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:41.187730+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "other current liabilities",
+      "label": "(b) Other current liabilities",
+      "element": "OtherCurrentLiabilities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:41.820944+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "reserves and surplus",
+      "label": "(b) Reserves and surplus",
+      "element": "ReservesAndSurplus",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:43.255359+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "trade receivables",
+      "label": "(b) Trade Receivables",
+      "element": "TradeReceivables",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:43.937440+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "cash and bank balances",
+      "label": "(c) Cash and bank balances",
+      "element": "CashAndBankBalances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:45.154244+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "short term loans and advances",
+      "label": "(d) Short term loans and advances",
+      "element": "ShortTermLoansAndAdvances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:45.737648+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "other current assets",
+      "label": "(e) Other current assets",
+      "element": "OtherCurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:47.055260+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "micro and small enterprises",
+      "label": "(i) Micro and Small Enterprises",
+      "element": "NameSupplierBeingMicroSmallMediumEnterprises",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:47.688433+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "others",
+      "label": "(ii) Others",
+      "element": "Others",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:48.422036+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "basic",
+      "label": "(1) Basic",
+      "element": "BasicWeightedAverageShares",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:52.304736+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "current tax",
+      "label": "(1) Current tax",
+      "element": "CurrentTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:53.520842+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "deferred tax",
+      "label": "(2) Deferred tax",
+      "element": "DeferredTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:54.254169+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "diluted",
+      "label": "(2) Diluted",
+      "element": "DilutedWeightedAverageShares",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:55.087379+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "changes in inventories of finished goods work in progress",
+      "label": "Changes in inventories of finished goods, Work-in-progress",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:56.488527+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "cost of materials consumed",
+      "label": "Cost of materials consumed",
+      "element": "CostOfMaterialsConsumed",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:24:58.720435+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "depreciation and amortisation expenses",
+      "label": "Depreciation & Amortisation Expenses",
+      "element": "DepreciationDepletionAndAmortisationExpense",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:00.220635+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "employee benefits expense",
+      "label": "Employee benefits expense",
+      "element": "EmployeeBenefitExpense",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:01.005162+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "exceptional items",
+      "label": "Exceptional items",
+      "element": "ExceptionalItems",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:02.971021+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "extraordinary items",
+      "label": "Extraordinary items",
+      "element": "ExceptionalAndExtraordinaryItems",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:04.428745+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "finance cost",
+      "label": "Finance Cost",
+      "element": "FinanceCosts",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:05.143017+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "other income",
+      "label": "Other Income",
+      "element": "OtherIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:06.773093+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "other expenses",
+      "label": "Other expenses",
+      "element": "OtherExpenses",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:11.204731+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit loss for period from continuing operations vii viii",
+      "label": "Profit (loss) for period from continuing operations (VII-VIII)",
+      "element": "ProfitLossForPeriodFromContinuingOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:12.037858+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit loss for period from discontinuing operations",
+      "label": "Profit (loss) for period from discontinuing operations",
+      "element": "ProfitLossFromDiscontinuingOperationsBeforeTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:13.288526+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit loss from discontinuing operations after tax",
+      "label": "Profit (loss) from discontinuing operations (after tax)",
+      "element": "ProfitLossFromDiscontinuingOperationAfterTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:14.153645+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit loss for the period xi xiv",
+      "label": "Profit / (Loss) for the period (XI+XIV)",
+      "element": "ProfitLossForPeriod",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:16.438677+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit before exceptional and extraordinary items and tax",
+      "label": "Profit before exceptional and extraordinary items and tax",
+      "element": "ProfitBeforePriorPeriodItemsExceptionalItemsExtraordinaryItemsAndTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:17.188026+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit before extraordinary items and tax v vi",
+      "label": "Profit before extraordinary items and tax (V-VI)",
+      "element": "ProfitBeforeExtraordinaryItemsAndTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:21.073954+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "profit before tax vii viii",
+      "label": "Profit before tax (VII-VIII)",
+      "element": "ProfitBeforeTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:23.306400+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "purchases of stock in trade",
+      "label": "Purchases of Stock-in-Trade",
+      "element": "PurchasesOfStockInTrade",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:23.988021+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "revenue from operations",
+      "label": "Revenue from operations",
+      "element": "RevenueFromOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:25.654097+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "tax expense of discontinuing operations",
+      "label": "Tax expense of discontinuing operations",
+      "element": "TaxExpenseOfDiscontinuingOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:26.604061+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "total income i ii",
+      "label": "Total Income (I+II)",
+      "element": "OtherIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:27.637216+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "total expenses",
+      "label": "Total expenses",
+      "element": "Expenses",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:29.270862+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "and stock in trade",
+      "label": "and Stock-in-Trade",
+      "element": "PurchasesOfStockInTrade",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:29.987603+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "repayment of long term borrowings",
+      "label": "Repayment of Long -Term Borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:33.487318+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "purchase of property plant and equipments",
+      "label": "Purchase of property, plant & equipments",
+      "element": "CostOfHiringPlantAndEquipment",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:34.270840+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "proceeds from issue of share capial",
+      "label": "Proceeds from issue of share capial",
+      "element": "DescriptionOfIssueOfSharesWhenProceedsAreUsedToRepayDebt",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:35.002917+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "proceeds from short term borrowings",
+      "label": "Proceeds from Short- Term Borrowings",
+      "element": "ShortTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:35.903671+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "proceeds from long term borrowings",
+      "label": "Proceeds from Long-Term Borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:36.574165+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "operating profit before working capital changes",
+      "label": "Operating profit before working capital changes",
+      "element": "AdjustmentsForWorkingCapital",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:37.320493+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "operating profit before working capital changes",
+      "label": "Operating profit before working capital changes",
+      "element": "AdjustmentsForWorkingCapital",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:37.506856+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "net profit before tax",
+      "label": "Net profit before tax",
+      "element": "ProfitBeforeTax",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:39.088460+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "net increase in cash and cash equivalents a b c",
+      "label": "Net increase in cash and cash equivalents (A+B+C)",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:39.790671+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "net cash generated from used in operating activities a",
+      "label": "Net cash generated from/ (used in) operating activities (A)",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:40.505037+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "net cash generated from used in financing activities c",
+      "label": "Net cash generated from/ (used in) financing activities (C)",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:41.587011+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "net cash generated from used in investing activities b",
+      "label": "Net cash generated from/ ( used in) investing activities (B)",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:42.555393+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in trade payables",
+      "label": "Movement in trade payables",
+      "element": "TradePayables",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:44.254247+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in short term loan and advances",
+      "label": "Movement in short term loan and advances",
+      "element": "ShortTermLoansAndAdvances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:44.871566+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in other current liabilities",
+      "label": "Movement in other current liabilities",
+      "element": "OtherCurrentLiabilities",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:45.588745+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in long term borrowings",
+      "label": "Movement in long term borrowings",
+      "element": "LongTermBorrowings",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:47.087028+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in other current assets",
+      "label": "Movement in other current assets",
+      "element": "OtherCurrentAssets",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:48.186731+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in inventories",
+      "label": "Movement in inventories",
+      "element": "Inventories",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:49.070744+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "loans and advances",
+      "label": "Loans and advances",
+      "element": "LoansAndAdvances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:50.006367+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "interest paid",
+      "label": "Interest paid",
+      "element": "FinanceCosts",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:51.470128+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "investments",
+      "label": "Investments",
+      "element": "CurrentInvestments",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:52.254020+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "interest income",
+      "label": "Interest Income",
+      "element": "InterestIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:53.821105+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "interest income",
+      "label": "Interest Income",
+      "element": "InterestIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:54.519970+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "interest expense",
+      "label": "Interest Expense",
+      "element": "FinanceCosts",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:55.238056+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "income tax paid",
+      "label": "Income tax paid",
+      "element": "IncomeTaxesPaidRefund",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:56.804681+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "dividend income",
+      "label": "Dividend Income",
+      "element": "DividendIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:57.520632+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "dividend income",
+      "label": "Dividend Income",
+      "element": "DividendIncome",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:58.170300+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "disposal of asset",
+      "label": "Disposal of asset",
+      "element": "GainOnDisposalOfIntangibleAsset",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:25:58.886444+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "depreciation expense",
+      "label": "Depreciation expense",
+      "element": "DepreciationExpense",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:00.770145+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "deposits",
+      "label": "Deposits",
+      "element": "DepositsRefundableCurrent",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:01.337085+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "cash in hand",
+      "label": "Cash in hand",
+      "element": "CashAndBankBalances",
+      "provenance": {
+        "source": "manual",
+        "confidence": "green",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:01.972370+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "cash generated from operations",
+      "label": "Cash generated from operations",
+      "element": "CashFlowsFromUsedInOperations",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:02.588292+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "cash and cash equivalents at the end of period",
+      "label": "Cash and cash equivalents at the end of period",
+      "element": "CashAndCashEquivalents",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:04.493308+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "cash and cash equivalents at the beginning of period",
+      "label": "Cash and cash equivalents at the beginning of period",
+      "element": "CashAndCashEquivalents",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:05.216231+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "confirm",
+      "key": "current accounts",
+      "label": "-Current accounts",
+      "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T04:26:05.853282+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    }
+  ]
+}

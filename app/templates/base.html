@@ -31,6 +31,12 @@
          border:1px solid #f3c0bb;border-radius:7px;padding:8px 12px;margin:6px 0}
     table{border-collapse:collapse;width:100%;font-size:13px}
     th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+    /* keep the column headers visible while scrolling a long statement,
+       sitting just below the sticky toolbar (48px tall) */
+    thead th{position:sticky;top:48px;background:var(--card);z-index:3;
+             box-shadow:inset 0 -1px 0 var(--line);font-size:12px;color:var(--muted)}
+    tbody tr:hover{background:#fbfcfe}
+    tr.unlabelled td{background:#fafbfc;color:var(--muted)}
     .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
     .green{color:var(--green);background:var(--green-bg)}
     .amber{color:var(--amber);background:var(--amber-bg)}
@@ -38,6 +44,11 @@
     .src{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
     .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
     .flag{font-size:12px;color:var(--amber);margin-top:3px}
+    .hint{font-size:12px;color:var(--muted);margin-top:4px}
+    .toolbar{position:sticky;top:0;z-index:5;background:var(--bg);height:48px;
+             display:flex;gap:10px;align-items:center;flex-wrap:nowrap;
+             overflow-x:auto;border-bottom:1px solid var(--line)}
+    a.link{color:var(--accent);text-decoration:none;font-weight:600}
   </style>
 </head>
 <body>

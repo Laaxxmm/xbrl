@@ -170,8 +170,9 @@ def review():
                      key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
     titled = [(services.SECTION_TITLE.get(s, s), s, rs) for s, rs in ordered]
     n_confirmed = sum(1 for r in rows if r["confirmed_element"])
+    has_api = bool(os.environ.get("ANTHROPIC_API_KEY"))
     return render_template("step4_review.html", step=4, sections=titled,
-                           total=len(rows), confirmed=n_confirmed)
+                           total=len(rows), confirmed=n_confirmed, has_api=has_api)
 
 
 @bp.route("/confirm", methods=["POST"])

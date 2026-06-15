@@ -47,6 +47,33 @@ class ReviewRow:
     note_ref: Optional[str] = None
     prompt_hash: Optional[str] = None
     model: Optional[str] = None
+    hint: str = ""                   # plain-English guidance for the CS
+    is_unlabelled: bool = False      # subtotal/blank-label row
+
+
+def _hint(level, classify_status, reasons, has_label) -> str:
+    """Turn internal confidence reasons into one plain-English sentence."""
+    if not has_label:
+        return "No line-item name was found here — this is usually a subtotal. Map it only if you need to."
+    if classify_status == "no_candidates":
+        return "No match found — type in the box to search, then pick the right element."
+    if level == "green":
+        return ""
+    joined = " ".join(reasons)
+    if level == "amber":
+        if "period mismatch" in joined:
+            return "This element doesn't fit this statement's period — please check."
+        if "gap" in joined:
+            return "A few similar elements scored close — confirm this is the right one."
+        if "balance" in joined:
+            return "The debit/credit side looks unusual for this element — double-check."
+        if "differs from last year" in joined:
+            return "This differs from last year's mapping — confirm the change is intended."
+        return "Please review and confirm."
+    # red
+    if "period mismatch" in joined:
+        return "The best match doesn't fit this statement's period — you must choose the right element."
+    return "You must choose the correct element before generating."
 
 
 def make_matcher(db, memory=None) -> Matcher:
@@ -76,19 +103,27 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[Review
     result = extract_statements(xlsx_path)
     rows = []
     for li in result.with_values():
-        m = matcher.match(li.label)
+        has_label = bool(li.label and li.label.strip())
+        m = matcher.match(li.label) if has_label else None
+        status = m.classify.status if (m and m.classify) else "no_candidates"
+        level = m.confidence.level if m else "red"
+        reasons = m.confidence.reasons if m else []
+        cands = m.candidates[:8] if m else []
         rows.append(ReviewRow(
-            label=li.label, section=li.section,
+            label=li.label.strip() if has_label
+                  else f"(unnamed total · {li.section} row {li.row})",
+            section=li.section,
             cy_value=li.cy_value, py_value=li.py_value,
             source=_src(li.cy_source or li.py_source),
-            proposed_element=m.element,
-            confidence=m.confidence.level,
-            reasons=m.confidence.reasons,
+            proposed_element=m.element if m else None,
+            confidence=level, reasons=reasons,
             candidates=[{"element": c.element, "label": c.standard_label}
-                        for c in m.candidates[:8]],
+                        for c in cands],
             note_ref=li.note_ref,
-            prompt_hash=m.provenance.get("prompt_hash"),
-            model=m.provenance.get("model")))
+            prompt_hash=m.provenance.get("prompt_hash") if m else None,
+            model=m.provenance.get("model") if m else None,
+            hint=_hint(level, status, reasons, has_label),
+            is_unlabelled=not has_label))
     rows.sort(key=lambda r: (SECTION_ORDER.get(r.section, 99), r.label))
     return rows
 

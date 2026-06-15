@@ -1,15 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Review & confirm{% endblock %}
 {% block body %}
+
+<div class="toolbar">
+  <a class="link" href="{{ url_for('wizard.upload') }}">← Back</a>
+  <strong>Review &amp; confirm</strong>
+  <span class="muted">{{ confirmed }} of {{ total }} confirmed</span>
+  <span style="flex:1"></span>
+  <span class="badge green">Green</span><span class="muted">auto-fold</span>
+  <span class="badge amber">Amber</span><span class="muted">look</span>
+  <span class="badge red">Red</span><span class="muted">decide</span>
+  <a class="link" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+</div>
+
 <div class="card">
-  <h1>Review &amp; confirm</h1>
-  <p class="muted">Left is the line item as it reads in your accounts (with its
-  source cell). Right is the proposed MCA element — change it from the list if
-  needed, then confirm. <strong>{{ confirmed }}</strong> of {{ total }} confirmed.</p>
-  <p>
-    <span class="badge green">Green</span> auto-folded &nbsp;
-    <span class="badge amber">Amber</span> look at this &nbsp;
-    <span class="badge red">Red</span> you must decide
+  <p class="muted" style="margin:0">
+  Left is the line item as it reads in your accounts, with its source cell.
+  Right is the proposed MCA element — change it if needed, then confirm.
+  {% if not has_api %}<br><strong>Note:</strong> the AI matcher is off (no API key),
+  so proposals are the closest search result and most rows show as amber. With the
+  key set, similar items are auto-resolved to green and you confirm far fewer.{% endif %}
   </p>
 </div>
 
@@ -17,30 +27,31 @@
 <div class="card">
   <h2>{{ title }}</h2>
   <table>
+    <thead>
     <tr>
-      <th style="width:34%">Line item</th>
+      <th style="width:32%">Line item</th>
       <th class="num">Current yr</th><th class="num">Prev yr</th>
       <th style="width:30%">MCA element</th>
       <th>Confidence</th><th>Status</th>
     </tr>
+    </thead>
+    <tbody>
     {% for r in rows %}
     {% set rid = "st-" ~ scode ~ "-" ~ loop.index %}
-    <tr>
+    <tr class="{{ 'unlabelled' if r.is_unlabelled }}">
       <td>
         {{ r.label }}
         <div class="src">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
-        {% if r.confidence != 'green' and r.reasons %}
-          <div class="flag">⚠ {{ r.reasons | join('; ') }}</div>
-        {% endif %}
+        {% if r.hint %}<div class="hint">{{ r.hint }}</div>{% endif %}
       </td>
       <td class="num">{{ r.cy_value or '' }}</td>
       <td class="num">{{ r.py_value or '' }}</td>
       <td>
+        {% if r.candidates %}
         <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
               hx-swap="innerHTML">
           <input type="hidden" name="label" value="{{ r.label }}">
           <input type="hidden" name="confidence" value="{{ r.confidence }}">
-          {% if r.candidates %}
           <select name="element">
             {% for c in r.candidates %}
               <option value="{{ c.element }}"
@@ -50,10 +61,10 @@
             {% endfor %}
           </select>
           <button class="btn" type="submit" style="margin-top:6px">Confirm</button>
-          {% else %}
-          <span class="muted">No candidate — manual search needed</span>
-          {% endif %}
         </form>
+        {% else %}
+        <span class="muted">—</span>
+        {% endif %}
       </td>
       <td><span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span></td>
       <td id="{{ rid }}">
@@ -63,11 +74,13 @@
       </td>
     </tr>
     {% endfor %}
+    </tbody>
   </table>
 </div>
 {% endfor %}
 
 <div class="card">
+  <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
   <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
 </div>
 {% endblock %}
