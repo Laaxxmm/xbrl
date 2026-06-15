@@ -128,6 +128,49 @@ def nilable_monetary_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS)
     return facts
 
 
+def trade_receivables_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
+    """Trade-receivables security classification: the receivables total
+    (CY+PY) re-tagged under ClassificationOfAssetsBasedOnSecurity(<member>) as
+    gross + total, with the due-by-directors/officers/firms breakdown (nil
+    here), plus the entity-level gross. Element names + axis/member live in the
+    'trade_receivables_security' config (Guardrail 2); values from
+    profile['trade_receivables'] {cy, py}. Returns (contexts, facts)."""
+    data = (profile or {}).get("trade_receivables")
+    with open(fields_path, encoding="utf-8") as f:
+        cfg = json.load(f).get("trade_receivables_security")
+    if not data or not cfg:
+        return [], []
+    axis = db.element(cfg["axis"]); mem = db.element(cfg["member"])
+    elems = [cfg["gross_element"], cfg["total_element"]] + cfg["zero_elements"]
+    bad = [e for e in elems if db.element(e) is None]
+    if axis is None or mem is None or bad:
+        raise LookupError(f"trade_receivables_security references absent: "
+                          f"{[cfg['axis'], cfg['member']] + bad}")
+    unit_id, decimals = derive_unit("monetaryItemType")
+    dim = (ExplicitDim(axis["qname"], mem["qname"]),)
+    ml = split_qname(mem["qname"])[1]
+    contexts, facts = {}, []
+
+    def fact(element, cid, value):
+        facts.append(Fact(element=element, context_id=cid, value=str(value),
+                          unit_id=unit_id, decimals=decimals))
+
+    for cidbase, period, val in (("I_CY", ("instant", rp.cy_end), data.get("cy")),
+                                 ("I_PY", ("instant", rp.py_end), data.get("py"))):
+        if val is None:
+            continue
+        v = _round_thousands(val)
+        fact(cfg["gross_element"], cidbase, v)          # entity-level gross
+        dcid = f"{ml}_{cidbase}"
+        contexts[dcid] = Context(id=dcid, entity_cin=profile.get("cin", ""),
+                                 period=period, dims=dim)
+        fact(cfg["gross_element"], dcid, v)
+        fact(cfg["total_element"], dcid, v)
+        for z in cfg["zero_elements"]:
+            fact(z, dcid, 0)
+    return list(contexts.values()), facts
+
+
 def caro_disclosure_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     """CARO / auditor-report clause disclosures: each clause's narrative under
     AuditorsQualifications…Axis with the clause's remark member (favourable /

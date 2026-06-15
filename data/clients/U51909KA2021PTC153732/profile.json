@@ -277,5 +277,9 @@
     "DisclosureOfContingentLiabilitiesExplanatoryTextBlock": "<span>\n<span>Contingent assets are not recognized in the financial statements since this may result in the recognition of income that may never be realized.</span>\n</span>",
     "DisclosureOfRevenueExplanatoryTextBlock": "<span>\n<span>Revenue is recognised to the extent that it is probable that the economic benefits will flow to the Company, the revenue can be reliably measured and there is certainty of ultimate collection.</span>\n</span>",
     "DisclosureOfEarningsPerShareExplanatoryTextBlock": "<span>\n<span>Basic earnings per share is calculated by dividing the net profit or loss for the year attributable to equity shareholders by the weighted average number of equity shares outstanding during the year.</span>\n</span>"
+  },
+  "trade_receivables": {
+    "cy": 372018000,
+    "py": 236950000
   }
 }

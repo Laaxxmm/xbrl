@@ -154,6 +154,23 @@ def test_note_textblock_facts_reconcile(db):
     assert note_textblock_facts({}, db) == []
 
 
+def test_trade_receivables_facts_reconcile(db):
+    """Trade-receivables security classification (gross/total under
+    UnsecuredConsideredGood + due-by zeros + entity gross) reconciles."""
+    import json
+    from engine.profile import trade_receivables_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = trade_receivables_facts(prof, db, reporting_period_from_fy(FY))
+    cy = [f.value for f in facts if f.element == "TradeReceivables"
+          and f.context_id.endswith("I_CY")]
+    assert cy and cy[0] == "372018000"
+    assert all(f.value == "0" for f in facts
+               if f.element == "TradeReceivablesDueByDirectors")
+    assert trade_receivables_facts({}, db, reporting_period_from_fy(FY)) == ([], [])
+
+
 def test_caro_disclosure_facts_reconcile(db):
     """CARO clause disclosures (under AuditorsQualifications axis with the
     clause's remark member) reconcile to golden."""

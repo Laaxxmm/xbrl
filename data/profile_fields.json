@@ -647,6 +647,14 @@
     {
       "element": "AggregateProvisionForDiminutionInValueOfCurrentInvestments",
       "note": "investments"
+    },
+    {
+      "element": "TradePayablesLongTerm",
+      "note": "trade"
+    },
+    {
+      "element": "AggregateAmountOfTradeReceivablesOutstandingForPeriodExceedingSixMonths",
+      "note": "trade"
     }
   ],
   "shareholder_schedule": {
@@ -766,5 +774,16 @@
     {
       "element": "DisclosureOfRevenueExplanatoryTextBlock"
     }
-  ]
+  ],
+  "trade_receivables_security": {
+    "axis": "ClassificationOfAssetsBasedOnSecurityAxis",
+    "member": "UnsecuredConsideredGoodMember",
+    "gross_element": "TradeReceivablesGross",
+    "total_element": "TradeReceivables",
+    "zero_elements": [
+      "TradeReceivablesDueByDirectors",
+      "TradeReceivablesDueByOtherOfficers",
+      "TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector"
+    ]
+  }
 }
