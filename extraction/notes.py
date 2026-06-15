@@ -247,6 +247,69 @@ def extract_inventories(xlsx_path: str) -> Optional[InventoriesNote]:
     return _scan(xlsx_path, _extract_inventories_from_sheet)
 
 
+# ---------------------------------------------------------------- generic note lines
+@dataclass
+class NoteLine:
+    """One value-bearing line of a note (label + figure + source), for notes
+    whose dimensional classification the CS confirms (borrowings, payables…)."""
+    label: str
+    value: Decimal
+    source: SourceRef
+
+
+def _extract_lines_from_sheet(ws, note_title_norm):
+    note_row = note_col = None
+    for r in range(1, ws.max_row + 1):
+        for c in range(1, min(ws.max_column, 6) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and normalize_label(v) == note_title_norm:
+                note_row, note_col = r, c
+                break
+        if note_row:
+            break
+    if note_row is None:
+        return None
+    cy_col, _ = _note_value_columns(ws, note_row)
+    if cy_col is None:
+        return None
+    lines = []
+    for r in range(note_row + 1, min(note_row + 40, ws.max_row) + 1):
+        raw = ws.cell(r, note_col).value
+        text = normalize_label(raw if isinstance(raw, str) else "")
+        if text == "total":
+            break                          # note ends at its total
+        if text in ("", "particulars", note_title_norm):
+            continue
+        v, s = _value_near(ws, r, cy_col, lookahead=0)
+        if v is not None and isinstance(raw, str):
+            lines.append(NoteLine(label=raw.strip(), value=v, source=s))
+    return lines or None
+
+
+def extract_note_lines(xlsx_path: str, note_title: str) -> list:
+    """Value-bearing lines of a named note (e.g. 'Long-term borrowings'),
+    each label + figure + source cell. The CS classifies each onto the note's
+    dimension axes; the figure is deterministic, the classification is judgment."""
+    import os
+    from extraction.excel import _SECTION_ALIASES
+    primary = {normalize_label(a) for al in _SECTION_ALIASES.values() for a in al}
+    nt = normalize_label(note_title)
+    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    try:
+        for ws in wb.worksheets:
+            if normalize_label(ws.title) in primary:
+                continue
+            lines = _extract_lines_from_sheet(ws, nt)
+            if lines:
+                doc = os.path.basename(xlsx_path)
+                return [NoteLine(l.label, l.value,
+                                 SourceRef(doc, l.source.sheet, l.source.cell))
+                        for l in lines]
+    finally:
+        wb.close()
+    return []
+
+
 # ---------------------------------------------------------------- shared
 def _scan(xlsx_path, extractor):
     """Run a per-sheet extractor over the workbook; return the first hit with

@@ -17,6 +17,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from engine.facts import Fact, derive_unit
 from engine.contexts import generate_typed_dim_contexts, Context, ExplicitDim
+from engine.namespaces import split_qname
 from matcher.normalize import normalize_label
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -129,6 +130,39 @@ def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
                 contexts.append(ctx)
                 facts.extend(entity_facts)
     return contexts, facts
+
+
+def classified_facts(classifications: list, db, rp, cin: str = ""):
+    """Build multi-axis dimensional facts from CS-confirmed classifications.
+
+    Each classification: {element, value, members: {axis_qname: member_qname}}.
+    The fact lands in one context carrying an explicit member for every axis
+    (e.g. a borrowing under time × classification × secured/unsecured).
+    Monetary values are rounded to the filing's '000. Returns (contexts, facts).
+    """
+    base_for = {"instant": "I_CY", "duration": "D_CY"}
+    period_for = {"instant": ("instant", rp.cy_end),
+                  "duration": ("duration", rp.cy_start, rp.cy_end)}
+    contexts, facts = {}, []
+    for c in classifications:
+        e = db.element(c["element"])
+        if e is None:
+            raise LookupError(f"element {c['element']!r} not in taxonomy.db")
+        members = c.get("members", {})
+        cid = "_".join(split_qname(m)[1] for m in members.values()) \
+            + "_" + base_for[e["period_type"]]
+        if cid not in contexts:
+            dims = tuple(ExplicitDim(axis=ax, member=mem)
+                         for ax, mem in members.items())
+            contexts[cid] = Context(id=cid, entity_cin=cin,
+                                    period=period_for[e["period_type"]], dims=dims)
+        val = c["value"]
+        if val is not None and e["data_type"] == "monetaryItemType":
+            val = _round_thousands(val)
+        unit_id, decimals = derive_unit(e["data_type"])
+        facts.append(Fact(element=c["element"], context_id=cid,
+                          value=str(val), unit_id=unit_id, decimals=decimals))
+    return list(contexts.values()), facts
 
 
 def load_explicit_schedules(path: str, db) -> list:
