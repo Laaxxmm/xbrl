@@ -181,6 +181,24 @@ def confirm_classification(memory, label, element, members, *, confirmed_by,
     return rec
 
 
+def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,
+                         app_con=None, cin=None, fy=None) -> int:
+    """Confirm every proposed mapping in a statement section in one action
+    (saves the CS clicking each row). Skips rows with no proposed element."""
+    n = 0
+    for r in rows:
+        if r.get("section") != section:
+            continue
+        element = r.get("confirmed_element") or r.get("proposed_element")
+        if not element or memory.db.element(element) is None:
+            continue
+        confirm_mapping(memory, r["label"], element, confirmed_by=confirmed_by,
+                        source="matcher", confidence=r.get("confidence"),
+                        app_con=app_con, cin=cin, fy=fy)
+        n += 1
+    return n
+
+
 def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
                     confirmed_by: str, source: str = "manual",
                     confidence: str = None, model: str = None,

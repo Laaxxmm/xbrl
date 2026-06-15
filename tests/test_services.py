@@ -97,3 +97,26 @@ def test_generate_from_instance_clean_and_round_trips(db, tmp_path):
 def test_preview_html(rows):
     html = preview_html(rows)
     assert "Balance Sheet" in html and "<table>" in html
+
+
+def test_bulk_confirm_section(tmp_path, db):
+    from app.services import bulk_confirm_section
+    con = appdb.connect(str(tmp_path / "app.db")); appdb.init_db(con)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    rows = [
+        {"section": "BS", "label": "Share capital",
+         "proposed_element": "ShareCapital", "confidence": "amber"},
+        {"section": "BS", "label": "Reserves and surplus",
+         "proposed_element": "ReservesAndSurplus", "confidence": "amber"},
+        {"section": "PL", "label": "Revenue from operations",
+         "proposed_element": "RevenueFromOperations", "confidence": "green"},
+        {"section": "BS", "label": "an unnamed total",
+         "proposed_element": None, "confidence": "red"},
+    ]
+    n = bulk_confirm_section(mem, rows, "BS", confirmed_by="laxman",
+                             app_con=con, cin=CIN, fy=FY)
+    assert n == 2                                  # 2 BS rows with a proposal
+    assert mem.element_for("Share capital") == "ShareCapital"
+    assert mem.element_for("Revenue from operations") is None   # PL untouched
+    assert len([e for e in appdb.audit_for(con, CIN, FY)
+                if e["action"] == "confirm"]) == 2

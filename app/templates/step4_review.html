@@ -26,7 +26,15 @@
 
 {% for title, scode, rows in sections %}
 <div class="card">
-  <h2>{{ title }}</h2>
+  <div style="display:flex;align-items:center;gap:12px">
+    <h2 style="margin:0">{{ title }}</h2>
+    <form method="post" action="{{ url_for('wizard.confirm_section') }}" style="margin:0">
+      <input type="hidden" name="section" value="{{ scode }}">
+      <button class="btn secondary" type="submit"
+              title="Confirm every proposed element in this statement">
+        Confirm all proposed</button>
+    </form>
+  </div>
   <table>
     <thead>
     <tr>

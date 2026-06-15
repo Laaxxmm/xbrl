@@ -209,6 +209,21 @@ def confirm():
                            label=label, element=element)
 
 
+@bp.route("/confirm-section", methods=["POST"])
+def confirm_section():
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    section = request.form.get("section", "")
+    rows = _load_rows(cin, fy) or []
+    con = _con()
+    services.bulk_confirm_section(_memory(cin), rows, section,
+                                  confirmed_by=session.get("name", "CS"),
+                                  app_con=con, cin=cin, fy=fy)
+    con.close()
+    return redirect(url_for("wizard.review"))
+
+
 # ---- Step 4b: classify multi-axis note schedules ----------------------
 @bp.route("/classify", methods=["GET"])
 def classify():
