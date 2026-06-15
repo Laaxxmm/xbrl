@@ -8,9 +8,13 @@ didn't surface (Guardrails 1 & 3). We map the returned integer back to
 candidates[index].element ourselves — any element-shaped text the model
 writes is ignored.
 
-Robustness (Guardrail 3): temperature 0, strict JSON parse, retries capped
-at 2; an unparseable response, a non-integer choice, or an out-of-range
-index all fail closed to a red flag (element=None) rather than guessing.
+Robustness (Guardrail 3): the live API call uses FORCED tool-use with a
+JSON-schema-constrained tool whose only input is an index (0..n-1) or null,
+so the model cannot return prose, a name, or anything off-task, and the index
+is range-checked by the schema itself. Temperature 0; retries capped at 2; a
+missing tool call, a non-integer choice, or an out-of-range index all fail
+closed to a red flag (element=None). The offline decide_fn seam keeps a
+lenient text parser for tests / no-API runs.
 
 The module imports with no Anthropic SDK and no API key present: the client
 is created lazily on first real call, and tests inject a `decide_fn` seam
@@ -88,50 +92,59 @@ class Classifier:
             (self.model + "\n" + prompt).encode("utf-8")).hexdigest()
 
     # ---- model invocation ---------------------------------------------
-    def _invoke(self, prompt: str) -> str:
+    def _choice_tool(self, n: int) -> dict:
+        """A single tool whose only input is an index (0..n-1) or null. With
+        forced tool_choice the model CANNOT emit prose or any other shape, and
+        the index is range-constrained by the JSON schema itself — the
+        strongest form of 'never answer apart from the required work'."""
+        return {
+            "name": "select_element",
+            "description": ("Record which candidate element best matches the "
+                            "line item, by its index, or null if none fit."),
+            "input_schema": {
+                "type": "object",
+                "properties": {"choice": {
+                    "type": ["integer", "null"],
+                    "minimum": 0, "maximum": max(n - 1, 0),
+                    "description": f"Index 0..{n - 1} of the best candidate, "
+                                   "or null if none is a correct match."}},
+                "required": ["choice"],
+                "additionalProperties": False,
+            },
+        }
+
+    def _invoke(self, prompt: str, n: int):
+        """Returns a dict (schema-enforced tool output from the API) or a str
+        (the offline decide_fn seam, parsed leniently)."""
         if self._decide_fn is not None:
             return self._decide_fn(prompt)
-        return self._invoke_api(prompt)
+        return self._invoke_api(prompt, n)
 
-    def _invoke_api(self, prompt: str) -> str:
+    def _invoke_api(self, prompt: str, n: int) -> dict:
         if self._client is None:
             import anthropic  # lazy: module imports without the SDK installed
             self._client = anthropic.Anthropic()
+        tool = self._choice_tool(n)
         msg = self._client.messages.create(
             model=self.model,
             max_tokens=_MAX_TOKENS,
             temperature=0,
             system=_SYSTEM,
+            tools=[tool],
+            tool_choice={"type": "tool", "name": tool["name"]},
             messages=[{"role": "user", "content": prompt}],
         )
-        # concatenate any text blocks
-        parts = []
         for block in getattr(msg, "content", []) or []:
-            text = getattr(block, "text", None)
-            if text:
-                parts.append(text)
-        return "".join(parts)
+            if getattr(block, "type", None) == "tool_use":
+                inp = getattr(block, "input", None)
+                if isinstance(inp, dict):
+                    return inp
+        return {}                                  # no tool call -> fail closed
 
     # ---- parsing -------------------------------------------------------
     @staticmethod
-    def _parse_choice(raw: str, n: int):
-        """Return (index|None_for_decline, ok). ok=False means unparseable or
-        out of range — caller retries / fails closed. A valid decline is
-        (None, True)."""
-        if raw is None:
-            return None, False
-        text = raw.strip()
-        # tolerate ```json fences / surrounding prose: grab the first {...}
-        m = re.search(r"\{.*?\}", text, re.DOTALL)
-        if not m:
-            return None, False
-        try:
-            obj = json.loads(m.group(0))
-        except (ValueError, TypeError):
-            return None, False
-        if not isinstance(obj, dict) or "choice" not in obj:
-            return None, False
-        choice = obj["choice"]
+    def _validate_choice(choice, n):
+        """(index|None_for_decline, ok). Shared by the tool and text paths."""
         if choice is None:
             return None, True                      # explicit decline
         # bool is an int subclass — reject it explicitly
@@ -140,6 +153,23 @@ class Classifier:
         if 0 <= choice < n:
             return choice, True
         return None, False                         # out-of-range / hallucinated
+
+    @classmethod
+    def _parse_choice(cls, raw: str, n: int):
+        """Lenient JSON parse for the offline decide_fn seam. ok=False means
+        unparseable or out of range — caller retries / fails closed."""
+        if raw is None:
+            return None, False
+        m = re.search(r"\{.*?\}", raw.strip(), re.DOTALL)
+        if not m:
+            return None, False
+        try:
+            obj = json.loads(m.group(0))
+        except (ValueError, TypeError):
+            return None, False
+        if not isinstance(obj, dict) or "choice" not in obj:
+            return None, False
+        return cls._validate_choice(obj["choice"], n)
 
     # ---- main ----------------------------------------------------------
     def classify(self, label: str, candidates: list) -> ClassifyResult:
@@ -153,8 +183,14 @@ class Classifier:
         attempts = 0
         for _ in range(self.max_retries + 1):
             attempts += 1
-            raw = self._invoke(prompt)
-            idx, ok = self._parse_choice(raw, n)
+            out = self._invoke(prompt, n)
+            if isinstance(out, dict):              # schema-enforced tool output
+                raw = json.dumps(out)
+                idx, ok = (self._validate_choice(out["choice"], n)
+                           if "choice" in out else (None, False))
+            else:                                  # offline text seam
+                raw = out
+                idx, ok = self._parse_choice(out, n)
             if ok:
                 if idx is None:
                     return ClassifyResult(None, None, "none", self.model,

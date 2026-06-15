@@ -145,6 +145,82 @@ def test_prompt_hash_depends_on_inputs():
     assert h1 == h3
 
 
+# ---- forced tool-use (live-API path), exercised with a fake client --------
+class _ToolUseBlock:
+    type = "tool_use"
+    def __init__(self, inp):
+        self.input = inp
+
+
+class _TextBlock:
+    type = "text"
+    text = "I think it's the first one"
+
+
+class _Msg:
+    def __init__(self, blocks):
+        self.content = blocks
+
+
+class _FakeMessages:
+    def __init__(self, blocks, captured):
+        self._blocks = blocks
+        self._captured = captured
+
+    def create(self, **kw):
+        self._captured.update(kw)
+        return _Msg(self._blocks)
+
+
+class _FakeClient:
+    """Stands in for anthropic.Anthropic(); records the create() kwargs."""
+    def __init__(self, blocks):
+        self.captured = {}
+        self.messages = _FakeMessages(blocks, self.captured)
+
+
+def test_tool_use_choice_and_forced_schema():
+    cands = make_candidates()
+    client = _FakeClient([_ToolUseBlock({"choice": 1})])
+    r = Classifier(client=client).classify("x", cands)
+    assert r.status == "chosen" and r.index == 1
+    assert r.element == "RevenueFromSaleOfProducts"
+    # the call forced our tool and constrained the index range in the schema
+    assert client.captured["tool_choice"] == {"type": "tool", "name": "select_element"}
+    schema = client.captured["tools"][0]["input_schema"]["properties"]["choice"]
+    assert schema["maximum"] == len(cands) - 1
+    assert "null" in schema["type"] and "integer" in schema["type"]
+    assert client.captured["temperature"] == 0
+
+
+def test_tool_use_decline():
+    r = Classifier(client=_FakeClient([_ToolUseBlock({"choice": None})])).classify(
+        "x", make_candidates())
+    assert r.status == "none" and r.element is None
+
+
+def test_tool_use_out_of_range_fails_closed():
+    # the schema would normally prevent this; the code still guards it
+    r = Classifier(client=_FakeClient([_ToolUseBlock({"choice": 99})])).classify(
+        "x", make_candidates())
+    assert r.status == "parse_failed" and r.element is None
+
+
+def test_no_tool_call_fails_closed():
+    # model replied with prose instead of calling the tool -> red flag
+    r = Classifier(client=_FakeClient([_TextBlock()])).classify(
+        "x", make_candidates())
+    assert r.status == "parse_failed" and r.element is None
+
+
+def test_choice_tool_schema_shape():
+    tool = Classifier()._choice_tool(3)
+    assert tool["name"] == "select_element"
+    props = tool["input_schema"]["properties"]["choice"]
+    assert props["minimum"] == 0 and props["maximum"] == 2
+    assert tool["input_schema"]["required"] == ["choice"]
+
+
 def test_module_imports_without_anthropic_sdk():
     """Constructing a Classifier must not require the SDK or an API key."""
     clf = Classifier()        # no client, no decide_fn
