@@ -94,6 +94,40 @@ def disclosure_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> li
     return facts
 
 
+def load_nilable_bindings(path: str, db) -> list:
+    """Load the nil-able monetary disclosure bindings, failing closed if any
+    element is absent from taxonomy.db."""
+    with open(path, encoding="utf-8") as f:
+        items = json.load(f).get("nilable_monetary", [])
+    bad = sorted(m["element"] for m in items if db.element(m["element"]) is None)
+    if bad:
+        raise LookupError(
+            f"profile_fields.json names nilable elements absent from "
+            f"taxonomy.db: {bad}")
+    return items
+
+
+def nilable_monetary_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> list:
+    """Mandatory nil-able monetary disclosures (e.g. the investments note) that
+    a complete filing must carry even when the company has none. Each emits its
+    natural-period current- and prior-year facts, defaulting to 0 unless the
+    client provides a value in profile['nil_values'][element] (in which case it
+    is rounded to the filing's '000). Values are CS-overridable, not silently
+    invented — Syed has no investments, so these are genuinely nil."""
+    base = {"instant": ["I_CY", "I_PY"], "duration": ["D_CY", "D_PY"]}
+    vals = (profile or {}).get("nil_values", {})
+    unit_id, decimals = derive_unit("monetaryItemType")
+    facts = []
+    for m in load_nilable_bindings(fields_path, db):
+        pt = db.element(m["element"])["period_type"]
+        raw = vals.get(m["element"], 0)
+        v = _round_thousands(raw) if raw else 0
+        for ctx in base[pt]:
+            facts.append(Fact(element=m["element"], context_id=ctx,
+                              value=str(v), unit_id=unit_id, decimals=decimals))
+    return facts
+
+
 def load_dimensional_groups(path: str, db) -> list:
     """Load the typed-dimension group bindings (directors/auditor/KMP),
     failing closed if any axis or bound element is absent from taxonomy.db."""

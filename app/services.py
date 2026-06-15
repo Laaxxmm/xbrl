@@ -423,8 +423,10 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     facts.extend(company_facts(profile, db))
     # entity-level disclosure tail (CARO/CSR/related-party booleans, enums,
     # narrative + board-meeting-date disclosures) from profile['disclosures']
-    from engine.profile import disclosure_facts
+    from engine.profile import disclosure_facts, nilable_monetary_facts
     facts.extend(disclosure_facts(profile, db))
+    # mandatory nil-able monetary disclosures (e.g. investments note)
+    facts.extend(nilable_monetary_facts(profile, db))
     for gen in (dimensional_facts, explicit_schedule_facts):
         gctx, gfacts = gen(profile, db, rp)
         contexts.extend(gctx)

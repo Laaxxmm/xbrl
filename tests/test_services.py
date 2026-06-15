@@ -123,6 +123,19 @@ def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     assert other.from_memory is False
 
 
+def test_nilable_monetary_facts_investments(db):
+    """Mandatory nil-able disclosures (investments note) emit CY+PY at 0 when
+    the company has none; a provided value is honoured and '000-rounded."""
+    from engine.profile import nilable_monetary_facts
+    by = {(f.element, f.context_id): f.value for f in nilable_monetary_facts({}, db)}
+    assert by[("NoncurrentInvestments", "I_CY")] == "0"
+    assert by[("NoncurrentInvestments", "I_PY")] == "0"
+    assert ("AggregateAmountOfQuotedNoncurrentInvestments", "I_CY") in by
+    f2 = nilable_monetary_facts({"nil_values": {"NoncurrentInvestments": 1234567}}, db)
+    by2 = {(f.element, f.context_id): f.value for f in f2}
+    assert by2[("NoncurrentInvestments", "I_CY")] == "1235000"   # rounded to '000
+
+
 def test_disclosure_facts_sourced_from_profile_not_defaulted(db):
     """The disclosure tail (CARO/CSR/related-party booleans, enums, dates) is
     built from profile['disclosures'] — CS judgment, never defaulted in code."""

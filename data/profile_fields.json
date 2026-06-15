@@ -536,5 +536,47 @@
     {
       "element": "WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis"
     }
+  ],
+  "nilable_monetary": [
+    {
+      "element": "NoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "CurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfQuotedNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "MarketValueOfQuotedNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfUnquotedNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateProvisionForDiminutionInValueOfNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfQuotedCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "MarketValueOfQuotedCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfUnquotedCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateProvisionForDiminutionInValueOfCurrentInvestments",
+      "note": "investments"
+    }
   ]
 }
