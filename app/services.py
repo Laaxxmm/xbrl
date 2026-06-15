@@ -298,6 +298,20 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         if member:
             profile["inventories_classes"] = [inv.as_schedule_entry(member)]
 
+    # PPE-by-class breakdown from the fixed-assets schedule
+    from engine.profile import ppe_class_member, ppe_facts
+    from extraction.notes import extract_ppe_schedule
+    ppe_classes = []
+    for a in extract_ppe_schedule(xlsx_path):
+        member = ppe_class_member(a.label, db)
+        if member:
+            ppe_classes.append({"member": member, "gross": a.gross_closing,
+                                "accumulated": a.accumulated_closing})
+    if ppe_classes:
+        pctx, pfacts = ppe_facts(ppe_classes, db, rp, cin)
+        contexts.extend(pctx)
+        facts.extend(pfacts)
+
     # multi-axis classifications the CS confirmed (borrowings etc.)
     from engine.profile import classified_facts
     from extraction.notes import extract_note_lines

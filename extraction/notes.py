@@ -247,6 +247,85 @@ def extract_inventories(xlsx_path: str) -> Optional[InventoriesNote]:
     return _scan(xlsx_path, _extract_inventories_from_sheet)
 
 
+# ---------------------------------------------------------------- PPE schedule
+@dataclass
+class PPEAssetClass:
+    label: str                       # e.g. "Plant & Machinery"
+    gross_closing: Decimal
+    accumulated_closing: Decimal
+    source: SourceRef                # the gross-closing cell
+
+
+def _ppe_columns(ws, header_top, header_bot):
+    """Locate the gross-closing / accumulated-closing columns in the PPE grid
+    by their header phrases (concatenated across the banded header rows)."""
+    gross = acc = None
+    for c in range(1, ws.max_column + 1):
+        text = normalize_label(" ".join(
+            str(ws.cell(r, c).value) for r in range(header_top, header_bot + 1)
+            if ws.cell(r, c).value not in (None, "")))
+        if gross is None and "balances as on 31" in text:
+            gross = c
+        if acc is None and "upto 31" in text:
+            acc = c
+    return gross, acc
+
+
+def extract_ppe_schedule(xlsx_path: str) -> list:
+    """Asset-class rows of the PPE/fixed-assets movement note: closing gross
+    block and closing accumulated depreciation per class, with source cells.
+    Net is derived (gross - accumulated) at generation so it ties at '000."""
+    import os
+    from extraction.excel import _SECTION_ALIASES
+    primary = {normalize_label(a) for al in _SECTION_ALIASES.values() for a in al}
+    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    try:
+        for ws in wb.worksheets:
+            if normalize_label(ws.title) in primary:
+                continue
+            # header band: the row with 'Particulars', through ~4 rows
+            hr = None
+            for r in range(1, min(15, ws.max_row) + 1):
+                for c in range(1, min(ws.max_column, 4) + 1):
+                    v = ws.cell(r, c).value
+                    if isinstance(v, str) and normalize_label(v) == "particulars":
+                        hr = r
+                        break
+                if hr:
+                    break
+            if hr is None:
+                continue
+            gross_col, acc_col = _ppe_columns(ws, hr, hr + 4)
+            label_col = next((c for c in range(1, 5)
+                              if normalize_label(
+                                  ws.cell(hr, c).value if isinstance(ws.cell(hr, c).value, str) else "")
+                              == "particulars"), None)
+            if not (gross_col and acc_col and label_col):
+                continue
+            rows = []
+            for r in range(hr + 1, min(hr + 40, ws.max_row) + 1):
+                raw = ws.cell(r, label_col).value
+                text = normalize_label(raw if isinstance(raw, str) else "")
+                if text == "total":
+                    break
+                if not text or text in ("particulars", "rs"):
+                    continue
+                gross = parse_decimal(ws.cell(r, gross_col).value)
+                acc = parse_decimal(ws.cell(r, acc_col).value)
+                if gross is None:
+                    continue
+                rows.append(PPEAssetClass(
+                    label=raw.strip(), gross_closing=gross,
+                    accumulated_closing=acc or Decimal(0),
+                    source=SourceRef(os.path.basename(xlsx_path), ws.title,
+                                     f"{get_column_letter(gross_col)}{r}")))
+            if rows:
+                return rows
+    finally:
+        wb.close()
+    return []
+
+
 # ---------------------------------------------------------------- generic note lines
 @dataclass
 class NoteLine:

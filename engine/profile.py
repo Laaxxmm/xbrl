@@ -209,6 +209,53 @@ def inventory_class_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
     return _member_for(label, db, "inventory_class_members", fields_path)
 
 
+def ppe_class_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
+    """'Plant & Machinery' -> its tangible-asset-class member (or None)."""
+    return _member_for(label, db, "ppe_class_members", fields_path)
+
+
+def ppe_facts(asset_classes: list, db, rp, cin: str = ""):
+    """Core PPE-by-class facts (instant): closing gross block, closing
+    accumulated depreciation, and net (= gross - accumulated, both rounded to
+    '000 so the carrying-amount rollup ties). Each under
+    ClassesOfTangibleAssets × SubClasses(Owned) × CarryingAmount(Gross/Acc).
+    asset_classes: [{member (qname), gross, accumulated}]. Returns (contexts,
+    facts). (Movement detail — additions/disposals/depreciation-for-year — is
+    a documented follow-up.)"""
+    CLASS = "in-gaap:ClassesOfTangibleAssetsAxis"
+    SUB = "in-gaap:SubClassesOfTangibleAssetsAxis"
+    OWNED = "in-gaap:OwnedAssetsMember"
+    CARRY = "in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis"
+    GROSS = "in-gaap:GrossCarryingAmountMember"
+    ACC = "in-gaap:AccumulatedDepreciationAndImpairmentMember"
+    period = ("instant", rp.cy_end)
+    unit_id, decimals = derive_unit("monetaryItemType")
+    contexts, facts = {}, []
+
+    def emit(cid, dims, value):
+        if cid not in contexts:
+            contexts[cid] = Context(id=cid, entity_cin=cin, period=period,
+                                    dims=dims)
+        facts.append(Fact(element="TangibleAssets", context_id=cid,
+                          value=str(value), unit_id=unit_id, decimals=decimals))
+
+    for a in asset_classes:
+        me = db.element(split_qname(a["member"])[1])
+        if me is None:
+            raise LookupError(f"PPE class member {a['member']!r} not in taxonomy.db")
+        m = me["qname"]                            # resolve local -> prefixed qname
+        ml = split_qname(m)[1]
+        g = _round_thousands(a["gross"])
+        acc = _round_thousands(a.get("accumulated") or 0)
+        emit(f"{ml}_Owned_Gross_I_CY",
+             (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED), ExplicitDim(CARRY, GROSS)), g)
+        emit(f"{ml}_Owned_Acc_I_CY",
+             (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED), ExplicitDim(CARRY, ACC)), acc)
+        emit(f"{ml}_Owned_I_CY",
+             (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED)), g - acc)
+    return list(contexts.values()), facts
+
+
 def _round_thousands(v):
     """Round a value to the nearest 1000 (the filing's 'Thousands' rounding)."""
     return int((Decimal(v) / 1000).quantize(Decimal(1), ROUND_HALF_UP)) * 1000

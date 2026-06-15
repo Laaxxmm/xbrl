@@ -89,6 +89,18 @@
     {"label": "closing stock", "member": "StockInTradeMember"},
     {"label": "stock in trade", "member": "StockInTradeMember"}
   ],
+  "ppe_class_members": [
+    {"label": "plant and machinery", "member": "PlantAndEquipmentMember"},
+    {"label": "plant machinery", "member": "PlantAndEquipmentMember"},
+    {"label": "computer", "member": "ComputerEquipmentsMember"},
+    {"label": "computers", "member": "ComputerEquipmentsMember"},
+    {"label": "furniture and fixtures", "member": "FurnitureAndFixturesMember"},
+    {"label": "vehicle", "member": "MotorVehiclesMember"},
+    {"label": "vehicles", "member": "MotorVehiclesMember"},
+    {"label": "office equipment", "member": "OfficeEquipmentMember"},
+    {"label": "buildings", "member": "BuildingsMember"},
+    {"label": "land", "member": "LandMember"}
+  ],
   "classification_notes": [
     {
       "id": "borrowings",

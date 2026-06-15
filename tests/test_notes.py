@@ -115,6 +115,31 @@ def test_inventories_note_reconciles_and_drives_schedule(db):
     assert contexts[0].signature() in golden_sigs
 
 
+def test_ppe_schedule_reconciles_to_golden(db):
+    from extraction.notes import extract_ppe_schedule
+    from engine.profile import ppe_class_member, ppe_facts
+    rows = extract_ppe_schedule(XLSX)
+    by_label = {r.label: r for r in rows}
+    fur = next(r for r in rows if "furniture" in r.label.lower())
+    assert fur.gross_closing == Decimal("106280")
+    assert ppe_class_member("Plant & Machinery", db) == "PlantAndEquipmentMember"
+    assert ppe_class_member("Vehicle", db) == "MotorVehiclesMember"
+
+    classes = [{"member": ppe_class_member(r.label, db),
+                "gross": r.gross_closing, "accumulated": r.accumulated_closing}
+               for r in rows if ppe_class_member(r.label, db)]
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = ppe_facts(classes, db, rp, CIN)
+    by_ctx = {f.context_id: f.value for f in facts}
+    # Furniture: gross 106000, accumulated 24000, net 82000 (= gross - acc, '000)
+    assert by_ctx["FurnitureAndFixturesMember_Owned_Gross_I_CY"] == "106000"
+    assert by_ctx["FurnitureAndFixturesMember_Owned_Acc_I_CY"] == "24000"
+    assert by_ctx["FurnitureAndFixturesMember_Owned_I_CY"] == "82000"
+    # every generated PPE context occurs in the golden filing
+    gsigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    assert all(c.signature() in gsigs for c in contexts)
+
+
 def test_primary_monetary_facts_rounded_to_thousands(db, tmp_path):
     """A confirmed primary (Reserves & surplus, full-rupee 41,014,809.59) is
     emitted at the filing's '000 (41,015,000), consistent with the schedules."""
