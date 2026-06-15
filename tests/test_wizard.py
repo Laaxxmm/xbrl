@@ -90,6 +90,14 @@ def test_loop_d_end_to_end(tmp_path):
     assert any(e["action"] == "confirm" and e["element"] == "ShareCapital"
                and e["confirmed_by"] for e in log)
 
+    # Search affordance: when a proposal is wrong, the CS can find any element,
+    # constrained to the taxonomy (results are real elements, confirm re-checks)
+    r = c.get("/search", query_string={"q": "trade payables", "label": "X",
+                                        "rid": "st-BS-1", "confidence": "amber"})
+    assert r.status_code == 200 and "TradePayables" in r.get_data(as_text=True)
+    r = c.get("/search", query_string={"q": "z"})       # too short -> no results
+    assert "at least 2" in r.get_data(as_text=True)
+
     # Step 5: generate -> validators clean
     r = c.post("/generate")
     assert r.status_code == 200

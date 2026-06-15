@@ -246,6 +246,26 @@ def rows_to_dicts(rows: List[ReviewRow]) -> list:
     return out
 
 
+def search_elements(db, query: str, limit: int = 8) -> List[dict]:
+    """Constrained free-text search over taxonomy.db so the CS can find the
+    right element when the proposed dropdown is wrong (a red row would
+    otherwise be a dead end). Every result is a real element; the confirm
+    route re-validates the chosen name against the DB (Guardrail 3 — the human
+    picks from the taxonomy, no name is ever free-generated)."""
+    if not query or len(query.strip()) < 2:
+        return []
+    out, seen = [], set()
+    for r in db.search(query.strip(), limit=limit * 3):
+        name = (r.get("element_name") or "").split(" ", 1)[0]
+        if not name or name in seen or db.element(name) is None:
+            continue
+        seen.add(name)
+        out.append({"element": name, "label": r.get("standard_label") or name})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def reporting_period_from_fy(fy: str) -> ReportingPeriod:
     """'2024-25' -> Indian FY periods (Apr 1 .. Mar 31)."""
     start_year = int(fy.split("-")[0])

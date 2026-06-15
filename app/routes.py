@@ -192,6 +192,22 @@ def review():
                            reused=n_reused, has_api=has_api, scale_hint=scale_hint)
 
 
+@bp.route("/search", methods=["GET"])
+def search():
+    """Constrained element search for a row whose proposal is wrong. Returns a
+    small results partial; the CS picks one and the existing confirm path
+    (re-validated against the DB) records it."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    q = request.args.get("q", "")
+    results = services.search_elements(current_app.taxonomy, q, limit=8)
+    return render_template("partials/search_results.html", results=results,
+                           label=request.args.get("label", ""),
+                           rid=request.args.get("rid", ""),
+                           confidence=request.args.get("confidence", "amber"))
+
+
 @bp.route("/confirm", methods=["POST"])
 def confirm():
     cin, fy = _require_filing()

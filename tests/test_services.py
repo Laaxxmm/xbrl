@@ -123,6 +123,15 @@ def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     assert other.from_memory is False
 
 
+def test_search_elements_constrained_to_taxonomy(db):
+    """Free-text search returns only real taxonomy elements (Guardrail 3)."""
+    from app.services import search_elements
+    res = search_elements(db, "trade payables", limit=5)
+    assert res and all(db.element(r["element"]) is not None for r in res)
+    assert any(r["element"] == "TradePayables" for r in res)
+    assert search_elements(db, "x") == []           # below min length
+
+
 def test_detect_scale_hint_flags_declared_thousands(db):
     """The golden workbook's headers declare '000; detection surfaces it so the
     CS verifies the scale (figures are filed as-is, in absolute rupees)."""

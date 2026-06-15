@@ -82,9 +82,22 @@
           </select>
           <button class="btn" type="submit" style="margin-top:6px">Confirm</button>
         </form>
-        {% else %}
-        <span class="muted">—</span>
         {% endif %}
+        <details {% if not r.candidates %}open{% endif %} style="margin-top:6px">
+          <summary class="link" style="font-size:12px">
+            {% if r.candidates %}Not right? Search all elements{% else %}Search for the right element{% endif %}
+          </summary>
+          <input type="search" placeholder="e.g. trade payables"
+                 hx-get="{{ url_for('wizard.search') }}"
+                 hx-trigger="keyup changed delay:400ms, search"
+                 hx-target="#sr-{{ rid }}" hx-swap="innerHTML"
+                 hx-include="closest details"
+                 name="q" autocomplete="off" style="width:100%;margin-top:4px">
+          <input type="hidden" name="label" value="{{ r.label }}">
+          <input type="hidden" name="rid" value="{{ rid }}">
+          <input type="hidden" name="confidence" value="{{ r.confidence }}">
+          <div id="sr-{{ rid }}"></div>
+        </details>
       </td>
       <td><span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span></td>
       <td id="{{ rid }}">
