@@ -242,6 +242,26 @@ key for live LLM disambiguation.
       disclosure_facts above): DB-validated binding, values from
       profile['disclosures'], never defaulted.
 
+### Section B note schedules — all built (15 Jun 2026)
+Each reconciles to the golden on context AND value; all profile-driven (config
+binds field->element, DB-validated; values from per-client profile.json):
+- [x] Investments note — nil-able monetary mechanism (CY+PY, default 0). #28
+- [x] Related-party transactions — typed CategoriesOfRelatedParties (5 parties). #31
+- [x] Product/segment — typed TypesOfPrincipalProductOrServices. #34
+- [x] Shareholding >5% — explicit ClassesOfShareCapital × NameOfShareholder. #32
+- [x] CARO clause disclosures — AuditorsQualifications axis (18 clauses). #33
+- [x] Note explanatory textblocks (+ EPS textblock) — 11 narrative notes. #39 #35
+- [x] Trade-receivables security classification + nil instants. #30
+- [x] Borrowings sub-classification — confirm layer verified (classified_facts
+      reproduces golden tags); 22 redundant tags are CS data via /classify. #38
+- [x] Tax / expense / cash-flow detail (#29 #36 #37): NOT new generators —
+      these are PRIMARY BS/PL/CFS lines (a separate generator would duplicate
+      them). They emit through the primary path on CS confirmation; their
+      narrative notes are covered by note_textblock_facts. Offline the matcher
+      proposes poorly — good proposals need ANTHROPIC_API_KEY.
+generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
++ in-ca). Forward-build coverage 306 -> 416 facts without any confirmation.
+
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the
       /classify confirm screen so the CS owns the judgment.
