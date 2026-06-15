@@ -385,19 +385,24 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         if member:
             profile["inventories_classes"] = [inv.as_schedule_entry(member)]
 
-    # PPE-by-class breakdown from the fixed-assets schedule
-    from engine.profile import ppe_class_member, ppe_facts
+    # PPE-by-class breakdown + movement from the fixed-assets schedule
+    from engine.profile import ppe_class_member, ppe_facts, ppe_movement_facts
     from extraction.notes import extract_ppe_schedule
-    ppe_classes = []
+    ppe_classes, ppe_moves = [], []
     for a in extract_ppe_schedule(xlsx_path):
         member = ppe_class_member(a.label, db)
         if member:
             ppe_classes.append({"member": member, "gross": a.gross_closing,
                                 "accumulated": a.accumulated_closing})
+            ppe_moves.append({"member": member, "gross_opening": a.gross_opening,
+                              "additions": a.additions, "disposals": a.disposals,
+                              "accumulated_opening": a.accumulated_opening,
+                              "depreciation": a.depreciation})
     if ppe_classes:
-        pctx, pfacts = ppe_facts(ppe_classes, db, rp, cin)
-        contexts.extend(pctx)
-        facts.extend(pfacts)
+        for gen, arg in ((ppe_facts, ppe_classes), (ppe_movement_facts, ppe_moves)):
+            gctx, gfacts = gen(arg, db, rp, cin)
+            contexts.extend(gctx)
+            facts.extend(gfacts)
 
     # multi-axis classifications the CS confirmed (borrowings etc.)
     from engine.profile import classified_facts

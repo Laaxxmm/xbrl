@@ -228,16 +228,28 @@ key for live LLM disambiguation.
       reserves / inventories / PPE figures with source cells + member mapping.
       (Completes Task 26 with the earlier bulk-confirm.)
 
-### Still open
-- [ ] PPE movement tail: additions / disposals / depreciation-for-the-year +
-      the zero movement elements per class (duration facts). Follow-up on the
-      PPE slice above.
-- [ ] Disclosure-facts tail (~100 in-ca yes/no + enumerated facts). DECISION:
-      these are CS JUDGMENT (CARO applicable? listed? deposits?) — per the
-      product principle, do NOT hardcode defaults; route to CS confirmation
-      (a UI feature). Best driven by V5.1 (which are actually mandatory).
+### Closed-out batch (15 Jun 2026)
+- [x] PPE movement tail: opening gross/accumulated/net (prior-year-end) +
+      current-year gross additions, gross disposals and depreciation charge,
+      per class. extract_ppe_schedule reads the full movement grid (opening/
+      additions/deletions/dep-for-year columns); ppe_movement_facts emits them
+      '000-rounded. Reconciles to the golden: all 16 movement facts match on
+      BOTH context and value (e.g. Vehicle additions 10,553,000; Plant
+      depreciation 10,889,000; Computer disposal 1,000). The dozen always-zero
+      movement elements are intentionally omitted — a missing calc child reads
+      as 0, so the gross/accumulated rollups still tie.
+- [x] Disclosure-facts tail — DONE via the CS-judgment route (see Phase 7
+      disclosure_facts above): DB-validated binding, values from
+      profile['disclosures'], never defaulted.
+
+### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the
       /classify confirm screen so the CS owns the judgment.
+- [ ] Prior-year (FY-2) movement comparatives + the always-zero movement
+      elements: emit only if V5.1 requires them (the source workbook doesn't
+      carry FY-2 opening balances, and the zeros are otherwise optional).
+- [ ] Remaining note detail (P&L breakdowns, related-party amounts, EPS,
+      investments) — sequence against V5.1's mandatory set, not guesswork.
 
 Forward-path completion (autonomous, toward a real first filing):
 - [x] Company-master facts from profile.json (engine/profile.py +

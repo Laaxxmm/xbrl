@@ -252,8 +252,8 @@ def ppe_facts(asset_classes: list, db, rp, cin: str = ""):
     '000 so the carrying-amount rollup ties). Each under
     ClassesOfTangibleAssets × SubClasses(Owned) × CarryingAmount(Gross/Acc).
     asset_classes: [{member (qname), gross, accumulated}]. Returns (contexts,
-    facts). (Movement detail — additions/disposals/depreciation-for-year — is
-    a documented follow-up.)"""
+    facts). Movement detail (opening + additions/disposals/depreciation) is in
+    ppe_movement_facts."""
     CLASS = "in-gaap:ClassesOfTangibleAssetsAxis"
     SUB = "in-gaap:SubClassesOfTangibleAssetsAxis"
     OWNED = "in-gaap:OwnedAssetsMember"
@@ -285,6 +285,63 @@ def ppe_facts(asset_classes: list, db, rp, cin: str = ""):
              (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED), ExplicitDim(CARRY, ACC)), acc)
         emit(f"{ml}_Owned_I_CY",
              (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED)), g - acc)
+    return list(contexts.values()), facts
+
+
+def ppe_movement_facts(asset_classes: list, db, rp, cin: str = ""):
+    """PPE movement detail per class (all '000-rounded so the rollup ties):
+    opening gross/accumulated/net (prior-year-end instant) and the period's
+    gross additions, gross disposals and depreciation charge (current-year
+    duration), under ClassesOfTangibleAssets × SubClasses(Owned) ×
+    CarryingAmount(Gross/Acc). asset_classes: [{member, gross_opening,
+    additions, disposals, accumulated_opening, depreciation}]. Movement
+    components are emitted only when present and non-zero (an absent column is
+    simply omitted). Returns (contexts, facts)."""
+    CLASS = "in-gaap:ClassesOfTangibleAssetsAxis"
+    SUB = "in-gaap:SubClassesOfTangibleAssetsAxis"
+    OWNED = "in-gaap:OwnedAssetsMember"
+    CARRY = "in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis"
+    GROSS = "in-gaap:GrossCarryingAmountMember"
+    ACC = "in-gaap:AccumulatedDepreciationAndImpairmentMember"
+    opening = ("instant", rp.py_end)
+    period = ("duration", rp.cy_start, rp.cy_end)
+    unit_id, decimals = derive_unit("monetaryItemType")
+    contexts, facts = {}, []
+
+    def emit(cid, per, dims, element, value):
+        if cid not in contexts:
+            contexts[cid] = Context(id=cid, entity_cin=cin, period=per, dims=dims)
+        facts.append(Fact(element=element, context_id=cid, value=str(value),
+                          unit_id=unit_id, decimals=decimals))
+
+    for a in asset_classes:
+        me = db.element(split_qname(a["member"])[1])
+        if me is None:
+            raise LookupError(f"PPE class member {a['member']!r} not in taxonomy.db")
+        m = me["qname"]
+        ml = split_qname(m)[1]
+        owned = (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED))
+        gdim = owned + (ExplicitDim(CARRY, GROSS),)
+        adim = owned + (ExplicitDim(CARRY, ACC),)
+        # opening balances (prior-year-end), rounded independently
+        go = _round_thousands(a.get("gross_opening") or 0)
+        ao = _round_thousands(a.get("accumulated_opening") or 0)
+        emit(f"{ml}_Owned_Gross_I_PY", opening, gdim, "TangibleAssets", go)
+        emit(f"{ml}_Owned_Acc_I_PY", opening, adim, "TangibleAssets", ao)
+        emit(f"{ml}_Owned_I_PY", opening, owned, "TangibleAssets", go - ao)
+        # period movements (current-year duration), only when present/non-zero
+        add = _round_thousands(a.get("additions") or 0)
+        if add:
+            emit(f"{ml}_Owned_Gross_Add_D_CY", period, gdim,
+                 "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets", add)
+        disp = _round_thousands(a.get("disposals") or 0)
+        if disp:
+            emit(f"{ml}_Owned_Gross_Disp_D_CY", period, gdim,
+                 "DisposalsTangibleAssets", disp)
+        dep = _round_thousands(a.get("depreciation") or 0)
+        if dep:
+            emit(f"{ml}_Owned_Acc_Dep_D_CY", period, adim,
+                 "DepreciationTangibleAssets", dep)
     return list(contexts.values()), facts
 
 

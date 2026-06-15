@@ -140,6 +140,38 @@ def test_ppe_schedule_reconciles_to_golden(db):
     assert all(c.signature() in gsigs for c in contexts)
 
 
+def test_ppe_movement_reconciles_to_golden(db):
+    """Movement detail (opening, additions, disposals, depreciation-for-year)
+    per class ties to the golden — context AND value."""
+    from extraction.notes import extract_ppe_schedule
+    from engine.profile import ppe_class_member, ppe_movement_facts
+    rows = extract_ppe_schedule(XLSX)
+    fur = next(r for r in rows if "furniture" in r.label.lower())
+    assert fur.gross_opening == Decimal("106280")           # movement columns read
+    assert fur.depreciation == Decimal("23617.711999999996")
+    classes = [{"member": ppe_class_member(r.label, db),
+                "gross_opening": r.gross_opening, "additions": r.additions,
+                "disposals": r.disposals,
+                "accumulated_opening": r.accumulated_opening,
+                "depreciation": r.depreciation}
+               for r in rows if ppe_class_member(r.label, db)]
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = ppe_movement_facts(classes, db, rp, CIN)
+    by = {f.context_id: (f.element, f.value) for f in facts}
+    # Vehicle was acquired this year: gross addition 10,553,000
+    assert by["MotorVehiclesMember_Owned_Gross_Add_D_CY"] == (
+        "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets", "10553000")
+    # Plant depreciation charge for the year: 10,889,000
+    assert by["PlantAndEquipmentMember_Owned_Acc_Dep_D_CY"] == (
+        "DepreciationTangibleAssets", "10889000")
+    # Computer was fully disposed: gross disposal 1,000
+    assert by["ComputerEquipmentsMember_Owned_Gross_Disp_D_CY"] == (
+        "DisposalsTangibleAssets", "1000")
+    # every movement context occurs in the golden
+    gsigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    assert all(c.signature() in gsigs for c in contexts)
+
+
 def test_primary_monetary_facts_rounded_to_thousands(db, tmp_path):
     """A confirmed primary (Reserves & surplus, full-rupee 41,014,809.59) is
     emitted at the filing's '000 (41,015,000), consistent with the schedules."""

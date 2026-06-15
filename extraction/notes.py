@@ -254,21 +254,32 @@ class PPEAssetClass:
     gross_closing: Decimal
     accumulated_closing: Decimal
     source: SourceRef                # the gross-closing cell
+    # movement (optional — only when the schedule exposes the columns)
+    gross_opening: Optional[Decimal] = None
+    additions: Optional[Decimal] = None
+    disposals: Optional[Decimal] = None
+    accumulated_opening: Optional[Decimal] = None
+    depreciation: Optional[Decimal] = None
 
 
 def _ppe_columns(ws, header_top, header_bot):
-    """Locate the gross-closing / accumulated-closing columns in the PPE grid
-    by their header phrases (concatenated across the banded header rows)."""
-    gross = acc = None
+    """Locate the columns of the PPE movement grid by their header phrases
+    (concatenated across the banded header rows). Returns a dict of column
+    indices; gross-closing and accumulated-closing are required, the rest of
+    the movement (opening / additions / disposals / depreciation) is optional."""
+    cols = {}
+    phrases = [("gross_close", "balances as on 31"), ("gross_open", "balances as on 01"),
+               ("additions", "additions during"), ("disposals", "deletions during"),
+               ("acc_close", "upto 31"), ("acc_open", "upto 01"),
+               ("depreciation", "for the y")]
     for c in range(1, ws.max_column + 1):
         text = normalize_label(" ".join(
             str(ws.cell(r, c).value) for r in range(header_top, header_bot + 1)
             if ws.cell(r, c).value not in (None, "")))
-        if gross is None and "balances as on 31" in text:
-            gross = c
-        if acc is None and "upto 31" in text:
-            acc = c
-    return gross, acc
+        for key, phrase in phrases:
+            if key not in cols and phrase in text:
+                cols[key] = c
+    return cols
 
 
 def extract_ppe_schedule(xlsx_path: str) -> list:
@@ -295,12 +306,12 @@ def extract_ppe_schedule(xlsx_path: str) -> list:
                     break
             if hr is None:
                 continue
-            gross_col, acc_col = _ppe_columns(ws, hr, hr + 4)
+            cols = _ppe_columns(ws, hr, hr + 4)
             label_col = next((c for c in range(1, 5)
                               if normalize_label(
                                   ws.cell(hr, c).value if isinstance(ws.cell(hr, c).value, str) else "")
                               == "particulars"), None)
-            if not (gross_col and acc_col and label_col):
+            if not (cols.get("gross_close") and cols.get("acc_close") and label_col):
                 continue
             rows = []
             for r in range(hr + 1, min(hr + 40, ws.max_row) + 1):
@@ -310,15 +321,21 @@ def extract_ppe_schedule(xlsx_path: str) -> list:
                     break
                 if not text or text in ("particulars", "rs"):
                     continue
-                gross = parse_decimal(ws.cell(r, gross_col).value)
-                acc = parse_decimal(ws.cell(r, acc_col).value)
+                def _col(key):
+                    c = cols.get(key)
+                    return parse_decimal(ws.cell(r, c).value) if c else None
+                gross = _col("gross_close")
                 if gross is None:
                     continue
                 rows.append(PPEAssetClass(
                     label=raw.strip(), gross_closing=gross,
-                    accumulated_closing=acc or Decimal(0),
+                    accumulated_closing=_col("acc_close") or Decimal(0),
+                    gross_opening=_col("gross_open"), additions=_col("additions"),
+                    disposals=_col("disposals"),
+                    accumulated_opening=_col("acc_open"),
+                    depreciation=_col("depreciation"),
                     source=SourceRef(os.path.basename(xlsx_path), ws.title,
-                                     f"{get_column_letter(gross_col)}{r}")))
+                                     f"{get_column_letter(cols['gross_close'])}{r}")))
             if rows:
                 return rows
     finally:
