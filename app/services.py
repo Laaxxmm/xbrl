@@ -17,7 +17,7 @@ from typing import List, Optional
 
 from datetime import date
 
-from extraction.excel import extract_statements
+from extraction.excel import extract_statements, detect_scale_hint  # noqa: F401
 from matcher.match import Matcher
 from matcher.classify import Classifier
 from matcher.memory import ClientMemory
@@ -49,12 +49,15 @@ class ReviewRow:
     model: Optional[str] = None
     hint: str = ""                   # plain-English guidance for the CS
     is_unlabelled: bool = False      # subtotal/blank-label row
+    from_memory: bool = False        # mapping carried from a prior filing
 
 
-def _hint(level, classify_status, reasons, has_label) -> str:
+def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
     """Turn internal confidence reasons into one plain-English sentence."""
     if not has_label:
         return "No line-item name was found here — this is usually a subtotal. Map it only if you need to."
+    if from_memory:
+        return "Reused from this client's last filing — confirm it still applies, or re-pick if the accounts changed."
     if classify_status == "no_candidates":
         return "No match found — type in the box to search, then pick the right element."
     if level == "green":
@@ -108,7 +111,12 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[Review
         status = m.classify.status if (m and m.classify) else "no_candidates"
         level = m.confidence.level if m else "red"
         reasons = m.confidence.reasons if m else []
+        from_memory = bool(m and m.source == "memory")
         cands = m.candidates[:8] if m else []
+        # a memory hit short-circuits retrieval (candidates=[]); still populate
+        # the dropdown so the CS can re-pick this year if the accounts changed
+        if from_memory and not cands and has_label:
+            cands = matcher.retriever.retrieve(li.label, limit=8)
         rows.append(ReviewRow(
             label=li.label.strip() if has_label
                   else f"(unnamed total · {li.section} row {li.row})",
@@ -122,8 +130,8 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[Review
             note_ref=li.note_ref,
             prompt_hash=m.provenance.get("prompt_hash") if m else None,
             model=m.provenance.get("model") if m else None,
-            hint=_hint(level, status, reasons, has_label),
-            is_unlabelled=not has_label))
+            hint=_hint(level, status, reasons, has_label, from_memory),
+            is_unlabelled=not has_label, from_memory=from_memory))
     rows.sort(key=lambda r: (SECTION_ORDER.get(r.section, 99), r.label))
     return rows
 

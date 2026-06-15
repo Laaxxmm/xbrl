@@ -183,9 +183,13 @@ def review():
                      key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
     titled = [(services.SECTION_TITLE.get(s, s), s, rs) for s, rs in ordered]
     n_confirmed = sum(1 for r in rows if r["confirmed_element"])
+    n_reused = sum(1 for r in rows if r.get("from_memory"))
     has_api = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    xlsx = _financials_path(cin, fy)
+    scale_hint = services.detect_scale_hint(xlsx) if xlsx else None
     return render_template("step4_review.html", step=4, sections=titled,
-                           total=len(rows), confirmed=n_confirmed, has_api=has_api)
+                           total=len(rows), confirmed=n_confirmed,
+                           reused=n_reused, has_api=has_api, scale_hint=scale_hint)
 
 
 @bp.route("/confirm", methods=["POST"])

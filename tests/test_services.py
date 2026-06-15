@@ -99,6 +99,40 @@ def test_preview_html(rows):
     assert "Balance Sheet" in html and "<table>" in html
 
 
+def test_returning_client_reuses_last_year_mapping(tmp_path, db):
+    """Year 2: a mapping the CS confirmed in a prior filing is reused
+    deterministically (no matcher), surfaced as 'reused', and still editable."""
+    base = process_filing(XLSX, db)
+    sc = next(r for r in base if r.section == "BS"
+              and "share capital" in r.label.lower())
+    assert sc.from_memory is False                      # year 1: nothing reused
+    # year 1 confirmation lands in this client's memory
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    mem.confirm(sc.label, "ShareCapital", confirmed_by="laxman")
+    # year 2: the same line resolves straight from memory
+    rows = process_filing(XLSX, db, mem)
+    r2 = next(r for r in rows if r.label == sc.label)
+    assert r2.from_memory is True
+    assert r2.proposed_element == "ShareCapital"
+    assert r2.confidence == "green"
+    assert r2.candidates                                # dropdown still populated
+    assert any(c["element"] == "ShareCapital" for c in r2.candidates)
+    assert "last filing" in r2.hint.lower()
+    # untouched lines are not falsely flagged as reused
+    other = next(r for r in rows if r.label != sc.label and not r.is_unlabelled)
+    assert other.from_memory is False
+
+
+def test_detect_scale_hint_flags_declared_thousands(db):
+    """The golden workbook's headers declare '000; detection surfaces it so the
+    CS verifies the scale (figures are filed as-is, in absolute rupees)."""
+    from app.services import detect_scale_hint
+    hint = detect_scale_hint(XLSX)
+    assert hint is not None
+    assert hint["factor"] == 1000
+    assert "000" in hint["phrase"] or "thousand" in hint["phrase"].lower()
+
+
 def test_bulk_confirm_section(tmp_path, db):
     from app.services import bulk_confirm_section
     con = appdb.connect(str(tmp_path / "app.db")); appdb.init_db(con)

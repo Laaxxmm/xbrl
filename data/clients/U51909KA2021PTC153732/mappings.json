@@ -1957,7 +1957,158 @@
         "timestamp": "2026-06-15T10:42:13.192687+00:00",
         "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
       }
+    },
+    {
+      "action": "classify",
+      "key": "loan from directors",
+      "label": "a) Loan from Directors",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:LoansAndAdvancesFromDirectorsMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:06.697123+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "classify",
+      "key": "other loans",
+      "label": "b) Other loans",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:OtherLoansAndAdvancesMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:07.582495+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "classify",
+      "key": "apex a c no 1001186980000013",
+      "label": "APEX  A/C No : 1001186980000013",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:BorrowingsMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:08.276090+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "classify",
+      "key": "apex a c no 1001186980000020",
+      "label": "APEX  A/C No : 1001186980000020",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:BorrowingsMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:09.390612+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    {
+      "action": "classify",
+      "key": "car loan 161002525773",
+      "label": "Car Loan- 161002525773",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:TermLoansMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:10.225633+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
     }
   ],
-  "classifications": {}
+  "classifications": {
+    "loan from directors": {
+      "label": "a) Loan from Directors",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:LoansAndAdvancesFromDirectorsMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:06.697123+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "other loans": {
+      "label": "b) Other loans",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:OtherLoansAndAdvancesMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:07.582495+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "apex a c no 1001186980000013": {
+      "label": "APEX  A/C No : 1001186980000013",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:BorrowingsMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:08.276090+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "apex a c no 1001186980000020": {
+      "label": "APEX  A/C No : 1001186980000020",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:BorrowingsMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:09.390612+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    },
+    "car loan 161002525773": {
+      "label": "Car Loan- 161002525773",
+      "element": "Borrowings",
+      "members": {
+        "in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:ClassificationBasedOnTimePeriodMember",
+        "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:TermLoansMember",
+        "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredUnsecuredBorrowingsMember"
+      },
+      "provenance": {
+        "source": "manual",
+        "timestamp": "2026-06-15T11:18:10.225633+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
+    }
+  }
 }

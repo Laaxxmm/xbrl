@@ -177,3 +177,42 @@ def extract_statements(xlsx_path: str) -> ExtractionResult:
         wb.close()
     return ExtractionResult(document=document, line_items=line_items,
                             meta={"sections": sections_found})
+
+
+# Declared presentation scale -> factor to absolute rupees. XBRL must be filed
+# in absolute rupees; a workbook kept in '000 / lakhs / crores would be read
+# 1000x / 100000x / 10^7 x wrong. We DETECT the declared scale and surface it
+# for the CS to confirm (the golden's headers say "'000" yet its figures are in
+# absolute rupees, so the declaration is a prompt-to-verify, never auto-applied).
+_SCALE_PHRASES = [
+    ("in crores", 10000000), ("in crore", 10000000),
+    ("in lakhs", 100000), ("in lacs", 100000), ("in lakh", 100000),
+    ("in millions", 1000000), ("in million", 1000000),
+    ("in thousands", 1000), ("in thousand", 1000),
+    ("in '000", 1000), ("in 000", 1000), ("in `000", 1000),
+    ("in hundreds", 100),
+]
+
+
+def detect_scale_hint(xlsx_path: str):
+    """Scan statement headers for a declared presentation scale. Returns
+    {"phrase": <as written>, "factor": <int>} when the figures are declared in
+    anything other than absolute rupees, else None. A hint only — never applied
+    automatically (see note above)."""
+    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    try:
+        for ws in wb.worksheets:
+            if _section_for_sheet(ws.title) is None:
+                continue
+            for r in range(1, 13):
+                for c in range(1, 11):
+                    v = ws.cell(r, c).value
+                    if not isinstance(v, str):
+                        continue
+                    low = v.lower()
+                    for phrase, factor in _SCALE_PHRASES:
+                        if phrase in low:
+                            return {"phrase": v.strip(), "factor": factor}
+    finally:
+        wb.close()
+    return None
