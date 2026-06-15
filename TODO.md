@@ -203,6 +203,31 @@ key for live LLM disambiguation.
   rule + regression case (Phase 7).
 
 ## Phase 7 — Pilot hardening (ongoing)
+
+### Resolve-all batch (15 Jun 2026; full suite 263 passed, 1 skipped)
+- [x] Member-proposal tuning (stemming/coverage) — right member ranks first.
+- [x] Primary '000 rounding — whole filing at one precision (Thousands).
+- [x] Trade payables — NOT a gap: non-dimensional in this taxonomy (axis has
+      no members); the primary mapping handles it.
+- [x] Bulk-confirm per statement section (one click vs ~30 rows).
+- [x] PPE-by-class breakdown (core net-block facts: gross/accumulated/net
+      TangibleAssets per class, '000-tying); reconciles to golden; all 12
+      contexts match. engine/profile.ppe_facts + extract_ppe_schedule +
+      ppe_class_members binding.
+
+### Still open
+- [ ] PPE movement tail: additions / disposals / depreciation-for-the-year +
+      the zero movement elements per class (duration facts). Follow-up on the
+      PPE slice above.
+- [ ] Surface extracted note figures in the review screen (visibility) +
+      element search box for red rows. (Bulk-confirm done.)
+- [ ] Disclosure-facts tail (~100 in-ca yes/no + enumerated facts). DECISION:
+      these are CS JUDGMENT (CARO applicable? listed? deposits?) — per the
+      product principle, do NOT hardcode defaults; route to CS confirmation
+      (a UI feature). Best driven by V5.1 (which are actually mandatory).
+- [ ] PPE/borrowings class->member: currently default bindings; refine via the
+      /classify confirm screen so the CS owns the judgment.
+
 Forward-path completion (autonomous, toward a real first filing):
 - [x] Company-master facts from profile.json (engine/profile.py +
       data/profile_fields.json, DB-validated binding). Forward generation now

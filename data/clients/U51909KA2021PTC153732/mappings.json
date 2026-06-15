@@ -865,6 +865,18 @@
         "timestamp": "2026-06-15T04:26:05.853282+00:00",
         "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
       }
+    },
+    "movement in trade receivables": {
+      "label": "Movement in trade receivables",
+      "element": "TradeReceivables",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T10:42:13.192687+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
     }
   },
   "audit_log": [
@@ -1931,6 +1943,21 @@
         "timestamp": "2026-06-15T04:26:05.853282+00:00",
         "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
       }
+    },
+    {
+      "action": "confirm",
+      "key": "movement in trade receivables",
+      "label": "Movement in trade receivables",
+      "element": "TradeReceivables",
+      "provenance": {
+        "source": "manual",
+        "confidence": "amber",
+        "model": null,
+        "prompt_hash": null,
+        "timestamp": "2026-06-15T10:42:13.192687+00:00",
+        "confirmed_by": "SYEDS MODERN RICE MILLS PRIVATE LIMITED"
+      }
     }
-  ]
+  ],
+  "classifications": {}
 }
