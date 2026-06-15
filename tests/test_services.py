@@ -123,6 +123,41 @@ def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     assert other.from_memory is False
 
 
+def test_disclosure_facts_sourced_from_profile_not_defaulted(db):
+    """The disclosure tail (CARO/CSR/related-party booleans, enums, dates) is
+    built from profile['disclosures'] — CS judgment, never defaulted in code."""
+    import json
+    from engine.profile import disclosure_facts
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    by = {f.element: f.value for f in disclosure_facts(prof, db)}
+    assert by["WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany"] == "true"
+    assert by["WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany"] == "false"
+    assert by["WhetherThereAreAnyRelatedPartyTransactionsDuringYear"] == "true"
+    assert by["TypeOfCashFlowStatement"] == "Indirect Method"
+    # an unanswered profile yields NO disclosure facts (omitted, not defaulted)
+    assert disclosure_facts({"disclosures": {}}, db) == []
+    assert disclosure_facts({}, db) == []
+
+
+def test_forward_generation_carries_disclosure_tail(db):
+    """A new-client forward build emits the entity-level disclosure facts from
+    the client's profile (here Syed's real answers)."""
+    from matcher.memory import ClientMemory
+    from app.services import generate_from_confirmed
+    from lxml import etree
+    mem = ClientMemory(CIN, clients_root=os.path.join(REPO_ROOT, "data",
+                                                       "clients"), db=db)
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    root = etree.fromstring(out["xml"])
+    def _vals(local):
+        return [el.text for el in root.iter()
+                if isinstance(el.tag, str) and el.tag.endswith("}" + local)]
+    assert "true" in _vals("WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany")
+    assert "false" in _vals("WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany")
+    assert "Indirect Method" in _vals("TypeOfCashFlowStatement")
+
+
 def test_note_schedule_summary_captures_notes(db):
     """The review's 'notes captured' view surfaces the note-sheet figures the
     generator will emit, each with a source cell and its class member."""

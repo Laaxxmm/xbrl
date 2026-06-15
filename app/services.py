@@ -416,6 +416,10 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         facts.extend(cfacts)
 
     facts.extend(company_facts(profile, db))
+    # entity-level disclosure tail (CARO/CSR/related-party booleans, enums,
+    # narrative + board-meeting-date disclosures) from profile['disclosures']
+    from engine.profile import disclosure_facts
+    facts.extend(disclosure_facts(profile, db))
     for gen in (dimensional_facts, explicit_schedule_facts):
         gctx, gfacts = gen(profile, db, rp)
         contexts.extend(gctx)

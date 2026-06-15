@@ -62,6 +62,38 @@ def company_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS,
     return facts
 
 
+def load_disclosure_bindings(path: str, db) -> list:
+    """Load the entity-level disclosure-fact bindings, failing closed if any
+    element is absent from taxonomy.db."""
+    with open(path, encoding="utf-8") as f:
+        items = json.load(f).get("disclosures", [])
+    bad = sorted(m["element"] for m in items if db.element(m["element"]) is None)
+    if bad:
+        raise LookupError(
+            f"profile_fields.json names disclosure elements absent from "
+            f"taxonomy.db: {bad}")
+    return items
+
+
+def disclosure_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> list:
+    """Entity-level disclosure facts — the boolean applicability flags (CARO,
+    CSR, related-party, subsidiary/JV/associate, cash-flow, >5% shareholders,
+    ...), enumerations (content/cash-flow-method) and narrative/date
+    disclosures. Values are CS JUDGMENT: they come from the per-client
+    profile['disclosures'] map (element -> value), never defaulted in code —
+    an unanswered disclosure is simply omitted (Guardrail 5). Each fact emits
+    under the base context matching its taxonomy period type."""
+    base_for = {"instant": "I_CY", "duration": "D_CY"}
+    vals = (profile or {}).get("disclosures", {})
+    facts = []
+    for m in load_disclosure_bindings(fields_path, db):
+        ctx = base_for[db.element(m["element"])["period_type"]]
+        f = _fact_for(m, vals.get(m["element"]), db, ctx)
+        if f is not None:
+            facts.append(f)
+    return facts
+
+
 def load_dimensional_groups(path: str, db) -> list:
     """Load the typed-dimension group bindings (directors/auditor/KMP),
     failing closed if any axis or bound element is absent from taxonomy.db."""
