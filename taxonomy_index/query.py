@@ -8,8 +8,12 @@ import sqlite3
 
 
 class TaxonomyDB:
-    def __init__(self, db_path: str):
-        self.con = sqlite3.connect(db_path)
+    def __init__(self, db_path: str, check_same_thread: bool = True):
+        # taxonomy.db is read-only at runtime, so a single connection can be
+        # shared across the Flask dev server's worker threads
+        # (check_same_thread=False). SQLite's default serialized mode keeps
+        # concurrent reads safe.
+        self.con = sqlite3.connect(db_path, check_same_thread=check_same_thread)
         self.con.row_factory = sqlite3.Row
 
     # ---- retrieval for the constrained matcher -------------------------

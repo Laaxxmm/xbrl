@@ -28,8 +28,8 @@ def create_app(config=None):
     if config:
         app.config.update(config)
 
-    # one read-only taxonomy connection for the process; app DB initialized once
-    app.taxonomy = TaxonomyDB(app.config["TAXONOMY_DB"])
+    # one read-only taxonomy connection shared across worker threads
+    app.taxonomy = TaxonomyDB(app.config["TAXONOMY_DB"], check_same_thread=False)
     con = appdb.connect(app.config["APP_DB"])
     appdb.init_db(con)
     con.close()
