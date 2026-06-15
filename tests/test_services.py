@@ -123,6 +123,23 @@ def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     assert other.from_memory is False
 
 
+def test_related_party_and_product_dimensional_facts(db):
+    """Related-party (typed CategoriesOfRelatedParties) and product/segment
+    (typed TypesOfPrincipalProductOrServices) schedules reconcile to golden."""
+    import json
+    from engine.profile import dimensional_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = dimensional_facts(prof, db, reporting_period_from_fy(FY))
+    names = [f.value for f in facts if f.element == "NameOfRelatedParty"]
+    assert len(names) == 5 and "Ihsan Agro Mills Private Limited" in names
+    assert any(f.element == "TurnoverOfProductOrServiceCategory"
+               and f.value == "2448621000" for f in facts)
+    # directors still emit (generalised axis-prefix didn't regress them)
+    assert any(f.element == "FirstNameOfDirector" for f in facts)
+
+
 def test_nilable_monetary_facts_investments(db):
     """Mandatory nil-able disclosures (investments note) emit CY+PY at 0 when
     the company has none; a provided value is honoured and '000-rounded."""

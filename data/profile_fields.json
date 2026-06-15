@@ -192,6 +192,76 @@
           "element": "SRNOfFormADT1"
         }
       ]
+    },
+    {
+      "id": "related_parties",
+      "axis": "CategoriesOfRelatedPartiesAxis",
+      "source": "related_parties",
+      "fields": [
+        {
+          "field": "NameOfRelatedParty",
+          "element": "NameOfRelatedParty"
+        },
+        {
+          "field": "CountryOfIncorporationOrResidenceOfRelatedParty",
+          "element": "CountryOfIncorporationOrResidenceOfRelatedParty"
+        },
+        {
+          "field": "PermanentAccountNumberOfRelatedParty",
+          "element": "PermanentAccountNumberOfRelatedParty"
+        },
+        {
+          "field": "DescriptionOfNatureOfRelatedPartyRelationship",
+          "element": "DescriptionOfNatureOfRelatedPartyRelationship"
+        },
+        {
+          "field": "DescriptionOfNatureOfTransactionsWithRelatedParty",
+          "element": "DescriptionOfNatureOfTransactionsWithRelatedParty"
+        },
+        {
+          "field": "RemunerationForKeyManagerialPersonnel",
+          "element": "RemunerationForKeyManagerialPersonnel"
+        },
+        {
+          "field": "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties",
+          "element": "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties"
+        },
+        {
+          "field": "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties",
+          "element": "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties"
+        }
+      ]
+    },
+    {
+      "id": "products",
+      "axis": "TypesOfPrincipalProductOrServicesAxis",
+      "source": "products",
+      "fields": [
+        {
+          "field": "ProductOrServiceCategoryITC4DigitCode",
+          "element": "ProductOrServiceCategoryITC4DigitCode"
+        },
+        {
+          "field": "DescriptionOfProductOrServiceCategory",
+          "element": "DescriptionOfProductOrServiceCategory"
+        },
+        {
+          "field": "TurnoverOfProductOrServiceCategory",
+          "element": "TurnoverOfProductOrServiceCategory"
+        },
+        {
+          "field": "HighestTurnoverContributingProductOrServiceITC8DigitCode",
+          "element": "HighestTurnoverContributingProductOrServiceITC8DigitCode"
+        },
+        {
+          "field": "DescriptionOfProductOrService",
+          "element": "DescriptionOfProductOrService"
+        },
+        {
+          "field": "TurnoverOfHighestContributingProductOrService",
+          "element": "TurnoverOfHighestContributingProductOrService"
+        }
+      ]
     }
   ],
   "textblocks": [

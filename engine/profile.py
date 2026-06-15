@@ -184,10 +184,11 @@ def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     period = ("duration", rp.cy_start, rp.cy_end)
     contexts, facts = [], []
     for g in load_dimensional_groups(fields_path, db):
+        axis_qname = db.element(g["axis"])["qname"]   # resolve prefix from DB
         entities = profile.get(g["source"], [])
         for i, entity in enumerate(entities, start=1):
             ctx = generate_typed_dim_contexts(
-                db, f"in-ca:{g['axis']}", "D_CY", period,
+                db, axis_qname, "D_CY", period,
                 profile.get("cin", ""), values=[str(i)])[0]
             entity_facts = [f for m in g["fields"]
                             if (f := _fact_for(m, entity.get(m["field"]), db,

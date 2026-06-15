@@ -114,5 +114,67 @@
     "WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany": false,
     "WhetherCompanyHasWrittenCSRPolicy": false,
     "WhetherSecretarialAuditReportIsApplicableOnCompany": false
-  }
+  },
+  "related_parties": [
+    {
+      "NameOfRelatedParty": "Ihsan Agro Mills Private Limited",
+      "CountryOfIncorporationOrResidenceOfRelatedParty": "INDIA",
+      "PermanentAccountNumberOfRelatedParty": "AAGCI5137F",
+      "DescriptionOfNatureOfRelatedPartyRelationship": "Enterprises which are owned, or have significant influence of or are partners with Key management personnel and their relatives",
+      "DescriptionOfNatureOfTransactionsWithRelatedParty": "others",
+      "RemunerationForKeyManagerialPersonnel": 0,
+      "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties": 0,
+      "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties": 0
+    },
+    {
+      "NameOfRelatedParty": "Seven Star Dhall  Industries",
+      "CountryOfIncorporationOrResidenceOfRelatedParty": "INDIA",
+      "PermanentAccountNumberOfRelatedParty": "ACMFS8317E",
+      "DescriptionOfNatureOfRelatedPartyRelationship": "Enterprises which are owned, or have significant influence of or are partners with Key management personnel and their relatives",
+      "DescriptionOfNatureOfTransactionsWithRelatedParty": "others",
+      "RemunerationForKeyManagerialPersonnel": 0,
+      "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties": 0,
+      "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties": 0
+    },
+    {
+      "NameOfRelatedParty": "Vaseeulla Modern Rice MiII LLP",
+      "CountryOfIncorporationOrResidenceOfRelatedParty": "INDIA",
+      "PermanentAccountNumberOfRelatedParty": "AAOFV7392L",
+      "DescriptionOfNatureOfRelatedPartyRelationship": "Enterprises which are owned, or have significant influence of or are partners with Key management personnel and their relatives",
+      "DescriptionOfNatureOfTransactionsWithRelatedParty": "others",
+      "RemunerationForKeyManagerialPersonnel": 0,
+      "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties": 0,
+      "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties": 0
+    },
+    {
+      "NameOfRelatedParty": "Vaseeulla  Agro MiÏls",
+      "CountryOfIncorporationOrResidenceOfRelatedParty": "INDIA",
+      "PermanentAccountNumberOfRelatedParty": "DTSPS9538B",
+      "DescriptionOfNatureOfRelatedPartyRelationship": "Enterprises which are owned, or have significant influence of or are partners with Key management personnel and their relatives",
+      "DescriptionOfNatureOfTransactionsWithRelatedParty": "others",
+      "RemunerationForKeyManagerialPersonnel": 0,
+      "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties": 0,
+      "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties": 0
+    },
+    {
+      "NameOfRelatedParty": "Ihsan Agro Mills",
+      "CountryOfIncorporationOrResidenceOfRelatedParty": "INDIA",
+      "PermanentAccountNumberOfRelatedParty": "AECPI1267D",
+      "DescriptionOfNatureOfRelatedPartyRelationship": "Relatives of Key management personnel",
+      "DescriptionOfNatureOfTransactionsWithRelatedParty": "others",
+      "RemunerationForKeyManagerialPersonnel": 0,
+      "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties": 0,
+      "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties": 0
+    }
+  ],
+  "products": [
+    {
+      "ProductOrServiceCategoryITC4DigitCode": 9961,
+      "DescriptionOfProductOrServiceCategory": "WHOLESALE TRADE SERVICES",
+      "TurnoverOfProductOrServiceCategory": 2448621000,
+      "HighestTurnoverContributingProductOrServiceITC8DigitCode": 99611111,
+      "DescriptionOfProductOrService": "WHOLESALE TRADE SERVICES",
+      "TurnoverOfHighestContributingProductOrService": 2448621000
+    }
+  ]
 }
