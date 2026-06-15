@@ -17,6 +17,14 @@ def create_app(config=None):
     from taxonomy_index.query import TaxonomyDB
     from app import db as appdb
 
+    # load secrets (ANTHROPIC_API_KEY, FLASK_SECRET_KEY) from .env at the repo
+    # root if present — without overriding anything already in the environment
+    try:
+        from dotenv import load_dotenv
+        load_dotenv(os.path.join(REPO_ROOT, ".env"))
+    except ImportError:
+        pass
+
     app = Flask(__name__)
     app.config.update(
         SECRET_KEY=os.environ.get("FLASK_SECRET_KEY", "dev-only-not-for-prod"),

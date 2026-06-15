@@ -5,6 +5,7 @@ openpyxl>=3.1      # Excel extraction (Phase 4)
 pdfplumber>=0.11   # PDF table extraction (Phase 4)
 python-docx>=1.1   # auditor/director report text (Phase 4)
 Flask>=3.0         # wizard (Phase 6); HTMX + Alpine via CDN, no build step
+python-dotenv>=1.0 # load ANTHROPIC_API_KEY from .env at startup
 pytest>=8.0        # test + regression backbone
 # WeasyPrint (HTML->PDF preview) is optional; install with system libs when
 # the PDF preview is needed. The wizard renders an HTML preview without it.
