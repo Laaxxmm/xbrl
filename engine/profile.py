@@ -128,6 +128,52 @@ def nilable_monetary_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS)
     return facts
 
 
+def shareholder_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
+    """>5% shareholders schedule: per shareholder, facts under
+    ClassesOfShareCapital(<class>) × NameOfShareholder(Shareholder{i}Member),
+    each at the field's natural period (name/PAN/country duration, holding-%
+    instant). The share class is the one from the share-capital note; the
+    shareholder members are the taxonomy's indexed Shareholder{i}Member.
+    Sourced from profile['shareholders']; element names live in the config
+    (Guardrail 2). Returns (contexts, facts)."""
+    holders = profile.get("shareholders", [])
+    with open(fields_path, encoding="utf-8") as f:
+        cfg = json.load(f).get("shareholder_schedule")
+    if not holders or not cfg:
+        return [], []
+    classes = profile.get("share_capital_classes", [])
+    if not classes:
+        return [], []                       # need the share class member
+    cls_member = db.element(classes[0]["member"])
+    cax = db.element(cfg["class_axis"]); nax = db.element(cfg["name_axis"])
+    bad = [cfg["class_axis"], cfg["name_axis"]] if (cax is None or nax is None) else []
+    bad += [m["element"] for m in cfg["fields"] if db.element(m["element"]) is None]
+    if cls_member is None or bad:
+        raise LookupError(f"shareholder_schedule references absent elements: "
+                          f"{[classes[0]['member']] + bad}")
+    base = {"instant": ("I_CY", ("instant", rp.cy_end)),
+            "duration": ("D_CY", ("duration", rp.cy_start, rp.cy_end))}
+    contexts, facts = {}, []
+    for i, h in enumerate(holders, start=1):
+        shm = db.element(f"{cfg['member_prefix']}{i}{cfg['member_suffix']}")
+        if shm is None:
+            raise LookupError(f"shareholder member #{i} not in taxonomy.db")
+        dims = (ExplicitDim(cax["qname"], cls_member["qname"]),
+                ExplicitDim(nax["qname"], shm["qname"]))
+        for m in cfg["fields"]:
+            f = _fact_for(m, h.get(m["field"]), db, None)
+            if f is None:
+                continue
+            cid_base, period = base[db.element(m["element"])["period_type"]]
+            cid = f"Shareholder{i}_{cid_base}"
+            if cid not in contexts:
+                contexts[cid] = Context(id=cid, entity_cin=profile.get("cin", ""),
+                                        period=period, dims=dims)
+            f.context_id = cid
+            facts.append(f)
+    return list(contexts.values()), facts
+
+
 def load_dimensional_groups(path: str, db) -> list:
     """Load the typed-dimension group bindings (directors/auditor/KMP),
     failing closed if any axis or bound element is absent from taxonomy.db."""

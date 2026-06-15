@@ -140,6 +140,22 @@ def test_related_party_and_product_dimensional_facts(db):
     assert any(f.element == "FirstNameOfDirector" for f in facts)
 
 
+def test_shareholder_facts_reconcile(db):
+    """>5% shareholders schedule (explicit ClassesOfShareCapital ×
+    NameOfShareholder) reconciles to golden — name/PAN/country (duration) +
+    holding % (instant) per shareholder."""
+    import json
+    from engine.profile import shareholder_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = shareholder_facts(prof, db, reporting_period_from_fy(FY))
+    names = [f.value for f in facts if f.element == "NameOfShareholder"]
+    assert set(names) == {"Syed Hidayath Ulla", "Yasmeen Taj"}
+    assert all(f.value == "0.5" for f in facts
+               if f.element == "PercentageOfShareholdingInCompany")
+
+
 def test_nilable_monetary_facts_investments(db):
     """Mandatory nil-able disclosures (investments note) emit CY+PY at 0 when
     the company has none; a provided value is honoured and '000-rounded."""

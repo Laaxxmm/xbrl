@@ -348,7 +348,8 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     facts, unmapped = [], 0
 
     from engine.profile import (company_facts, dimensional_facts,
-                                 explicit_schedule_facts, share_class_member,
+                                 explicit_schedule_facts, shareholder_facts,
+                                 share_class_member,
                                  reserve_component_member, inventory_class_member)
     from extraction.notes import (extract_share_capital, extract_reserves,
                                   extract_inventories)
@@ -427,7 +428,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     facts.extend(disclosure_facts(profile, db))
     # mandatory nil-able monetary disclosures (e.g. investments note)
     facts.extend(nilable_monetary_facts(profile, db))
-    for gen in (dimensional_facts, explicit_schedule_facts):
+    for gen in (dimensional_facts, explicit_schedule_facts, shareholder_facts):
         gctx, gfacts = gen(profile, db, rp)
         contexts.extend(gctx)
         facts.extend(gfacts)

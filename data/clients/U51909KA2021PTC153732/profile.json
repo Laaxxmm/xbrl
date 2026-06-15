@@ -176,5 +176,19 @@
       "DescriptionOfProductOrService": "WHOLESALE TRADE SERVICES",
       "TurnoverOfHighestContributingProductOrService": 2448621000
     }
+  ],
+  "shareholders": [
+    {
+      "name": "Syed Hidayath Ulla",
+      "pan": "AAZPH4814L",
+      "country": "INDIA",
+      "percentage": 0.5
+    },
+    {
+      "name": "Yasmeen Taj",
+      "pan": "ACRPT1958P",
+      "country": "INDIA",
+      "percentage": 0.5
+    }
   ]
 }

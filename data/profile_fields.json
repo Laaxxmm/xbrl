@@ -648,5 +648,29 @@
       "element": "AggregateProvisionForDiminutionInValueOfCurrentInvestments",
       "note": "investments"
     }
-  ]
+  ],
+  "shareholder_schedule": {
+    "class_axis": "ClassesOfShareCapitalAxis",
+    "name_axis": "NameOfShareholderAxis",
+    "member_prefix": "Shareholder",
+    "member_suffix": "Member",
+    "fields": [
+      {
+        "field": "name",
+        "element": "NameOfShareholder"
+      },
+      {
+        "field": "pan",
+        "element": "PANOfShareholder"
+      },
+      {
+        "field": "country",
+        "element": "CountryOfIncorporationOrResidenceOfShareholder"
+      },
+      {
+        "field": "percentage",
+        "element": "PercentageOfShareholdingInCompany"
+      }
+    ]
+  }
 }
