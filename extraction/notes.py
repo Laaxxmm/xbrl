@@ -126,16 +126,93 @@ def _extract_from_sheet(ws) -> Optional[ShareCapitalNote]:
 
 def extract_share_capital(xlsx_path: str) -> Optional[ShareCapitalNote]:
     """Find and read the share-capital note from any sheet of the workbook."""
+    return _scan(xlsx_path, _extract_from_sheet)
+
+
+# ---------------------------------------------------------------- reserves
+@dataclass
+class ReservesNote:
+    component_label: str             # e.g. "Surplus in the Statement of Profit and Loss"
+    opening: Optional[Decimal]
+    profit: Optional[Decimal]
+    closing: Optional[Decimal]
+    source: SourceRef
+
+    @property
+    def changes(self):
+        if self.closing is None or self.opening is None:
+            return None
+        return self.closing - self.opening
+
+    def as_schedule_entry(self, member: str) -> dict:
+        return {
+            "member": member,
+            "reserves_closing": self.closing,
+            "profit": self.profit,
+            "additions": self.profit,            # additions to surplus = profit
+            "changes": self.changes,
+            "other_additions": 0, "other_appropriations": 0,
+            "transfer_general_reserve": 0, "appropriations_dividend": 0,
+            "appropriation_bonus": 0,
+        }
+
+
+def _extract_reserves_from_sheet(ws) -> Optional[ReservesNote]:
+    note_row = note_col = None
+    for r in range(1, ws.max_row + 1):
+        for c in range(1, min(ws.max_column, 6) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and normalize_label(v) == "reserves and surplus":
+                note_row, note_col = r, c
+                break
+        if note_row:
+            break
+    if note_row is None:
+        return None
+    cy_col, _ = _note_value_columns(ws, note_row)
+    if cy_col is None:
+        return None
+
+    component = opening = profit = closing = None
+    src = None
+    for r in range(note_row, min(note_row + 15, ws.max_row) + 1):
+        raw = ws.cell(r, note_col).value
+        text = normalize_label(raw if isinstance(raw, str) else "")
+        if component is None and r > note_row and "surplus" in text \
+                and text != "reserves and surplus":
+            component = raw
+        if opening is None and "opening" in text:
+            opening, _ = _value_near(ws, r, cy_col, lookahead=1)
+        if profit is None and "profit" in text and "year" in text:
+            profit, _ = _value_near(ws, r, cy_col, lookahead=1)
+        if closing is None and text == "total":
+            closing, src = _value_near(ws, r, cy_col, lookahead=1)
+    if closing is None and profit is None:
+        return None
+    return ReservesNote(
+        component_label=component or "Surplus in the Statement of Profit and Loss",
+        opening=opening, profit=profit, closing=closing, source=src)
+
+
+def extract_reserves(xlsx_path: str) -> Optional[ReservesNote]:
+    """Find and read the reserves-and-surplus note from any sheet."""
+    return _scan(xlsx_path, _extract_reserves_from_sheet)
+
+
+# ---------------------------------------------------------------- shared
+def _scan(xlsx_path, extractor):
+    """Run a per-sheet extractor over the workbook; return the first hit with
+    its source stamped with the document name."""
     import os
     wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
     try:
         for ws in wb.worksheets:
-            note = _extract_from_sheet(ws)
+            note = extractor(ws)
             if note is not None:
                 if note.source:
-                    note.source = SourceRef(document=os.path.basename(xlsx_path),
-                                            sheet=note.source.sheet,
-                                            cell=note.source.cell)
+                    note.source = SourceRef(
+                        document=os.path.basename(xlsx_path),
+                        sheet=note.source.sheet, cell=note.source.cell)
                 return note
     finally:
         wb.close()

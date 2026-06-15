@@ -13,6 +13,7 @@ The profile-field -> taxonomy-element binding lives in data/profile_fields.json
 
 import os
 import json
+from decimal import Decimal, ROUND_HALF_UP
 
 from engine.facts import Fact, derive_unit
 from engine.contexts import generate_typed_dim_contexts, Context, ExplicitDim
@@ -148,16 +149,30 @@ def load_explicit_schedules(path: str, db) -> list:
     return schedules
 
 
-def share_class_member(class_label: str, db, fields_path: str = DEFAULT_FIELDS):
-    """Map a share-class label from a note (e.g. 'Equity shares') to its
-    taxonomy member, via the DB-validated binding. Returns None if unmapped."""
+def _member_for(label: str, db, binding_key: str, fields_path: str):
+    """Map a note label to its taxonomy member via a DB-validated binding."""
     with open(fields_path, encoding="utf-8") as f:
-        rows = json.load(f).get("share_class_members", [])
+        rows = json.load(f).get(binding_key, [])
     bad = [m["member"] for m in rows if db.element(m["member"]) is None]
     if bad:
-        raise LookupError(f"share_class_members names absent elements: {bad}")
+        raise LookupError(f"{binding_key} names absent elements: {bad}")
     by_label = {normalize_label(m["label"]): m["member"] for m in rows}
-    return by_label.get(normalize_label(class_label))
+    return by_label.get(normalize_label(label))
+
+
+def share_class_member(class_label: str, db, fields_path: str = DEFAULT_FIELDS):
+    """'Equity shares' -> its share-capital-class member (or None)."""
+    return _member_for(class_label, db, "share_class_members", fields_path)
+
+
+def reserve_component_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
+    """'Surplus in the Statement of Profit and Loss' -> its reserve member."""
+    return _member_for(label, db, "reserve_component_members", fields_path)
+
+
+def _round_thousands(v):
+    """Round a value to the nearest 1000 (the filing's 'Thousands' rounding)."""
+    return int((Decimal(v) / 1000).quantize(Decimal(1), ROUND_HALF_UP)) * 1000
 
 
 def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
@@ -181,7 +196,11 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
             for m in s["fields"]:
                 e = db.element(m["element"])
                 cid = f"{member}_{base_for[e['period_type']]}"
-                f = _fact_for(m, entry.get(m["field"]), db, cid)
+                val = entry.get(m["field"])
+                # note figures are full-rupee; the filing rounds money to '000
+                if val is not None and e["data_type"] == "monetaryItemType":
+                    val = _round_thousands(val)
+                f = _fact_for(m, val, db, cid)
                 if f is None:
                     continue
                 if cid not in contexts:

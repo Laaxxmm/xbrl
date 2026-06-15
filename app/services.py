@@ -190,8 +190,9 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     facts, unmapped = [], 0
 
     from engine.profile import (company_facts, dimensional_facts,
-                                 explicit_schedule_facts, share_class_member)
-    from extraction.notes import extract_share_capital
+                                 explicit_schedule_facts, share_class_member,
+                                 reserve_component_member)
+    from extraction.notes import extract_share_capital, extract_reserves
 
     # client profile (company master + directors/auditor); may be absent
     prof_path = os.path.join(memory.dir, "profile.json")
@@ -210,6 +211,13 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         member = share_class_member(scn.class_label, db)
         if member:
             profile["share_capital_classes"] = [scn.as_schedule_entry(member)]
+
+    # reserves-and-surplus schedule from the note (Surplus component movement)
+    rsv = extract_reserves(xlsx_path)
+    if rsv is not None:
+        member = reserve_component_member(rsv.component_label, db)
+        if member:
+            profile["reserves_components"] = [rsv.as_schedule_entry(member)]
 
     facts.extend(company_facts(profile, db))
     for gen in (dimensional_facts, explicit_schedule_facts):

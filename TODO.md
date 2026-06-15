@@ -226,14 +226,18 @@ Forward-path completion (autonomous, toward a real first filing):
       passed.) The generator is generic — remaining schedules (PPE movement [3
       axes], related parties [typed], inventories, borrowings, reserves) are
       adding data-file bindings + sourcing their values (note-sheet extraction).
-- [~] Note-sheet extraction — STARTED. extraction/notes.py reads the
-      share-capital note (Note BS-Liab): authorised/issued value, par value,
-      shares = value/par; reconciles to the golden exactly (cell G66), wired
-      into the share-capital schedule (replaces the profile.json placeholder),
-      works with no profile.json. (15 Jun 2026; 249 passed.) Remaining notes:
-      reserves components, PPE movement, borrowings, inventories, related
-      parties — each its own layout. Next: surface extracted note figures in
-      the review screen so the CS confirms them like the primaries.
+- [~] Note-sheet extraction — IN PROGRESS (extraction/notes.py):
+      • Share capital note → authorised/issued value, par, shares=value/par;
+        reconciles to golden exactly (G66).
+      • Reserves note → Surplus component movement (opening/profit/closing);
+        maps to Reserves/ProfitLossForPeriod/AdditionsToReserves/ChangesIn-
+        Reserves; reconciles to golden (G115). Monetary schedule facts rounded
+        to '000 (the filing's LevelOfRounding=Thousands); share counts/par
+        untouched. (15 Jun 2026.)
+      Remaining notes: PPE movement (3-axis), borrowings, inventories, trade
+      receivables/payables, related parties — each its own layout. Then:
+      surface extracted note figures in the review screen for CS confirmation,
+      and apply '000 rounding to the primary facts too for a consistent filing.
 - [ ] Refinement: mandatory-element check currently counts a fact in ANY
       context as "present"; tighten to require a NON-dimensional fact for the
       primary totals (golden stays clean; would catch a dimensional-only total).

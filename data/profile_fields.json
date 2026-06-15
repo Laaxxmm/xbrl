@@ -81,7 +81,28 @@
   "share_class_members": [
     {"label": "equity shares", "member": "EquityShares1Member"}
   ],
+  "reserve_component_members": [
+    {"label": "surplus in the statement of profit and loss", "member": "SurplusMember"},
+    {"label": "surplus", "member": "SurplusMember"}
+  ],
   "explicit_schedules": [
+    {
+      "id": "reserves_components",
+      "axis": "ComponentsOfReservesAxis",
+      "source": "reserves_components",
+      "member_field": "member",
+      "fields": [
+        {"field": "reserves_closing", "element": "Reserves"},
+        {"field": "profit", "element": "ProfitLossForPeriod"},
+        {"field": "additions", "element": "AdditionsToReserves"},
+        {"field": "changes", "element": "ChangesInReserves"},
+        {"field": "other_additions", "element": "OtherAdditionsToReserves"},
+        {"field": "other_appropriations", "element": "OtherAppropriations"},
+        {"field": "transfer_general_reserve", "element": "TransferToGeneralReserve"},
+        {"field": "appropriations_dividend", "element": "AppropriationsForDividendDividendTaxAndGeneralReserve"},
+        {"field": "appropriation_bonus", "element": "AppropriationTowardsBonusShares"}
+      ]
+    },
     {
       "id": "share_capital_classes",
       "axis": "ClassesOfShareCapitalAxis",

@@ -10,8 +10,9 @@ from decimal import Decimal
 import pytest
 from lxml import etree
 
-from extraction.notes import extract_share_capital
-from engine.profile import (share_class_member, explicit_schedule_facts)
+from extraction.notes import extract_share_capital, extract_reserves
+from engine.profile import (share_class_member, reserve_component_member,
+                            explicit_schedule_facts)
 from engine.contexts import generate_base_contexts
 from engine.facts import standard_units
 from engine.instance import InstanceBuilder
@@ -64,6 +65,36 @@ def test_note_drives_schedule_facts_matching_golden(db):
     golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
     for c in contexts:
         assert c.signature() in golden_sigs
+
+
+def test_extract_reserves_reconciles_to_golden():
+    n = extract_reserves(XLSX)
+    assert n is not None
+    assert "surplus" in n.component_label.lower()
+    assert n.opening == Decimal("29154221")
+    assert n.profit == Decimal("11860588.589663114")
+    assert n.closing == Decimal("41014809.58966312")
+    assert n.source.sheet == "Note BS-Liab" and n.source.cell == "G115"
+
+
+def test_reserves_note_drives_schedule_facts_matching_golden(db):
+    n = extract_reserves(XLSX)
+    member = reserve_component_member(n.component_label, db)
+    assert member == "SurplusMember"
+    profile = {"cin": CIN, "reserves_components": [n.as_schedule_entry(member)]}
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = explicit_schedule_facts(profile, db, rp)
+    by_el = {f.element: f for f in facts}
+    # monetary facts rounded to the filing's '000 -> equal the golden exactly
+    assert by_el["Reserves"].value == "41015000"
+    assert by_el["Reserves"].context_id == "SurplusMember_I_CY"
+    assert by_el["ProfitLossForPeriod"].value == "11861000"
+    assert by_el["ProfitLossForPeriod"].context_id == "SurplusMember_D_CY"
+    assert by_el["AdditionsToReserves"].value == "11861000"
+    assert by_el["ChangesInReserves"].value == "11861000"
+    golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    for c in contexts:
+        assert c.signature() in golden_sigs, c.id
 
 
 def test_forward_generation_uses_note_without_profile(db, tmp_path):
