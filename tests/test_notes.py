@@ -1,0 +1,84 @@
+"""Phase 7 — share-capital note extraction and its flow into generation.
+
+Proves the first note schedule is read from the workbook (not profile.json)
+and reconciles to the golden filing's share-capital-class facts.
+"""
+
+import os
+from decimal import Decimal
+
+import pytest
+from lxml import etree
+
+from extraction.notes import extract_share_capital
+from engine.profile import (share_class_member, explicit_schedule_facts)
+from engine.contexts import generate_base_contexts
+from engine.facts import standard_units
+from engine.instance import InstanceBuilder
+from app.services import generate_from_confirmed, reporting_period_from_fy
+from matcher.memory import ClientMemory
+from tests.regression.diff_instances import _context_signatures
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CIN = "U51909KA2021PTC153732"
+FY = "2024-25"
+XLSX = os.path.join(REPO_ROOT, "data", "clients", CIN, "filings", FY,
+                    "source", "Syeds Modern rice mill Final FS FY 24-25 V7.xlsx")
+GOLDEN = os.path.join(REPO_ROOT, "data", "golden",
+                      "Syeds Modern Rice Mills Financials310325.xml")
+INGAAP = "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap"
+
+
+def test_extract_share_capital_reconciles_to_golden():
+    n = extract_share_capital(XLSX)
+    assert n is not None
+    assert n.par_value == Decimal(10)
+    assert n.authorised_value == Decimal(110000000)
+    assert n.issued_value == Decimal(51000000)
+    assert n.authorised_shares == Decimal(11000000)     # = 110000000 / 10
+    assert n.issued_shares == Decimal(5100000)          # = 51000000 / 10
+    # figure is re-locatable in the workbook (Guardrail 6)
+    assert n.source.sheet == "Note BS-Liab" and n.source.cell == "G66"
+    assert n.source.document.endswith(".xlsx")
+
+
+def test_share_class_member_mapping(db):
+    assert share_class_member("Equity shares", db) == "EquityShares1Member"
+    assert share_class_member("Nonexistent class", db) is None
+
+
+def test_note_drives_schedule_facts_matching_golden(db):
+    n = extract_share_capital(XLSX)
+    member = share_class_member(n.class_label, db)
+    profile = {"cin": CIN, "share_capital_classes": [n.as_schedule_entry(member)]}
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = explicit_schedule_facts(profile, db, rp)
+    by_el = {f.element: f for f in facts}
+    assert by_el["ShareCapital"].value == "51000000"
+    assert by_el["ShareCapital"].context_id == "EquityShares1Member_I_CY"
+    assert by_el["NumberOfSharesAuthorised"].value == "11000000"
+    assert by_el["ValueOfSharesAuthorised"].value == "110000000"
+    assert by_el["NumberOfSharesIssued"].value == "5100000"
+    assert by_el["ParValuePerShare"].value == "10"
+    # the contexts these facts use occur in the golden filing
+    golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    for c in contexts:
+        assert c.signature() in golden_sigs
+
+
+def test_forward_generation_uses_note_without_profile(db, tmp_path):
+    """No profile.json and nothing confirmed: the share-capital schedule still
+    appears in the generated XML, sourced from the workbook note."""
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)   # no profile.json
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    root = etree.fromstring(out["xml"])
+    # find a ShareCapital fact under the equity-share-class dimension = 51000000
+    found = False
+    for el in root.iter(f"{{{INGAAP}}}ShareCapital"):
+        ctx = next(c for c in root.iter("{http://www.xbrl.org/2003/instance}context")
+                   if c.get("id") == el.get("contextRef"))
+        member = ctx.find(".//{http://xbrl.org/2006/xbrldi}explicitMember")
+        if member is not None and member.text.endswith("EquityShares1Member"):
+            assert el.text == "51000000"
+            found = True
+    assert found, "share-capital-by-class fact from the note not in generated XML"

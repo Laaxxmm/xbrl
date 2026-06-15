@@ -16,6 +16,7 @@ import json
 
 from engine.facts import Fact, derive_unit
 from engine.contexts import generate_typed_dim_contexts, Context, ExplicitDim
+from matcher.normalize import normalize_label
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_FIELDS = os.path.join(REPO_ROOT, "data", "profile_fields.json")
@@ -145,6 +146,18 @@ def load_explicit_schedules(path: str, db) -> list:
             f"profile_fields.json names elements absent from taxonomy.db: "
             f"{sorted(set(bad))}")
     return schedules
+
+
+def share_class_member(class_label: str, db, fields_path: str = DEFAULT_FIELDS):
+    """Map a share-class label from a note (e.g. 'Equity shares') to its
+    taxonomy member, via the DB-validated binding. Returns None if unmapped."""
+    with open(fields_path, encoding="utf-8") as f:
+        rows = json.load(f).get("share_class_members", [])
+    bad = [m["member"] for m in rows if db.element(m["member"]) is None]
+    if bad:
+        raise LookupError(f"share_class_members names absent elements: {bad}")
+    by_label = {normalize_label(m["label"]): m["member"] for m in rows}
+    return by_label.get(normalize_label(class_label))
 
 
 def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):

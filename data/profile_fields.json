@@ -78,6 +78,9 @@
     {"source": "directors_report", "element": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"},
     {"source": "auditors_report", "element": "DisclosureInAuditorsReportExplanatoryTextBlock"}
   ],
+  "share_class_members": [
+    {"label": "equity shares", "member": "EquityShares1Member"}
+  ],
   "explicit_schedules": [
     {
       "id": "share_capital_classes",

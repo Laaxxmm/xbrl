@@ -226,9 +226,14 @@ Forward-path completion (autonomous, toward a real first filing):
       passed.) The generator is generic — remaining schedules (PPE movement [3
       axes], related parties [typed], inventories, borrowings, reserves) are
       adding data-file bindings + sourcing their values (note-sheet extraction).
-- [ ] Note-sheet extraction (extraction/excel.py covers BS/PL/CFS; the note
-      sheets that feed the schedules above are not yet extracted — today
-      schedule values come from profile.json).
+- [~] Note-sheet extraction — STARTED. extraction/notes.py reads the
+      share-capital note (Note BS-Liab): authorised/issued value, par value,
+      shares = value/par; reconciles to the golden exactly (cell G66), wired
+      into the share-capital schedule (replaces the profile.json placeholder),
+      works with no profile.json. (15 Jun 2026; 249 passed.) Remaining notes:
+      reserves components, PPE movement, borrowings, inventories, related
+      parties — each its own layout. Next: surface extracted note figures in
+      the review screen so the CS confirms them like the primaries.
 - [ ] Refinement: mandatory-element check currently counts a fact in ANY
       context as "present"; tighten to require a NON-dimensional fact for the
       primary totals (golden stays clean; would catch a dimensional-only total).
