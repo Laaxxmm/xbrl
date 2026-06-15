@@ -128,6 +128,42 @@ def nilable_monetary_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS)
     return facts
 
 
+def caro_disclosure_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
+    """CARO / auditor-report clause disclosures: each clause's narrative under
+    AuditorsQualifications…Axis with the clause's remark member (favourable /
+    not-applicable / adverse — CS judgment). Element names + axis live in the
+    'caro_disclosures' config (Guardrail 2); per-clause {member, text} come
+    from profile['caro']. Returns (contexts, facts)."""
+    with open(fields_path, encoding="utf-8") as f:
+        cfg = json.load(f).get("caro_disclosures")
+    data = (profile or {}).get("caro", {})
+    if not cfg or not data:
+        return [], []
+    if db.element(cfg["axis"]) is None:
+        raise LookupError(f"CARO axis {cfg['axis']!r} not in taxonomy.db")
+    axis_q = db.element(cfg["axis"])["qname"]
+    period = ("duration", rp.cy_start, rp.cy_end)
+    contexts, facts = {}, []
+    for c in cfg["clauses"]:
+        el = c["element"]
+        if db.element(el) is None:
+            raise LookupError(f"CARO clause element {el!r} not in taxonomy.db")
+        rec = data.get(el)
+        if not rec or not rec.get("text") or not rec.get("member"):
+            continue
+        mem = db.element(rec["member"])
+        if mem is None:
+            raise LookupError(f"CARO remark member {rec['member']!r} not in taxonomy.db")
+        ml = split_qname(mem["qname"])[1]
+        cid = f"{ml}_D_CY"
+        if cid not in contexts:
+            contexts[cid] = Context(id=cid, entity_cin=profile.get("cin", ""),
+                                    period=period,
+                                    dims=(ExplicitDim(axis_q, mem["qname"]),))
+        facts.append(Fact(element=el, context_id=cid, value=rec["text"]))
+    return list(contexts.values()), facts
+
+
 def shareholder_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     """>5% shareholders schedule: per shareholder, facts under
     ClassesOfShareCapital(<class>) × NameOfShareholder(Shareholder{i}Member),

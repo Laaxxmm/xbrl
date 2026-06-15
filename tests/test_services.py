@@ -140,6 +140,22 @@ def test_related_party_and_product_dimensional_facts(db):
     assert any(f.element == "FirstNameOfDirector" for f in facts)
 
 
+def test_caro_disclosure_facts_reconcile(db):
+    """CARO clause disclosures (under AuditorsQualifications axis with the
+    clause's remark member) reconcile to golden."""
+    import json
+    from engine.profile import caro_disclosure_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = caro_disclosure_facts(prof, db, reporting_period_from_fy(FY))
+    assert len(facts) == 18
+    by = {f.element: f.value for f in facts}
+    assert "Nidhi" in by["DisclosureInAuditorsReportRelatingToNidhiCompany"]
+    # empty profile -> no CARO facts (CS judgment, not defaulted)
+    assert caro_disclosure_facts({}, db, reporting_period_from_fy(FY)) == ([], [])
+
+
 def test_shareholder_facts_reconcile(db):
     """>5% shareholders schedule (explicit ClassesOfShareCapital ×
     NameOfShareholder) reconciles to golden — name/PAN/country (duration) +

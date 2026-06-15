@@ -672,5 +672,64 @@
         "element": "PercentageOfShareholdingInCompany"
       }
     ]
+  },
+  "caro_disclosures": {
+    "axis": "AuditorsQualificationsReservationsOrAdverseRemarksInAuditorsReportAxis",
+    "clauses": [
+      {
+        "element": "DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToDepositsAccepted"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToFixedAssets"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToInventories"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToLoans"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToManagerialRemuneration"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToNidhiCompany"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties"
+      },
+      {
+        "element": "DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets"
+      },
+      {
+        "element": "DisclosureRelatingToTitleDeedsOfImmovableProperties"
+      }
+    ]
   }
 }

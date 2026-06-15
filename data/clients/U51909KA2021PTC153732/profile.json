@@ -190,5 +190,79 @@
       "country": "INDIA",
       "percentage": 0.5
     }
-  ]
+  ],
+  "caro": {
+    "DisclosureInAuditorsReportRelatingToFixedAssets": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "The Company has maintained proper records showing full particulars, including quantitative details, situation of property, plant and equipment.\n\nThe Company does not have any intangible assets and accordingly, reporting under clause 3(i)(a)(B) of the Order is not applicable to the Company."
+    },
+    "DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "The property, plant and equipment have been physically verified by the management during the year and no material discrepancies were noticed on such verification. In our opinion, the frequency of physical verification programme adopted by the Company, is reasonable having regard to the size of the Company and the nature of its assets."
+    },
+    "DisclosureRelatingToTitleDeedsOfImmovableProperties": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "The title deeds of all the immovable properties held by the Company, disclosed in the financial statements, are held in the name of the Company.\n\nThe Company has not revalued any of its property, plant and equipment and intangible assets during the year.\n\nNo proceedings have been initiated or are pending against the Company for holding any benami property under the Prohibition of Benami Property Transactions Act, 1988 (as amended) and rules made thereunder."
+    },
+    "DisclosureInAuditorsReportRelatingToInventories": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "The management has conducted physical verification of inventory at reasonable intervals during the year. In our opinion, the coverage and procedure of such verification by the management is appropriate and no discrepancies of 10% or more in the aggregate for each class of inventory were noticed as compared to book records.\n\nThe company has been sanctioned working capital limits in excess of five crore rupees (at any point of time during the year), in aggregate, from banks or financial institutions on the basis of security of current assets; quarterly returns or statements filed by the company with such banks or financial institutions are in agreement with the books of account of the Company."
+    },
+    "DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "According to the information and explanation given to us, during the year the company has no loans, investments, guarantees or security where provisions of section 185 and 186 of the Companies Act, 2013 are to be complied with."
+    },
+    "DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "<span>\n<span>The Company is regular in depositing undisputed statutory dues including Goods and Services Tax, provident fund, employees’ state insurance, income-tax, sales-tax, service tax, duty of customs, duty of excise, value added tax, cess and any other statutory dues, as applicable, with the appropriate authorities. Further, no undisputed amounts payable in respect thereof were outstanding at the year-end for a period of more than six months from the date they became payable.</span><br /><span></span><br /><span>There are no dues in respect of Goods and Services Tax, provident fund, employees’ state insurance, income-tax, sales-tax, service tax, duty of customs, duty of excise, value added tax, cess and any other statutory dues that have not been deposited with the appropriate authorities on account of any dispute.</span>\n</span>"
+    },
+    "DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "In our opinion, the company has not defaulted in repayment of loans or other borrowings or in the payment of interest thereon to any lender during the year;"
+    },
+    "DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "The Company has not raised moneys by way of initial public offer or further public offer (including debt instruments) during the year;"
+    },
+    "DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "According to the information and explanation given to us, any fraud by the company or any fraud on the company has not been noticed or reported during the year or reported during the period covered by our audit;\n\nAccording to the information and explanation given to us, no report under sub-section (12) of section 143 of the Companies Act has been filed by the auditors in Form ADT-4 as prescribed under rule 13 of Companies (Audit and Auditors) Rules, 2014 with the Central Government;\n\nAccording to the information and explanation given to us, no whistle-blower complaints, received during the year by the company;"
+    },
+    "DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "According to the information and explanations given to us, we are of the opinion that all transactions with related parties are in compliance with Section 188 of Companies Act, 2013 where applicable and the details have been disclosed in the Financial Statements etc., as required by the Accounting Standards and the Companies Act, 2013. Further, according to the information and explanations given to us, the Company is not required to constitute an audit committee under section 177 of the Act."
+    },
+    "DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures": {
+      "member": "AuditorsFavourableRemarkMember",
+      "text": "According to the information and explanation given to us, the Company has not made any preferential allotment or private placement of shares or convertible debentures (fully, partially or optionally convertible) during the year."
+    },
+    "DisclosureInAuditorsReportRelatingToLoans": {
+      "member": "ClauseNotApplicableMember",
+      "text": "The Company has during the year, not made investments in, provided any guarantee or security or granted any loans or advances in the nature of loans, secured or unsecured, to companies, firms, Limited Liability Partnerships or any other parties. Accordingly, the provisions of clauses 3(iii) of the Order are not applicable."
+    },
+    "DisclosureInAuditorsReportRelatingToDepositsAccepted": {
+      "member": "ClauseNotApplicableMember",
+      "text": "The Company has not accepted any deposits or amounts which are deemed to be deposits under the directives of the Reserve Bank of India and the provisions of Sections 73 to 76 or any other relevant provisions of the Companies Act, 2013 and the rules framed thereunder, where applicable. Accordingly, the provisions of clause 3(v) of the Order are not applicable."
+    },
+    "DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords": {
+      "member": "ClauseNotApplicableMember",
+      "text": "To the best of our knowledge and belief, the Central Government has not specified maintenance of cost records under sub-section (1) of Section 148 of the Act, in respect of Company’s products/ services. Accordingly, the provisions of clause 3(vi) of the Order are not applicable."
+    },
+    "DisclosureInAuditorsReportRelatingToManagerialRemuneration": {
+      "member": "ClauseNotApplicableMember",
+      "text": "Na"
+    },
+    "DisclosureInAuditorsReportRelatingToNidhiCompany": {
+      "member": "ClauseNotApplicableMember",
+      "text": "Company is not a Nidhi company, accordingly provisions of the Clause 3(xii) of the Order is not applicable to the company"
+    },
+    "DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim": {
+      "member": "ClauseNotApplicableMember",
+      "text": "According to the information and explanations given to us, we are of the opinion that the company has not entered into any non-cash transactions with directors or persons connected with him and accordingly, the provisions of clause 3(xv) of the Order is not applicable."
+    },
+    "DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934": {
+      "member": "ClauseNotApplicableMember",
+      "text": "According to the information and explanations given to us, we are of the opinion that the company is not required to be registered under section 45-IA of the Reserve Bank of India Act, 1934 and the company is not a Core Investment Company (CIC) as defined in the regulations made by the Reserve Bank of India, accordingly the provisions of clause 3(xvi) of the Order are not applicable;"
+    }
+  }
 }
