@@ -140,6 +140,20 @@ def test_related_party_and_product_dimensional_facts(db):
     assert any(f.element == "FirstNameOfDirector" for f in facts)
 
 
+def test_note_textblock_facts_reconcile(db):
+    """Note explanatory textblocks (accounting policies, EPS, income tax, …)
+    emit from profile['note_textblocks']; empty profile -> none."""
+    import json
+    from engine.profile import note_textblock_facts
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    els = {f.element for f in note_textblock_facts(prof, db)}
+    assert "DisclosureOfEarningsPerShareExplanatoryTextBlock" in els
+    assert "DisclosureOfAccountingPoliciesExplanatoryTextBlock" in els
+    assert len(els) >= 10
+    assert note_textblock_facts({}, db) == []
+
+
 def test_caro_disclosure_facts_reconcile(db):
     """CARO clause disclosures (under AuditorsQualifications axis with the
     clause's remark member) reconcile to golden."""

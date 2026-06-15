@@ -731,5 +731,40 @@
         "element": "DisclosureRelatingToTitleDeedsOfImmovableProperties"
       }
     ]
-  }
+  },
+  "note_textblocks": [
+    {
+      "element": "ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfAccountingPoliciesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfContingentLiabilitiesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfEarningsPerShareExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfEmployeeBenefitsExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfOtherProvisionsExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfRevenueExplanatoryTextBlock"
+    }
+  ]
 }

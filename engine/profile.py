@@ -210,6 +210,30 @@ def shareholder_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     return list(contexts.values()), facts
 
 
+def note_textblock_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> list:
+    """Note explanatory textblocks (accounting policies, employee benefits,
+    income taxes, EPS, contingent liabilities, revenue, …) — the narrative
+    HTML disclosures attached to the notes. Element names live in the
+    'note_textblocks' config (Guardrail 2); HTML comes from
+    profile['note_textblocks'][element]; an absent note is omitted. The
+    auditor/board report textblocks are emitted separately from their DOCX."""
+    base_for = {"instant": "I_CY", "duration": "D_CY"}
+    with open(fields_path, encoding="utf-8") as f:
+        items = json.load(f).get("note_textblocks", [])
+    bad = sorted(m["element"] for m in items if db.element(m["element"]) is None)
+    if bad:
+        raise LookupError(f"note_textblocks names elements absent from "
+                          f"taxonomy.db: {bad}")
+    vals = (profile or {}).get("note_textblocks", {})
+    facts = []
+    for m in items:
+        html = vals.get(m["element"])
+        if html:
+            ctx = base_for[db.element(m["element"])["period_type"]]
+            facts.append(Fact(element=m["element"], context_id=ctx, value=html))
+    return facts
+
+
 def load_dimensional_groups(path: str, db) -> list:
     """Load the typed-dimension group bindings (directors/auditor/KMP),
     failing closed if any axis or bound element is absent from taxonomy.db."""
