@@ -23,12 +23,23 @@ from matcher.normalize import normalize_label
 
 # sheet-name aliases -> section code. Matched case-insensitively, longest first.
 _SECTION_ALIASES = {
-    "BS": ["balance sheet", "balancesheet", "bs"],
-    "PL": ["statement of profit", "profit and loss", "profit & loss", "p&l", "pl"],
-    "CFS": ["cash flow statement", "cash flow", "cashflow", "cfs", "cf"],
+    "BS": ["balance sheet", "balancesheet", "statement of financial position", "bs"],
+    "PL": ["statement of profit and loss", "statement of profit", "profit and loss",
+           "profit & loss", "income statement", "statement of income", "p&l", "pl"],
+    "CFS": ["statement of cash flows", "cash flow statement", "cash flow",
+            "cashflow", "cfs", "cf"],
 }
 _YEAR = re.compile(r"(?:19|20)\d{2}")
+# header labels a CS may use for the line-item column
+_HEADER_LABELS = {"particulars", "particular", "description", "descriptions",
+                  "line item", "line items", "details", "head", "heads",
+                  "head of account", "particulars of assets and liabilities"}
+# words that mark a value column when no 4-digit year is present
+_CY_WORDS = ("current year", "current period", "this year", "as at current")
+_PY_WORDS = ("previous year", "prior year", "preceding year", "last year",
+             "comparative")
 _HEADER_SCAN_ROWS = 15
+_MIN_NUMERIC_FOR_VALUE_COL = 3      # numeric cells needed to treat a col as values
 
 
 def _section_for_sheet(title: str) -> str:
@@ -50,8 +61,41 @@ def _find_header_row(ws):
     for r in range(1, min(_HEADER_SCAN_ROWS, ws.max_row) + 1):
         for c in range(1, ws.max_column + 1):
             v = ws.cell(r, c).value
-            if isinstance(v, str) and normalize_label(v) == "particulars":
+            if isinstance(v, str) and normalize_label(v) in _HEADER_LABELS:
                 return r, c
+    return None, None
+
+
+def _value_columns(ws, header_row, label_col):
+    """(cy_col, py_col). Prefer the date-bearing headers (max year = current
+    year); otherwise fall back to 'current/previous year' wording, and finally
+    to the first two numeric columns right of the label column (Indian FS list
+    current year then previous year, left to right)."""
+    year_cols = _year_columns(ws, header_row)
+    if year_cols:
+        year_cols.sort(key=lambda x: x[1], reverse=True)
+        return year_cols[0][0], (year_cols[1][0] if len(year_cols) > 1 else None)
+
+    cy = py = None
+    for c in range(label_col + 1, ws.max_column + 1):
+        text = normalize_label(_header_text(ws, header_row, c))
+        if cy is None and any(w in text for w in _CY_WORDS):
+            cy = c
+        elif py is None and any(w in text for w in _PY_WORDS):
+            py = c
+    if cy is not None:
+        return cy, py
+
+    # last resort: first two columns with mostly-numeric data below the header
+    numeric_cols = []
+    for c in range(label_col + 1, ws.max_column + 1):
+        n = sum(1 for r in range(header_row + 1,
+                                 min(header_row + 30, ws.max_row) + 1)
+                if parse_decimal(ws.cell(r, c).value) is not None)
+        if n >= _MIN_NUMERIC_FOR_VALUE_COL:
+            numeric_cols.append(c)
+    if numeric_cols:
+        return numeric_cols[0], (numeric_cols[1] if len(numeric_cols) > 1 else None)
     return None, None
 
 
@@ -91,13 +135,7 @@ def extract_sheet(ws, document: str, section: str) -> list:
     header_row, label_col = _find_header_row(ws)
     if header_row is None:
         return []
-    year_cols = _year_columns(ws, header_row)
-    cy_col = py_col = None
-    if year_cols:
-        year_cols.sort(key=lambda x: x[1], reverse=True)
-        cy_col = year_cols[0][0]
-        if len(year_cols) > 1:
-            py_col = year_cols[1][0]
+    cy_col, py_col = _value_columns(ws, header_row, label_col)
     note_col = _note_column(ws, header_row)
 
     items = []

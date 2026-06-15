@@ -73,6 +73,19 @@ def start():
 
 
 # ---- Step 2: upload ----------------------------------------------------
+@bp.route("/template")
+def template():
+    """Download the clean Excel template (the reliable fast path)."""
+    import io
+    from extraction.template import build_template
+    buf = io.BytesIO()
+    build_template().save(buf)
+    buf.seek(0)
+    return send_file(
+        buf, as_attachment=True, download_name="xbrl-financials-template.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
 @bp.route("/upload", methods=["GET", "POST"])
 def upload():
     cin, fy = _require_filing()

@@ -3,8 +3,12 @@
 {% block body %}
 <div class="card">
   <h1>Upload documents</h1>
-  <p class="muted">Audited financials are required (Excel — the reliable fast
-  path). Reports and last year's XBRL are optional.</p>
+  <p class="muted">Audited financials are required (Excel). We read most
+  Indian FS workbooks that have a <em>Particulars</em> column with current/
+  previous-year figures. If yours has an unusual layout and doesn't read
+  cleanly, use our template for a guaranteed result —
+  <a class="link" href="{{ url_for('wizard.template') }}">download the Excel template</a>.
+  Reports and last year's XBRL are optional.</p>
   {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
   <form method="post" enctype="multipart/form-data" action="{{ url_for('wizard.upload') }}">
     <label>Audited financials (Excel) <span class="muted">— required</span></label>
