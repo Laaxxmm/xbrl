@@ -234,10 +234,29 @@ Forward-path completion (autonomous, toward a real first filing):
         Reserves; reconciles to golden (G115). Monetary schedule facts rounded
         to '000 (the filing's LevelOfRounding=Thousands); share counts/par
         untouched. (15 Jun 2026.)
-      Remaining notes: PPE movement (3-axis), borrowings, inventories, trade
-      receivables/payables, related parties — each its own layout. Then:
-      surface extracted note figures in the review screen for CS confirmation,
-      and apply '000 rounding to the primary facts too for a consistent filing.
+      • Inventories note → stock-in-trade class value; maps to Inventories
+        under ClassificationOfInventoriesAxis/StockInTradeMember; reconciles to
+        golden (Notes BS-Asset G18). Note scan skips the BS/PL/CFS sheets so a
+        primary line item can't shadow a note table.
+      DETERMINISTIC single-axis notes done: share capital, reserves, inventories.
+
+      FINDING — the rest are MULTI-AXIS CLASSIFICATION = CS JUDGMENT, not
+      deterministic extraction:
+      • Borrowings is a 3-axis cross-product (time × classification × secured/
+        unsecured); the golden double-tags the same loan under several members
+        (directors' loan = both Directors AND RelatedParties; Bank OD under 3
+        classification members) plus partial-axis aggregations. The FIGURE is
+        deterministic; WHICH members a loan maps to is judgment — the product's
+        core review-and-confirm value, not automation. Trade payables aging,
+        PPE classes are similar.
+      NEXT ARCHITECTURE: a dimensional-classification layer — extraction
+      provides the figure + source line label; the CS (matcher-assisted)
+      confirms the member classification in the review screen, like primaries.
+      Do NOT chase exact reproduction of the golden's software-idiosyncratic
+      multi-member tagging.
+      Also pending: surface extracted note figures in the review screen for CS
+      confirmation; primary '000 rounding (needs rollup-consistency handling so
+      independently-rounded children still tie within tolerance).
 - [ ] Refinement: mandatory-element check currently counts a fact in ANY
       context as "present"; tighten to require a NON-dimensional fact for the
       primary totals (golden stays clean; would catch a dimensional-only total).

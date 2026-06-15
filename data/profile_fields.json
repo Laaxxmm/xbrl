@@ -85,7 +85,20 @@
     {"label": "surplus in the statement of profit and loss", "member": "SurplusMember"},
     {"label": "surplus", "member": "SurplusMember"}
   ],
+  "inventory_class_members": [
+    {"label": "closing stock", "member": "StockInTradeMember"},
+    {"label": "stock in trade", "member": "StockInTradeMember"}
+  ],
   "explicit_schedules": [
+    {
+      "id": "inventory_classes",
+      "axis": "ClassificationOfInventoriesAxis",
+      "source": "inventories_classes",
+      "member_field": "member",
+      "fields": [
+        {"field": "inventories", "element": "Inventories"}
+      ]
+    },
     {
       "id": "reserves_components",
       "axis": "ComponentsOfReservesAxis",

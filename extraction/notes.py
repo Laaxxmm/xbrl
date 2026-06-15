@@ -199,14 +199,69 @@ def extract_reserves(xlsx_path: str) -> Optional[ReservesNote]:
     return _scan(xlsx_path, _extract_reserves_from_sheet)
 
 
+# ---------------------------------------------------------------- inventories
+@dataclass
+class InventoriesNote:
+    component_label: str             # e.g. "Closing stock"
+    value: Optional[Decimal]
+    source: SourceRef
+
+    def as_schedule_entry(self, member: str) -> dict:
+        return {"member": member, "inventories": self.value}
+
+
+def _extract_inventories_from_sheet(ws) -> Optional[InventoriesNote]:
+    note_row = note_col = None
+    for r in range(1, ws.max_row + 1):
+        for c in range(1, min(ws.max_column, 6) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and normalize_label(v) == "inventories":
+                note_row, note_col = r, c
+                break
+        if note_row:
+            break
+    if note_row is None:
+        return None
+    cy_col, _ = _note_value_columns(ws, note_row)
+    if cy_col is None:
+        return None
+
+    component = value = src = None
+    for r in range(note_row + 1, min(note_row + 12, ws.max_row) + 1):
+        raw = ws.cell(r, note_col).value
+        text = normalize_label(raw if isinstance(raw, str) else "")
+        if text in ("", "particulars", "inventories", "total"):
+            continue
+        v, s = _value_near(ws, r, cy_col, lookahead=0)
+        if v is not None:                 # first stock component line
+            component, value, src = raw, v, s
+            break
+    if value is None:
+        return None
+    return InventoriesNote(component_label=component or "Closing stock",
+                           value=value, source=src)
+
+
+def extract_inventories(xlsx_path: str) -> Optional[InventoriesNote]:
+    """Find and read the inventories note from any sheet."""
+    return _scan(xlsx_path, _extract_inventories_from_sheet)
+
+
 # ---------------------------------------------------------------- shared
 def _scan(xlsx_path, extractor):
     """Run a per-sheet extractor over the workbook; return the first hit with
-    its source stamped with the document name."""
+    its source stamped with the document name. Primary statement sheets
+    (BS/PL/CFS) are skipped — notes never live there, and their line items
+    would otherwise shadow the note tables."""
     import os
+    from extraction.excel import _SECTION_ALIASES
+    primary = {normalize_label(a) for aliases in _SECTION_ALIASES.values()
+               for a in aliases}
     wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
     try:
         for ws in wb.worksheets:
+            if normalize_label(ws.title) in primary:   # skip BS/PL/CFS exactly
+                continue
             note = extractor(ws)
             if note is not None:
                 if note.source:

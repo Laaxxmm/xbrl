@@ -170,6 +170,11 @@ def reserve_component_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
     return _member_for(label, db, "reserve_component_members", fields_path)
 
 
+def inventory_class_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
+    """'Closing stock' -> its inventory-class member (or None)."""
+    return _member_for(label, db, "inventory_class_members", fields_path)
+
+
 def _round_thousands(v):
     """Round a value to the nearest 1000 (the filing's 'Thousands' rounding)."""
     return int((Decimal(v) / 1000).quantize(Decimal(1), ROUND_HALF_UP)) * 1000

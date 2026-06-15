@@ -10,9 +10,10 @@ from decimal import Decimal
 import pytest
 from lxml import etree
 
-from extraction.notes import extract_share_capital, extract_reserves
+from extraction.notes import (extract_share_capital, extract_reserves,
+                              extract_inventories)
 from engine.profile import (share_class_member, reserve_component_member,
-                            explicit_schedule_facts)
+                            inventory_class_member, explicit_schedule_facts)
 from engine.contexts import generate_base_contexts
 from engine.facts import standard_units
 from engine.instance import InstanceBuilder
@@ -95,6 +96,23 @@ def test_reserves_note_drives_schedule_facts_matching_golden(db):
     golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
     for c in contexts:
         assert c.signature() in golden_sigs, c.id
+
+
+def test_inventories_note_reconciles_and_drives_schedule(db):
+    n = extract_inventories(XLSX)
+    assert n is not None
+    assert n.value == Decimal("286246554.77")
+    assert n.source.sheet == "Notes BS-Asset"
+    member = inventory_class_member(n.component_label, db)
+    assert member == "StockInTradeMember"
+    profile = {"cin": CIN, "inventories_classes": [n.as_schedule_entry(member)]}
+    rp = reporting_period_from_fy(FY)
+    contexts, facts = explicit_schedule_facts(profile, db, rp)
+    by_el = {f.element: f for f in facts}
+    assert by_el["Inventories"].value == "286247000"        # rounded to '000
+    assert by_el["Inventories"].context_id == "StockInTradeMember_I_CY"
+    golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
+    assert contexts[0].signature() in golden_sigs
 
 
 def test_forward_generation_uses_note_without_profile(db, tmp_path):
