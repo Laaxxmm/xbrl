@@ -209,6 +209,42 @@ def confirm():
                            label=label, element=element)
 
 
+# ---- Step 4b: classify multi-axis note schedules ----------------------
+@bp.route("/classify", methods=["GET"])
+def classify():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return redirect(url_for("wizard.upload"))
+    notes = services.classify_lines(xlsx, current_app.taxonomy, _memory(cin))
+    return render_template("step_classify.html", step=4, notes=notes)
+
+
+@bp.route("/classify-confirm", methods=["POST"])
+def classify_confirm():
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    label = request.form.get("label", "")
+    element = request.form.get("element", "")
+    # one member per axis, posted as member__<axis qname>
+    members = {k[len("member__"):]: v for k, v in request.form.items()
+               if k.startswith("member__") and v}
+    db = current_app.taxonomy
+    if db.element(element) is None or any(
+            db.element(m.split(":")[-1]) is None for m in members.values()):
+        abort(400, "element/members must resolve in the taxonomy")
+    con = _con()
+    services.confirm_classification(
+        _memory(cin), label, element, members,
+        confirmed_by=session.get("name", "CS"), app_con=con, cin=cin, fy=fy)
+    con.close()
+    return render_template("partials/confirm_badge.html",
+                           label=label, element="classified")
+
+
 # ---- Step 5: validate & generate --------------------------------------
 @bp.route("/generate", methods=["GET", "POST"])
 def generate():

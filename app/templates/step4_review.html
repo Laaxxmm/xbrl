@@ -10,7 +10,8 @@
   <span class="badge green">Green</span><span class="muted">auto-fold</span>
   <span class="badge amber">Amber</span><span class="muted">look</span>
   <span class="badge red">Red</span><span class="muted">decide</span>
-  <a class="link" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+  <a class="link" href="{{ url_for('wizard.classify') }}">Classify notes →</a>
+  <a class="link" href="{{ url_for('wizard.generate') }}">Generate →</a>
 </div>
 
 <div class="card">
@@ -81,6 +82,7 @@
 
 <div class="card">
   <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
+  <a class="btn secondary" href="{{ url_for('wizard.classify') }}">Classify note schedules →</a>
   <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
 </div>
 {% endblock %}

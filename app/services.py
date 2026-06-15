@@ -128,6 +128,59 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[Review
     return rows
 
 
+def load_classification_notes(db):
+    """Notes whose dimensional classification the CS confirms, from
+    data/profile_fields.json — DB-validated (element + each axis)."""
+    from engine.profile import DEFAULT_FIELDS
+    with open(DEFAULT_FIELDS, encoding="utf-8") as f:
+        notes = json.load(f).get("classification_notes", [])
+    for n in notes:
+        if db.element(n["element"]) is None:
+            raise LookupError(f"classification note element absent: {n['element']}")
+        for ax in n["axes"]:
+            if db.element(ax["qname"].split(":")[-1]) is None:
+                raise LookupError(f"classification axis absent: {ax['qname']}")
+    return notes
+
+
+def classify_lines(xlsx_path: str, db, memory) -> list:
+    """For the classify screen: each note's value lines with, per axis, a
+    proposed member (matcher-assisted) + the full constrained option list and
+    the current confirmation."""
+    from extraction.notes import extract_note_lines
+    from matcher.members import propose_members, axis_member_options
+    out = []
+    for note in load_classification_notes(db):
+        rows = []
+        for line in extract_note_lines(xlsx_path, note["note_title"]):
+            rec = memory.classification_lookup(line.label) if memory else None
+            axes = []
+            for ax in note["axes"]:
+                proposed = propose_members(db, ax["qname"], line.label, limit=1)
+                top = proposed[0]["member"] if proposed else None
+                selected = (rec["members"].get(ax["qname"]) if rec else None) or top
+                axes.append({"qname": ax["qname"], "label": ax["label"],
+                             "options": axis_member_options(db, ax["qname"]),
+                             "selected": selected})
+            rows.append({"label": line.label, "value": str(line.value),
+                         "source": f"{line.source.sheet}!{line.source.cell}",
+                         "element": note["element"],
+                         "confirmed": rec is not None, "axes": axes})
+        out.append({"id": note["id"], "title": note["note_title"], "rows": rows})
+    return out
+
+
+def confirm_classification(memory, label, element, members, *, confirmed_by,
+                           app_con=None, cin=None, fy=None):
+    rec = memory.confirm_classification(label, element, members,
+                                        confirmed_by=confirmed_by)
+    if app_con is not None:
+        from app import db as appdb
+        appdb.log_audit(app_con, cin, fy, "classify", label=label,
+                        element=element, confirmed_by=confirmed_by)
+    return rec
+
+
 def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
                     confirmed_by: str, source: str = "manual",
                     confidence: str = None, model: str = None,
@@ -226,6 +279,22 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         member = inventory_class_member(inv.component_label, db)
         if member:
             profile["inventories_classes"] = [inv.as_schedule_entry(member)]
+
+    # multi-axis classifications the CS confirmed (borrowings etc.)
+    from engine.profile import classified_facts
+    from extraction.notes import extract_note_lines
+    classifications = []
+    for note in load_classification_notes(db):
+        for line in extract_note_lines(xlsx_path, note["note_title"]):
+            rec = memory.classification_lookup(line.label)
+            if rec:
+                classifications.append({"element": rec["element"],
+                                        "value": line.value,
+                                        "members": rec["members"]})
+    if classifications:
+        cctx, cfacts = classified_facts(classifications, db, rp, cin)
+        contexts.extend(cctx)
+        facts.extend(cfacts)
 
     facts.extend(company_facts(profile, db))
     for gen in (dimensional_facts, explicit_schedule_facts):

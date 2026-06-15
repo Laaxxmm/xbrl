@@ -249,11 +249,24 @@ Forward-path completion (autonomous, toward a real first filing):
         deterministic; WHICH members a loan maps to is judgment — the product's
         core review-and-confirm value, not automation. Trade payables aging,
         PPE classes are similar.
-      NEXT ARCHITECTURE: a dimensional-classification layer — extraction
-      provides the figure + source line label; the CS (matcher-assisted)
-      confirms the member classification in the review screen, like primaries.
-      Do NOT chase exact reproduction of the golden's software-idiosyncratic
-      multi-member tagging.
+      DIMENSIONAL-CLASSIFICATION LAYER — BUILT (borrowings, 15 Jun 2026):
+      • extraction/notes.py extract_note_lines() — a note's value lines
+        (label + figure + source).
+      • matcher/members.py propose_members()/axis_member_options() — rank an
+        axis's members for a line label (deterministic word overlap; CS
+        confirms), full constrained dropdown.
+      • engine/profile.py classified_facts() — multi-axis facts (one explicit
+        member per axis), monetary rounded to '000.
+      • matcher/memory.py confirm_classification/classification_lookup — per
+        client, audited, fail-closed on bad element/member.
+      • app: /classify screen (per line, a dropdown per axis with a proposed
+        default), /classify-confirm; wired into generate_from_confirmed.
+      Verified: the directors' loan classified Long/Directors/Unsecured emits
+      Borrowings = 46,857,000 under the exact 3-axis context the golden files.
+      Remaining: add more classification notes (trade payables aging, PPE
+      classes) as data-file config; tune member proposal (ties Deposits vs
+      Loans-from-directors). Do NOT chase the golden's redundant multi-member
+      tagging — the CS classifies once per line.
       Also pending: surface extracted note figures in the review screen for CS
       confirmation; primary '000 rounding (needs rollup-consistency handling so
       independently-rounded children still tie within tolerance).

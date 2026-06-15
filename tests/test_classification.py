@@ -13,7 +13,9 @@ from lxml import etree
 from extraction.notes import extract_note_lines
 from matcher.members import propose_members, axis_member_options
 from engine.profile import classified_facts
-from app.services import reporting_period_from_fy
+from matcher.memory import ClientMemory
+from app.services import (reporting_period_from_fy, classify_lines,
+                          generate_from_confirmed)
 from tests.regression.diff_instances import _context_signatures
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -76,3 +78,56 @@ def test_classified_fact_matches_golden(db):
     golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
     assert contexts[0].signature() in golden_sigs
     assert len(contexts[0].dims) == 3
+
+
+# ---- Stage 2: persistence + UI data + end-to-end generation ---------------
+DIRECTOR_MEMBERS = {
+    TIME_AXIS: "in-gaap:LongTermMember",
+    CLASS_AXIS: "in-gaap:LoansAndAdvancesFromDirectorsMember",
+    SUB_AXIS: "in-gaap:UnsecuredBorrowingsMember",
+}
+
+
+def test_memory_stores_classification(db, tmp_path):
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm_classification("a) Loan from Directors", "Borrowings",
+                               DIRECTOR_MEMBERS, confirmed_by="laxman")
+    # persisted and reloadable
+    mem2 = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    rec = mem2.classification_lookup("a) Loan from Directors")
+    assert rec["element"] == "Borrowings"
+    assert rec["members"][CLASS_AXIS] == "in-gaap:LoansAndAdvancesFromDirectorsMember"
+    assert any(e["action"] == "classify" for e in mem2.audit_log)
+
+
+def test_memory_classification_fails_closed_on_bad_member(db, tmp_path):
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    with pytest.raises(LookupError):
+        mem.confirm_classification("x", "Borrowings",
+                                   {CLASS_AXIS: "in-gaap:NotARealMember"})
+
+
+def test_classify_lines_for_ui(db, tmp_path):
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    notes = classify_lines(XLSX, db, mem)
+    borrow = next(n for n in notes if n["id"] == "borrowings")
+    assert borrow["rows"]
+    row = borrow["rows"][0]
+    assert {"label", "value", "source", "element", "axes"} <= set(row)
+    assert len(row["axes"]) == 3
+    for ax in row["axes"]:
+        assert ax["options"] and ax["selected"]            # constrained + a default
+
+
+def test_confirmed_classification_emits_fact_in_generation(db, tmp_path):
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm_classification("a) Loan from Directors", "Borrowings",
+                               DIRECTOR_MEMBERS, confirmed_by="laxman")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    root = etree.fromstring(out["xml"])
+    INGAAP = "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap"
+    found = False
+    for el in root.iter(f"{{{INGAAP}}}Borrowings"):
+        if el.text == "46857000":
+            found = True
+    assert found, "confirmed borrowings classification not emitted"

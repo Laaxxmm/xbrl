@@ -58,10 +58,11 @@ class ClientMemory:
                 data = json.load(f)
             data.setdefault("cin", self.cin)
             data.setdefault("mappings", {})
+            data.setdefault("classifications", {})
             data.setdefault("audit_log", [])
             return data
         return {"cin": self.cin, "version": SCHEMA_VERSION,
-                "mappings": {}, "audit_log": []}
+                "mappings": {}, "classifications": {}, "audit_log": []}
 
     def save(self):
         """Atomic write: temp file in the same dir, then os.replace."""
@@ -137,6 +138,41 @@ class ClientMemory:
         if save:
             self.save()
         return True
+
+    # ---- dimensional classifications (note line -> axis members) -------
+    def confirm_classification(self, label: str, element: str, members: dict, *,
+                               confirmed_by: str = None, timestamp: str = None,
+                               save: bool = True) -> dict:
+        """Record a confirmed dimensional classification: a note line's element
+        + one member per axis. Fails closed if the element or any member is
+        absent from taxonomy.db."""
+        key = normalize_label(label)
+        if not key:
+            raise ValueError(f"label normalizes to empty: {label!r}")
+        if self.db is not None:
+            bad = ([element] if self.db.element(element) is None else [])
+            bad += [m for m in members.values()
+                    if self.db.element(m.split(":")[-1]) is None]
+            if bad:
+                raise LookupError(f"absent from taxonomy.db: {bad}")
+        ts = timestamp or _utc_now_iso()
+        rec = {"label": label, "element": element, "members": dict(members),
+               "provenance": {"source": "manual", "timestamp": ts,
+                              "confirmed_by": confirmed_by}}
+        self._data.setdefault("classifications", {})[key] = rec
+        self._data["audit_log"].append(
+            {"action": "classify", "key": key, "label": label,
+             "element": element, "members": dict(members),
+             "provenance": rec["provenance"]})
+        if save:
+            self.save()
+        return rec
+
+    def classification_lookup(self, label: str) -> dict:
+        return self._data.get("classifications", {}).get(normalize_label(label))
+
+    def classifications(self) -> dict:
+        return dict(self._data.get("classifications", {}))
 
     # ---- introspection -------------------------------------------------
     def all(self) -> dict:

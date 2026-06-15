@@ -89,6 +89,18 @@
     {"label": "closing stock", "member": "StockInTradeMember"},
     {"label": "stock in trade", "member": "StockInTradeMember"}
   ],
+  "classification_notes": [
+    {
+      "id": "borrowings",
+      "note_title": "Long-term borrowings",
+      "element": "Borrowings",
+      "axes": [
+        {"qname": "in-gaap:ClassificationBasedOnTimePeriodAxis", "label": "Term"},
+        {"qname": "in-gaap:ClassificationOfBorrowingsAxis", "label": "Type of borrowing"},
+        {"qname": "in-gaap:SubclassificationOfBorrowingsAxis", "label": "Security"}
+      ]
+    }
+  ],
   "explicit_schedules": [
     {
       "id": "inventory_classes",
