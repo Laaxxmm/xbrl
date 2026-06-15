@@ -215,12 +215,23 @@ key for live LLM disambiguation.
       contexts match. engine/profile.ppe_facts + extract_ppe_schedule +
       ppe_class_members binding.
 
+### Resolve-balance batch (15 Jun 2026)
+- [x] Returning-client (year-2) reuse: confirmed mappings from a prior filing
+      replay deterministically (memory outranks matcher); rows tagged/badged
+      '↻ reused', dropdown still populated so the CS can re-pick, plain hint.
+- [x] Presentation-scale check: detect_scale_hint scans headers ('000/lakhs/
+      crores); review shows an amber 'verify your figures' banner. Never
+      auto-applied (golden declares ''000' but figures are absolute rupees).
+- [x] Constrained element search for wrong/red rows: /search -> FTS over
+      taxonomy.db -> pick -> confirm (re-validated). Guardrail 3 preserved.
+- [x] Notes-captured view (/notes): read-only surface of the share-cap /
+      reserves / inventories / PPE figures with source cells + member mapping.
+      (Completes Task 26 with the earlier bulk-confirm.)
+
 ### Still open
 - [ ] PPE movement tail: additions / disposals / depreciation-for-the-year +
       the zero movement elements per class (duration facts). Follow-up on the
       PPE slice above.
-- [ ] Surface extracted note figures in the review screen (visibility) +
-      element search box for red rows. (Bulk-confirm done.)
 - [ ] Disclosure-facts tail (~100 in-ca yes/no + enumerated facts). DECISION:
       these are CS JUDGMENT (CARO applicable? listed? deposits?) — per the
       product principle, do NOT hardcode defaults; route to CS confirmation

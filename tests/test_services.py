@@ -123,6 +123,21 @@ def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     assert other.from_memory is False
 
 
+def test_note_schedule_summary_captures_notes(db):
+    """The review's 'notes captured' view surfaces the note-sheet figures the
+    generator will emit, each with a source cell and its class member."""
+    from app.services import note_schedule_summary
+    secs = note_schedule_summary(XLSX, db)
+    titles = {s["title"] for s in secs}
+    assert "Share capital" in titles
+    assert any("Property" in t for t in titles)
+    for s in secs:                                  # every row is traceable
+        for r in s["rows"]:
+            assert r["source"]
+    ppe = next(s for s in secs if "Property" in s["title"])
+    assert any(r["member"] == "PlantAndEquipmentMember" for r in ppe["rows"])
+
+
 def test_search_elements_constrained_to_taxonomy(db):
     """Free-text search returns only real taxonomy elements (Guardrail 3)."""
     from app.services import search_elements

@@ -98,6 +98,12 @@ def test_loop_d_end_to_end(tmp_path):
     r = c.get("/search", query_string={"q": "z"})       # too short -> no results
     assert "at least 2" in r.get_data(as_text=True)
 
+    # Notes-captured view surfaces the note-sheet figures + their members
+    r = c.get("/notes")
+    notes_html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Share capital" in notes_html
+    assert "EquityShares1Member" in notes_html
+
     # Step 5: generate -> validators clean
     r = c.post("/generate")
     assert r.status_code == 200

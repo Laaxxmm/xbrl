@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Note schedules captured{% endblock %}
+{% block body %}
+
+<div class="toolbar">
+  <a class="link" href="{{ url_for('wizard.review') }}">← Back to review</a>
+  <strong>Note schedules captured</strong>
+  <span style="flex:1"></span>
+  <a class="link" href="{{ url_for('wizard.classify') }}">Classify notes →</a>
+  <a class="link" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+</div>
+
+<div class="card">
+  <p class="muted" style="margin:0">
+  These figures were read from your <strong>Note BS / Note PL</strong> sheets and
+  will be tagged by class in the filing. Values are shown as extracted — they are
+  rounded to the filing's thousands at generation. Every source cell is shown so
+  you can verify against the workbook. Multi-axis notes (e.g. borrowings) are
+  confirmed on the <a class="link" href="{{ url_for('wizard.classify') }}">Classify</a> screen.</p>
+</div>
+
+{% if not sections %}
+<div class="card"><p class="muted">No note schedules were found in this workbook.</p></div>
+{% endif %}
+
+{% for s in sections %}
+<div class="card">
+  <h2 style="margin-top:0">{{ s.title }}</h2>
+  <table>
+    <thead>
+      <tr><th style="width:42%">Line</th><th class="num">Figure</th>
+          <th>Source</th><th>{{ s.member_axis|capitalize }}</th></tr>
+    </thead>
+    <tbody>
+    {% for r in s.rows %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td class="num">{{ r.value }}</td>
+        <td><span class="src">{{ r.source }}</span></td>
+        <td>
+          {% if r.member %}<span class="badge green">{{ r.member }}</span>
+          {% else %}<span class="badge red">unmapped — classify</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+{% endblock %}

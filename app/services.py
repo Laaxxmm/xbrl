@@ -246,6 +246,65 @@ def rows_to_dicts(rows: List[ReviewRow]) -> list:
     return out
 
 
+def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
+    """Read-only view of the note schedules the generator picks up from the
+    Note BS / Note PL sheets, so the CS can see what was captured (and how each
+    class maps to a taxonomy member) before generating. Figures are shown as
+    extracted; rounding to the filing's '000 happens at generation. Robust to a
+    workbook that lacks any given note."""
+    from extraction.notes import (extract_share_capital, extract_reserves,
+                                   extract_inventories, extract_ppe_schedule)
+    from engine.profile import (share_class_member, reserve_component_member,
+                                 inventory_class_member, ppe_class_member)
+
+    def _src(s):
+        return f"{s.sheet}!{s.cell}" if s and s.cell else (s.sheet if s else "")
+
+    def _try(fn):
+        try:
+            return fn()
+        except Exception:
+            return None
+
+    sections = []
+    n = _try(lambda: extract_share_capital(xlsx_path))
+    if n:
+        m = share_class_member(n.class_label, db)
+        sections.append({"title": "Share capital", "member_axis": "share class",
+            "rows": [
+                {"label": f"{n.class_label} — issued capital",
+                 "value": str(n.issued_value), "source": _src(n.source), "member": m},
+                {"label": f"{n.class_label} — authorised capital",
+                 "value": str(n.authorised_value), "source": _src(n.source), "member": m},
+            ]})
+    n = _try(lambda: extract_reserves(xlsx_path))
+    if n:
+        m = reserve_component_member(n.component_label, db)
+        sections.append({"title": "Reserves & surplus", "member_axis": "reserve component",
+            "rows": [
+                {"label": f"{n.component_label} — closing", "value": str(n.closing),
+                 "source": _src(n.source), "member": m},
+                {"label": f"{n.component_label} — profit for the year",
+                 "value": str(n.profit), "source": _src(n.source), "member": m},
+            ]})
+    n = _try(lambda: extract_inventories(xlsx_path))
+    if n:
+        m = inventory_class_member(n.component_label, db)
+        sections.append({"title": "Inventories", "member_axis": "inventory class",
+            "rows": [{"label": n.component_label, "value": str(n.value),
+                      "source": _src(n.source), "member": m}]})
+    ppe = _try(lambda: extract_ppe_schedule(xlsx_path)) or []
+    if ppe:
+        rows = []
+        for a in ppe:
+            rows.append({"label": a.label,
+                         "value": f"gross {a.gross_closing} · acc. dep. {a.accumulated_closing}",
+                         "source": _src(a.source), "member": ppe_class_member(a.label, db)})
+        sections.append({"title": "Property, plant & equipment (by class)",
+                         "member_axis": "asset class", "rows": rows})
+    return sections
+
+
 def search_elements(db, query: str, limit: int = 8) -> List[dict]:
     """Constrained free-text search over taxonomy.db so the CS can find the
     right element when the proposed dropdown is wrong (a red row would

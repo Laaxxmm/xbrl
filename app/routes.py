@@ -192,6 +192,20 @@ def review():
                            reused=n_reused, has_api=has_api, scale_hint=scale_hint)
 
 
+@bp.route("/notes", methods=["GET"])
+def notes():
+    """Read-only view of the note schedules captured from the Note BS / Note PL
+    sheets — what the generator will emit, with each class's member mapping."""
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return redirect(url_for("wizard.upload"))
+    sections = services.note_schedule_summary(xlsx, current_app.taxonomy)
+    return render_template("step_notes.html", step=4, sections=sections)
+
+
 @bp.route("/search", methods=["GET"])
 def search():
     """Constrained element search for a row whose proposal is wrong. Returns a
