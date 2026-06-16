@@ -12,3 +12,8 @@ data/app.db
 data/clients/**/filings/**/uploads/
 data/clients/**/filings/**/review.json
 data/clients/**/filings/**/generated.xml
+
+# real client data / golden filing / legacy reference — never publish
+data/clients/
+data/golden/
+legacy/
