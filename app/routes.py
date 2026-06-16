@@ -1,0 +1,345 @@
+"""
+Wizard routes — the six-step CS filing flow (PRD 1.4).
+
+State: client/filing/audit in the app DB; confirmed mappings in the per-client
+mapping memory; the auto-processed review rows cached as review.json in the
+filing folder. Step 4 (review & confirm) is the product surface.
+"""
+
+import os
+import json
+
+from flask import (Blueprint, current_app, render_template, request, session,
+                   redirect, url_for, send_file, abort, Response)
+
+from app import db as appdb
+from app import services
+from matcher.memory import ClientMemory
+
+bp = Blueprint("wizard", __name__)
+
+
+# ---- helpers -----------------------------------------------------------
+def _con():
+    return appdb.connect(current_app.config["APP_DB"])
+
+
+def _memory(cin):
+    return ClientMemory(cin, clients_root=current_app.config["CLIENTS_ROOT"],
+                        db=current_app.taxonomy)
+
+
+def _filing_dir(cin, fy):
+    d = os.path.join(current_app.config["CLIENTS_ROOT"], cin, "filings", fy)
+    os.makedirs(os.path.join(d, "uploads"), exist_ok=True)
+    return d
+
+
+def _require_filing():
+    cin, fy = session.get("cin"), session.get("fy")
+    if not cin or not fy:
+        return None, None
+    return cin, fy
+
+
+# ---- Step 1: start -----------------------------------------------------
+@bp.route("/", methods=["GET"])
+def index():
+    return render_template("step1_start.html", step=1)
+
+
+@bp.route("/start", methods=["POST"])
+def start():
+    cin = (request.form.get("cin") or "").strip().upper()
+    name = (request.form.get("name") or "").strip()
+    fy = (request.form.get("fy") or "").strip()
+    taxonomy = request.form.get("taxonomy", "C&I")
+    errors = []
+    if len(cin) != 21:
+        errors.append("CIN must be exactly 21 characters.")
+    if not name:
+        errors.append("Company name is required.")
+    if not fy:
+        errors.append("Financial year is required (e.g. 2024-25).")
+    if errors:
+        return render_template("step1_start.html", step=1, errors=errors,
+                               form=request.form)
+    con = _con()
+    appdb.upsert_client(con, cin, name, taxonomy)
+    appdb.start_filing(con, cin, fy)
+    con.close()
+    session.update(cin=cin, fy=fy, name=name)
+    return redirect(url_for("wizard.upload"))
+
+
+# ---- Step 2: upload ----------------------------------------------------
+@bp.route("/template")
+def template():
+    """Download the clean Excel template (the reliable fast path)."""
+    import io
+    from extraction.template import build_template
+    buf = io.BytesIO()
+    build_template().save(buf)
+    buf.seek(0)
+    return send_file(
+        buf, as_attachment=True, download_name="xbrl-financials-template.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+@bp.route("/upload", methods=["GET", "POST"])
+def upload():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    if request.method == "POST":
+        updir = os.path.join(_filing_dir(cin, fy), "uploads")
+        saved = {}
+        for field in ("financials", "directors_report", "auditors_report",
+                      "last_year_xml"):
+            f = request.files.get(field)
+            if f and f.filename:
+                path = os.path.join(updir, f"{field}_{os.path.basename(f.filename)}")
+                f.save(path)
+                saved[field] = path
+        if "financials" not in saved and not _financials_path(cin, fy):
+            return render_template("step2_upload.html", step=2,
+                                   errors=["Audited financials (Excel) are required."])
+        return redirect(url_for("wizard.process"))
+    return render_template("step2_upload.html", step=2)
+
+
+def _financials_path(cin, fy):
+    updir = os.path.join(_filing_dir(cin, fy), "uploads")
+    for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
+        if f.startswith("financials_") and f.lower().endswith((".xlsx", ".xls")):
+            return os.path.join(updir, f)
+    return None
+
+
+def _last_year_xml(cin, fy):
+    updir = os.path.join(_filing_dir(cin, fy), "uploads")
+    for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
+        if f.startswith("last_year_xml_") and f.lower().endswith(".xml"):
+            return os.path.join(updir, f)
+    return None
+
+
+def _report_docx(cin, fy):
+    """Map report source -> uploaded .docx path (directors/auditor reports)."""
+    updir = os.path.join(_filing_dir(cin, fy), "uploads")
+    out = {}
+    for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
+        for src in ("directors_report", "auditors_report"):
+            if f.startswith(src + "_") and f.lower().endswith(".docx"):
+                out[src] = os.path.join(updir, f)
+    return out
+
+
+# ---- Step 3: auto-process ---------------------------------------------
+@bp.route("/process", methods=["GET", "POST"])
+def process():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if request.method == "POST":
+        if not xlsx:
+            return redirect(url_for("wizard.upload"))
+        rows = services.process_filing(xlsx, current_app.taxonomy, _memory(cin))
+        with open(os.path.join(_filing_dir(cin, fy), "review.json"), "w") as fh:
+            json.dump(services.rows_to_dicts(rows), fh)
+        con = _con()
+        appdb.set_filing_status(con, cin, fy, "processed")
+        con.close()
+        return redirect(url_for("wizard.review"))
+    return render_template("step3_process.html", step=3, has_file=bool(xlsx))
+
+
+# ---- Step 4: review & confirm (the product) ---------------------------
+def _load_rows(cin, fy):
+    path = os.path.join(_filing_dir(cin, fy), "review.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as fh:
+        return json.load(fh)
+
+
+@bp.route("/review", methods=["GET"])
+def review():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    rows = _load_rows(cin, fy)
+    if rows is None:
+        return redirect(url_for("wizard.process"))
+    mem = _memory(cin)
+    # overlay confirmed mappings; group by section
+    sections = {}
+    for r in rows:
+        rec = mem.lookup(r["label"])
+        r["confirmed_element"] = rec["element"] if rec else None
+        sections.setdefault(r["section"], []).append(r)
+    ordered = sorted(sections.items(),
+                     key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
+    titled = [(services.SECTION_TITLE.get(s, s), s, rs) for s, rs in ordered]
+    n_confirmed = sum(1 for r in rows if r["confirmed_element"])
+    n_reused = sum(1 for r in rows if r.get("from_memory"))
+    has_api = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    xlsx = _financials_path(cin, fy)
+    scale_hint = services.detect_scale_hint(xlsx) if xlsx else None
+    return render_template("step4_review.html", step=4, sections=titled,
+                           total=len(rows), confirmed=n_confirmed,
+                           reused=n_reused, has_api=has_api, scale_hint=scale_hint)
+
+
+@bp.route("/notes", methods=["GET"])
+def notes():
+    """Read-only view of the note schedules captured from the Note BS / Note PL
+    sheets — what the generator will emit, with each class's member mapping."""
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return redirect(url_for("wizard.upload"))
+    sections = services.note_schedule_summary(xlsx, current_app.taxonomy)
+    return render_template("step_notes.html", step=4, sections=sections)
+
+
+@bp.route("/search", methods=["GET"])
+def search():
+    """Constrained element search for a row whose proposal is wrong. Returns a
+    small results partial; the CS picks one and the existing confirm path
+    (re-validated against the DB) records it."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    q = request.args.get("q", "")
+    results = services.search_elements(current_app.taxonomy, q, limit=8)
+    return render_template("partials/search_results.html", results=results,
+                           label=request.args.get("label", ""),
+                           rid=request.args.get("rid", ""),
+                           confidence=request.args.get("confidence", "amber"))
+
+
+@bp.route("/confirm", methods=["POST"])
+def confirm():
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    label = request.form.get("label", "")
+    element = request.form.get("element", "")
+    if not element or current_app.taxonomy.element(element) is None:
+        abort(400, "element must resolve in the taxonomy")
+    confidence = request.form.get("confidence")
+    con = _con()
+    services.confirm_mapping(
+        _memory(cin), label, element,
+        confirmed_by=session.get("name", "CS"), source="manual",
+        confidence=confidence, app_con=con, cin=cin, fy=fy)
+    con.close()
+    # HTMX swaps the row's status cell
+    return render_template("partials/confirm_badge.html",
+                           label=label, element=element)
+
+
+@bp.route("/confirm-section", methods=["POST"])
+def confirm_section():
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    section = request.form.get("section", "")
+    rows = _load_rows(cin, fy) or []
+    con = _con()
+    services.bulk_confirm_section(_memory(cin), rows, section,
+                                  confirmed_by=session.get("name", "CS"),
+                                  app_con=con, cin=cin, fy=fy)
+    con.close()
+    return redirect(url_for("wizard.review"))
+
+
+# ---- Step 4b: classify multi-axis note schedules ----------------------
+@bp.route("/classify", methods=["GET"])
+def classify():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return redirect(url_for("wizard.upload"))
+    notes = services.classify_lines(xlsx, current_app.taxonomy, _memory(cin))
+    return render_template("step_classify.html", step=4, notes=notes)
+
+
+@bp.route("/classify-confirm", methods=["POST"])
+def classify_confirm():
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    label = request.form.get("label", "")
+    element = request.form.get("element", "")
+    # one member per axis, posted as member__<axis qname>
+    members = {k[len("member__"):]: v for k, v in request.form.items()
+               if k.startswith("member__") and v}
+    db = current_app.taxonomy
+    if db.element(element) is None or any(
+            db.element(m.split(":")[-1]) is None for m in members.values()):
+        abort(400, "element/members must resolve in the taxonomy")
+    con = _con()
+    services.confirm_classification(
+        _memory(cin), label, element, members,
+        confirmed_by=session.get("name", "CS"), app_con=con, cin=cin, fy=fy)
+    con.close()
+    return render_template("partials/confirm_badge.html",
+                           label=label, element="classified")
+
+
+# ---- Step 5: validate & generate --------------------------------------
+@bp.route("/generate", methods=["GET", "POST"])
+def generate():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    if request.method == "POST":
+        db = current_app.taxonomy
+        last_xml = _last_year_xml(cin, fy)
+        if last_xml:
+            out = services.generate_from_instance(last_xml, db)
+            mode = "round-trip from uploaded instance"
+        else:
+            out = services.generate_from_confirmed(
+                _financials_path(cin, fy), fy, cin, _memory(cin), db,
+                report_docx=_report_docx(cin, fy))
+            mode = "forward from confirmed mappings"
+        with open(os.path.join(_filing_dir(cin, fy), "generated.xml"), "wb") as fh:
+            fh.write(out["xml"])
+        con = _con()
+        appdb.log_audit(con, cin, fy, "generate", element=mode)
+        appdb.set_filing_status(con, cin, fy,
+                                "generated" if out["report"].is_clean else "has_errors")
+        con.close()
+        return render_template("step5_generate.html", step=5, generated=True,
+                               mode=mode, report=out["report"],
+                               fact_count=out["fact_count"])
+    return render_template("step5_generate.html", step=5, generated=False)
+
+
+@bp.route("/download")
+def download():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    path = os.path.join(_filing_dir(cin, fy), "generated.xml")
+    if not os.path.exists(path):
+        return redirect(url_for("wizard.generate"))
+    return send_file(path, as_attachment=True,
+                     download_name=f"{cin}_{fy}.xml", mimetype="application/xml")
+
+
+# ---- Step 6: final gate (MCA V5.1, manual) ----------------------------
+@bp.route("/final")
+def final():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    return render_template("step6_final.html", step=6)

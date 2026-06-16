@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Validate & generate{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Validate &amp; generate</h1>
+  {% if not generated %}
+  <p class="muted">We run internal pre-checks — balance equation, mandatory
+  elements, calculation rollups and anomaly flags — then build the instance
+  document. Generation is blocked while any error remains (fail closed).</p>
+  <form method="post" action="{{ url_for('wizard.generate') }}">
+    <button class="btn" type="submit">Validate &amp; generate →</button>
+  </form>
+  {% else %}
+  <p class="muted">Generated ({{ mode }}) — {{ fact_count }} facts. Validation:
+    <strong>{{ report.summary() }}</strong>.</p>
+  {% if report.is_clean %}
+    <p><span class="badge green">No errors</span> Ready for the MCA validation tool.</p>
+    <p>
+      <a class="btn" href="{{ url_for('wizard.download') }}">Download XML</a>
+      <a class="btn" href="{{ url_for('wizard.final') }}">Final gate →</a>
+    </p>
+  {% else %}
+    <p><span class="badge red">{{ report.errors|length }} errors must be fixed</span></p>
+  {% endif %}
+
+  {% if report.errors %}
+    <h2>Errors — you must fix</h2>
+    <table><tr><th>Check</th><th>Detail</th><th>Where</th></tr>
+    {% for f in report.errors %}
+      <tr><td><span class="badge red">{{ f.code }}</span></td>
+          <td>{{ f.message }}</td>
+          <td class="src">{{ f.element or '' }} {{ f.context_id or '' }}</td></tr>
+    {% endfor %}</table>
+  {% endif %}
+  {% if report.warnings %}
+    <h2>Warnings — look at these</h2>
+    <table><tr><th>Check</th><th>Detail</th></tr>
+    {% for f in report.warnings[:30] %}
+      <tr><td><span class="badge amber">{{ f.code }}</span></td>
+          <td>{{ f.message }}</td></tr>
+    {% endfor %}</table>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

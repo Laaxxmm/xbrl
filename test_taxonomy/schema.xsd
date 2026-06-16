@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:xbrli="http://www.xbrl.org/2003/instance"
+  xmlns:link="http://www.xbrl.org/2003/linkbase"
+  xmlns:in-ca="http://www.icai.org/xbrl/taxonomy/CnI"
+  targetNamespace="http://www.icai.org/xbrl/taxonomy/CnI"
+  elementFormDefault="qualified">
+  <xsd:element name="RevenueFromOperations" id="in-ca_RevenueFromOperations" type="xbrli:monetaryItemType" substitutionGroup="xbrli:item" xbrli:periodType="duration" xbrli:balance="credit" nillable="true"/>
+  <xsd:element name="OtherIncome" id="in-ca_OtherIncome" type="xbrli:monetaryItemType" substitutionGroup="xbrli:item" xbrli:periodType="duration" xbrli:balance="credit" nillable="true"/>
+  <xsd:element name="Revenue" id="in-ca_Revenue" type="xbrli:monetaryItemType" substitutionGroup="xbrli:item" xbrli:periodType="duration" xbrli:balance="credit" nillable="true"/>
+  <xsd:element name="TradeReceivables" id="in-ca_TradeReceivables" type="xbrli:monetaryItemType" substitutionGroup="xbrli:item" xbrli:periodType="instant" xbrli:balance="debit" nillable="true"/>
+  <xsd:element name="DisclosureOfRevenueExplanatoryTextBlock" id="in-ca_DisclosureOfRevenueExplanatoryTextBlock" type="xbrli:stringItemType" substitutionGroup="xbrli:item" xbrli:periodType="duration" nillable="true"/>
+  <xsd:element name="ClassesOfShareCapitalAxis" id="in-ca_ClassesOfShareCapitalAxis" type="xbrli:stringItemType" substitutionGroup="xbrldt:dimensionItem" xmlns:xbrldt="http://xbrl.org/2005/xbrldt" abstract="true" xbrli:periodType="duration"/>
+  <xsd:element name="EquityShares1Member" id="in-ca_EquityShares1Member" type="xbrli:stringItemType" substitutionGroup="xbrli:item" abstract="true" xbrli:periodType="duration"/>
+  <link:roleType roleURI="http://www.icai.org/role/StatementOfProfitAndLoss" id="SPL">
+    <link:definition>[200000] Statement of profit and loss</link:definition>
+  </link:roleType>
+</xsd:schema>

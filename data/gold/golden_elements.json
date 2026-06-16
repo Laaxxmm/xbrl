@@ -1,0 +1,4198 @@
+{
+  "elements": [
+    {
+      "element": "AcquisitionsThroughBusinessCombinationsTangibleAssets",
+      "qname": "in-gaap:AcquisitionsThroughBusinessCombinationsTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Acquisitions through business combinations tangible assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
+      "qname": "in-gaap:AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Additions other than through business combinations tangible assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdditionsToReserves",
+      "qname": "in-gaap:AdditionsToReserves",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Additions to reserves",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AddressOfAuditors",
+      "qname": "in-ca:AddressOfAuditors",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Address of auditors",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AddressOfRegisteredOfficeOfCompany",
+      "qname": "in-ca:AddressOfRegisteredOfficeOfCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Address of registered office of company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForDecreaseIncreaseInInventories",
+      "qname": "in-gaap:AdjustmentsForDecreaseIncreaseInInventories",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for decrease (increase) in inventories",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForDecreaseIncreaseInOtherCurrentAssets",
+      "qname": "in-gaap:AdjustmentsForDecreaseIncreaseInOtherCurrentAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for decrease (increase) in other current assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForDecreaseIncreaseInTradeReceivables",
+      "qname": "in-gaap:AdjustmentsForDecreaseIncreaseInTradeReceivables",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for decrease (increase) in trade receivables",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForDepreciationAndAmortisationExpense",
+      "qname": "in-gaap:AdjustmentsForDepreciationAndAmortisationExpense",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for depreciation and amortisation expense",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForFinanceCosts",
+      "qname": "in-gaap:AdjustmentsForFinanceCosts",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for finance costs",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities",
+      "qname": "in-gaap:AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for increase (decrease) in other current liabilities",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForIncreaseDecreaseInTradePayables",
+      "qname": "in-gaap:AdjustmentsForIncreaseDecreaseInTradePayables",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for increase (decrease) in trade payables",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForReconcileProfitLoss",
+      "qname": "in-gaap:AdjustmentsForReconcileProfitLoss",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for reconcile profit (loss)",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsForWorkingCapital",
+      "qname": "in-gaap:AdjustmentsForWorkingCapital",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments for working capital",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AdjustmentsToProfitLoss",
+      "qname": "in-gaap:AdjustmentsToProfitLoss",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Adjustments to profit (loss)",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateAmountOfQuotedCurrentInvestments",
+      "qname": "in-gaap:AggregateAmountOfQuotedCurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate amount of quoted current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateAmountOfQuotedNoncurrentInvestments",
+      "qname": "in-gaap:AggregateAmountOfQuotedNoncurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate amount of quoted non-current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateAmountOfTradeReceivablesOutstandingForPeriodExceedingSixMonths",
+      "qname": "in-gaap:AggregateAmountOfTradeReceivablesOutstandingForPeriodExceedingSixMonths",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate amount of trade receivables outstanding for period exceeding six months",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateAmountOfUnquotedCurrentInvestments",
+      "qname": "in-gaap:AggregateAmountOfUnquotedCurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate amount of unquoted current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateAmountOfUnquotedNoncurrentInvestments",
+      "qname": "in-gaap:AggregateAmountOfUnquotedNoncurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate amount of unquoted non-current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateProvisionForDiminutionInValueOfCurrentInvestments",
+      "qname": "in-gaap:AggregateProvisionForDiminutionInValueOfCurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate provision for diminution in value of current investments",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AggregateProvisionForDiminutionInValueOfNoncurrentInvestments",
+      "qname": "in-gaap:AggregateProvisionForDiminutionInValueOfNoncurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Aggregate provision for diminution in value of non-current investments",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AllowanceForBadAndDoubtfulDebts",
+      "qname": "in-gaap:AllowanceForBadAndDoubtfulDebts",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Allowance for bad and doubtful debts",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AllowanceForBadAndDoubtfulLoansAndAdvances",
+      "qname": "in-gaap:AllowanceForBadAndDoubtfulLoansAndAdvances",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Allowance for bad and doubtful loans and advances",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountCSRToBeSpentForFinancialYear",
+      "qname": "in-gaap:AmountCSRToBeSpentForFinancialYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount CSR to be spent for financial year",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfBonusIssueDuringPeriod",
+      "qname": "in-gaap:AmountOfBonusIssueDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of bonus issue during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfDividendRemittedInForeignCurrency",
+      "qname": "in-gaap:AmountOfDividendRemittedInForeignCurrency",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of dividend remitted in foreign currency",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfDividendsProposedToBeDistributedToEquityShareholders",
+      "qname": "in-gaap:AmountOfDividendsProposedToBeDistributedToEquityShareholders",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of dividends proposed to be distributed to equity shareholders",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfIssueAllottedForContractsWithoutPaymentReceivedInCashDuringPeriod",
+      "qname": "in-gaap:AmountOfIssueAllottedForContractsWithoutPaymentReceivedInCashDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of issue allotted for contracts without payment received in cash during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfIssueUnderSchemeOfAmalgamationDuringPeriod",
+      "qname": "in-gaap:AmountOfIssueUnderSchemeOfAmalgamationDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of issue under scheme of amalgamation during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfOtherIssuesDuringPeriod",
+      "qname": "in-gaap:AmountOfOtherIssuesDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of other issues during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfPerShareDividendProposedToBeDistributedToEquityShareholders",
+      "qname": "in-gaap:AmountOfPerShareDividendProposedToBeDistributedToEquityShareholders",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of per share dividend proposed to be distributed to equity shareholders",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "perShareItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfPublicIssueDuringPeriod",
+      "qname": "in-gaap:AmountOfPublicIssueDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount of public issue during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfShareApplicationMoneyReceivedBackDuringYear",
+      "qname": "in-ca:AmountOfShareApplicationMoneyReceivedBackDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Amount of share application money received back during year",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountOfShareApplicationMoneyRepaidReturnedBackDuringYear",
+      "qname": "in-ca:AmountOfShareApplicationMoneyRepaidReturnedBackDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Amount of share application money repaid returned back during year",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountPerShareCalledInCaseSharesNotFullyCalled",
+      "qname": "in-gaap:AmountPerShareCalledInCaseSharesNotFullyCalled",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount per share called in case shares not fully called",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "perShareItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountRaisedFromPublicOfferingDuringYear",
+      "qname": "in-ca:AmountRaisedFromPublicOfferingDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Amount raised from public offering during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountRemainingUnutilisedReceivedInRespectOfPublicOffering",
+      "qname": "in-ca:AmountRemainingUnutilisedReceivedInRespectOfPublicOffering",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Amount remaining unutilised received in respect of public offering",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountUnspentCSR",
+      "qname": "in-gaap:AmountUnspentCSR",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount unspent CSR",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountUtilisedTowardsSpecifiedPurposesForPublicOffering",
+      "qname": "in-ca:AmountUtilisedTowardsSpecifiedPurposesForPublicOffering",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Amount utilised towards specified purposes for public offering",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties",
+      "qname": "in-gaap:AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount written back during period in respect of debts due to related parties",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties",
+      "qname": "in-gaap:AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Amount written off during period in respect of debts due from related parties",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ApplicationMoneyReceivedForAllotmentOfSecuritiesAndDueForRefundAndInterestAccruedThereon",
+      "qname": "in-gaap:ApplicationMoneyReceivedForAllotmentOfSecuritiesAndDueForRefundAndInterestAccruedThereon",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Application money received for allotment of securities and due for refund and interest accrued thereon",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AppropriationTowardsBonusShares",
+      "qname": "in-gaap:AppropriationTowardsBonusShares",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Appropriation towards bonus shares",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "AppropriationsForDividendDividendTaxAndGeneralReserve",
+      "qname": "in-gaap:AppropriationsForDividendDividendTaxAndGeneralReserve",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Appropriations for dividend, dividend tax and general reserve",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Assets",
+      "qname": "in-gaap:Assets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BadDebtsAdvancesWrittenOff",
+      "qname": "in-gaap:BadDebtsAdvancesWrittenOff",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Bad debts advances written off",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BadDebtsOfRelatedPartiesAsPerAS18",
+      "qname": "in-ca:BadDebtsOfRelatedPartiesAsPerAS18",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Bad debts of related parties as per AS-18",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BadDebtsWrittenOff",
+      "qname": "in-gaap:BadDebtsWrittenOff",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Bad debts written off",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BalanceWithBanks",
+      "qname": "in-gaap:BalanceWithBanks",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Balance with banks",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BalancesHeldWithBanksToExtentHeldAsMarginMoneyOrSecurityAgainstBorrowingsGuaranteesOrOtherCommitments",
+      "qname": "in-gaap:BalancesHeldWithBanksToExtentHeldAsMarginMoneyOrSecurityAgainstBorrowingsGuaranteesOrOtherCommitments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Balances held with banks to extent held as margin money or security against borrowings, guarantees or other commitments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BankCharges",
+      "qname": "in-gaap:BankCharges",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Bank charges",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BankDepositsWithMoreThanTwelveMonthsMaturity",
+      "qname": "in-gaap:BankDepositsWithMoreThanTwelveMonthsMaturity",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Bank deposits with more than twelve months maturity",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "BasicEarningPerEquityShare",
+      "qname": "in-gaap:BasicEarningPerEquityShare",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Basic earning per equity share",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "perShareItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Borrowings",
+      "qname": "in-gaap:Borrowings",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Borrowings",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CSRExpenditure",
+      "qname": "in-gaap:CSRExpenditure",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "CSR expenditure",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CapitalSubsidiesOrGrantsReceivedFromGovernmentAuthorities",
+      "qname": "in-gaap:CapitalSubsidiesOrGrantsReceivedFromGovernmentAuthorities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Capital subsidies or grants received from government authorities",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashAndBankBalances",
+      "qname": "in-gaap:CashAndBankBalances",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash and bank balances",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashAndCashEquivalents",
+      "qname": "in-gaap:CashAndCashEquivalents",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash and cash equivalents",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "qname": "in-gaap:CashFlowsFromUsedInFinancingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in financing activities",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInFinancingActivitiesBeforeExtraordinaryItems",
+      "qname": "in-gaap:CashFlowsFromUsedInFinancingActivitiesBeforeExtraordinaryItems",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in financing activities before extraordinary items",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "qname": "in-gaap:CashFlowsFromUsedInInvestingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in investing activities",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems",
+      "qname": "in-gaap:CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in investing activities before extraordinary items",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "qname": "in-gaap:CashFlowsFromUsedInOperatingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in operating activities",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInOperatingActivitiesBeforeExtraordinaryItems",
+      "qname": "in-gaap:CashFlowsFromUsedInOperatingActivitiesBeforeExtraordinaryItems",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in operating activities before extraordinary items",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashFlowsFromUsedInOperations",
+      "qname": "in-gaap:CashFlowsFromUsedInOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash flows from used in operations",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CashOnHand",
+      "qname": "in-gaap:CashOnHand",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cash on hand",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CategoryOfAuditor",
+      "qname": "in-ca:CategoryOfAuditor",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Category of auditor",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "CategoryOfAuditor",
+      "is_text_block": false
+    },
+    {
+      "element": "ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock",
+      "qname": "in-gaap:ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Changes in accounting estimate and accounting policy explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "qname": "in-gaap:ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Changes in inventories of finished goods, work-in-progress and stock-in-trade",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ChangesInInventoriesOfStockInTrade",
+      "qname": "in-gaap:ChangesInInventoriesOfStockInTrade",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Changes in inventories of stock-in-trade",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ChangesInReserves",
+      "qname": "in-gaap:ChangesInReserves",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Changes in reserves",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ChangesInTangibleAssets",
+      "qname": "in-gaap:ChangesInTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Changes in tangible assets",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ConsumptionOfStoresAndSpareParts",
+      "qname": "in-gaap:ConsumptionOfStoresAndSpareParts",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Consumption of stores and spare parts",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ContentOfReport",
+      "qname": "in-ca:ContentOfReport",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Content of report",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "ContentOfReport",
+      "is_text_block": false
+    },
+    {
+      "element": "ContingentLiabilitiesAndCommitments",
+      "qname": "in-gaap:ContingentLiabilitiesAndCommitments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Contingent liabilities and commitments",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CorporateIdentityNumber",
+      "qname": "in-ca:CorporateIdentityNumber",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Corporate identity number",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "CINNumber",
+      "is_text_block": false
+    },
+    {
+      "element": "CostFreight",
+      "qname": "in-gaap:CostFreight",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cost freight",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CostOfMaterialsConsumed",
+      "qname": "in-gaap:CostOfMaterialsConsumed",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cost of materials consumed",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CostTransportation",
+      "qname": "in-gaap:CostTransportation",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Cost transportation",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CountryOfIncorporationOrResidenceOfRelatedParty",
+      "qname": "in-ca:CountryOfIncorporationOrResidenceOfRelatedParty",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Country of incorporation or residence of related party",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CountryOfIncorporationOrResidenceOfShareholder",
+      "qname": "in-ca:CountryOfIncorporationOrResidenceOfShareholder",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Country of incorporation or residence of shareholder",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CurrentAssets",
+      "qname": "in-gaap:CurrentAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Current assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CurrentInvestments",
+      "qname": "in-gaap:CurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CurrentLiabilities",
+      "qname": "in-gaap:CurrentLiabilities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Current liabilities",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CurrentLiabilitiesPortionOfShareApplicationMoneyPendingAllotment",
+      "qname": "in-gaap:CurrentLiabilitiesPortionOfShareApplicationMoneyPendingAllotment",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Current liabilities portion of share application money pending allotment",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CurrentTax",
+      "qname": "in-gaap:CurrentTax",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Current tax",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "CurrentTaxPertainingToCurrentYear",
+      "qname": "in-gaap:CurrentTaxPertainingToCurrentYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Current tax pertaining to current year",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfBirthOfKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:DateOfBirthOfKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of birth of key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
+      "qname": "in-ca:DateOfBoardMeetingWhenFinalAccountsWereApproved",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of board meeting when final accounts were approved",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfBoardOfDirectorsMeetingInWhichBoardReportReferredToUnderSection134WasApproved",
+      "qname": "in-ca:DateOfBoardOfDirectorsMeetingInWhichBoardReportReferredToUnderSection134WasApproved",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of board of directors' meeting in which board's report referred to under section 134 was approved",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfEndOfReportingPeriod",
+      "qname": "in-ca:DateOfEndOfReportingPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of end of reporting period",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfSigningAuditReportByAuditors",
+      "qname": "in-ca:DateOfSigningAuditReportByAuditors",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of signing audit report by auditors",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfSigningBoardReport",
+      "qname": "in-ca:DateOfSigningBoardReport",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of signing board report",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfSigningOfBalanceSheetByAuditors",
+      "qname": "in-ca:DateOfSigningOfBalanceSheetByAuditors",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of signing of balance sheet by auditors",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfSigningOfFinancialStatementsByDirector",
+      "qname": "in-ca:DateOfSigningOfFinancialStatementsByDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of signing of financial statements by director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DateOfStartOfReportingPeriod",
+      "qname": "in-ca:DateOfStartOfReportingPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Date of start of reporting period",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DebenturesClaimedButNotPaid",
+      "qname": "in-gaap:DebenturesClaimedButNotPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Debentures claimed but not paid",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DeferredTax",
+      "qname": "in-gaap:DeferredTax",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Deferred tax",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DeferredTaxLiabilitiesNet",
+      "qname": "in-gaap:DeferredTaxLiabilitiesNet",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Deferred tax liabilities (net)",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepositsAcceptedOrRenewedDuringPeriod",
+      "qname": "in-gaap:DepositsAcceptedOrRenewedDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Deposits accepted or renewed during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepositsMaturedAndClaimedButNotPaid",
+      "qname": "in-gaap:DepositsMaturedAndClaimedButNotPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Deposits matured and claimed but not paid",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepositsMaturedAndClaimedButNotPaidDuringPeriod",
+      "qname": "in-gaap:DepositsMaturedAndClaimedButNotPaidDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Deposits matured and claimed but not paid during period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepositsMaturedButNotClaimed",
+      "qname": "in-gaap:DepositsMaturedButNotClaimed",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Deposits matured but not claimed",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepreciationDepletionAndAmortisationExpense",
+      "qname": "in-gaap:DepreciationDepletionAndAmortisationExpense",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Depreciation, depletion and amortisation expense",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepreciationExpense",
+      "qname": "in-gaap:DepreciationExpense",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Depreciation expense",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepreciationMethodTangibleAssets",
+      "qname": "in-gaap:DepreciationMethodTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Depreciation method tangible assets",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DepreciationTangibleAssets",
+      "qname": "in-gaap:DepreciationTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Depreciation tangible assets",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfNatureOfRelatedPartyRelationship",
+      "qname": "in-gaap:DescriptionOfNatureOfRelatedPartyRelationship",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Description of nature of related party relationship",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "DescriptionOfNatureOfRelatedParty",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfNatureOfTransactionsWithRelatedParty",
+      "qname": "in-gaap:DescriptionOfNatureOfTransactionsWithRelatedParty",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Description of nature of transactions with related party",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfPresentationCurrency",
+      "qname": "in-ca:DescriptionOfPresentationCurrency",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Description of presentation currency",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfProductOrService",
+      "qname": "in-ca:DescriptionOfProductOrService",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Description of product or service",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfProductOrServiceCategory",
+      "qname": "in-ca:DescriptionOfProductOrServiceCategory",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Description of product or service category",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfStateOfCompaniesAffair",
+      "qname": "in-ca:DescriptionOfStateOfCompaniesAffair",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Description of state of companies affair",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfTermsOfSharesReservedForIssueUnderOptionsAndContractsOrCommitmentsForSaleOfSharesOrDisinvestment",
+      "qname": "in-gaap:DescriptionOfTermsOfSharesReservedForIssueUnderOptionsAndContractsOrCommitmentsForSaleOfSharesOrDisinvestment",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Description of terms of shares reserved for issue under options and contracts or commitments for sale of shares or disinvestment",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DescriptionOfWhetherCompanyHaveSufficientAuthorisedCapitalToCoverProposedShareCapitalAmountResultingFromAllotment",
+      "qname": "in-gaap:DescriptionOfWhetherCompanyHaveSufficientAuthorisedCapitalToCoverProposedShareCapitalAmountResultingFromAllotment",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Description of whether company have sufficient authorised capital to cover proposed share capital amount resulting from allotment",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DesignationOfDirector",
+      "qname": "in-ca:DesignationOfDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Designation of director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DesignationOfKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:DesignationOfKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Designation of key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "TypeOfKeyManagerialPersonnel",
+      "is_text_block": false
+    },
+    {
+      "element": "DetailsOfDepositsWhichAreNotInComplianceWithRequirementsOfChapterVOfCompaniesActTextBlock",
+      "qname": "in-ca:DetailsOfDepositsWhichAreNotInComplianceWithRequirementsOfChapterVOfCompaniesActTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details of deposits which are not in compliance with requirements of chapter v of act [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DetailsOfDirectorsOrKeyManagerialPersonnelsWhoWereAppointedOrHaveResignedDuringYearTextBlock",
+      "qname": "in-ca:DetailsOfDirectorsOrKeyManagerialPersonnelsWhoWereAppointedOrHaveResignedDuringYearTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details of directors or key managerial personnels who were appointed or have resigned during year [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany",
+      "qname": "in-ca:DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details of material changes and commitment occurred during period affecting financial position of company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DetailsOfSignificantAndMaterialOrdersPassedByRegulatorsOrCourtsOrTribunalsImpactingGoingConcernStatusAndCompanysOperationsInFutureTextBlock",
+      "qname": "in-ca:DetailsOfSignificantAndMaterialOrdersPassedByRegulatorsOrCourtsOrTribunalsImpactingGoingConcernStatusAndCompanysOperationsInFutureTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details of significant and material orders passed by regulators or courts or tribunals impacting going concern status and company’s operations in future [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DetailsOnPolicyDevelopmentAndImplementationByCompanyOnCorporateSocialResponsibilityInitiativesTakenDuringYearTextBlock",
+      "qname": "in-ca:DetailsOnPolicyDevelopmentAndImplementationByCompanyOnCorporateSocialResponsibilityInitiativesTakenDuringYearTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details on policy development and implementation by company on corporate social responsibility initiatives taken during year [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DetailsRegardingAdequacyOfInternalFinancialControlsWithReferenceToFinancialStatementsTextBlock",
+      "qname": "in-ca:DetailsRegardingAdequacyOfInternalFinancialControlsWithReferenceToFinancialStatementsTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details regarding adequacy of internal financial controls with reference to financial statements [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DetailsRegardingEnergyConservation",
+      "qname": "in-ca:DetailsRegardingEnergyConservation",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details regarding energy conservation",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DetailsRegardingForeignExchangeEarningsAndOutgo",
+      "qname": "in-ca:DetailsRegardingForeignExchangeEarningsAndOutgo",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details regarding foreign exchange earnings and outgo",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DetailsRegardingTechnologyAbsorption",
+      "qname": "in-ca:DetailsRegardingTechnologyAbsorption",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details regarding technology absorption",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DetailsRelatingToDepositsCoveredUnderChapterVOfCompaniesActTextBlock",
+      "qname": "in-ca:DetailsRelatingToDepositsCoveredUnderChapterVOfCompaniesActTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Details relating to deposits covered under chapter v of companies act [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DilutedEarningsPerEquityShare",
+      "qname": "in-gaap:DilutedEarningsPerEquityShare",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Diluted earnings per equity share",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "perShareItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DirectorIdentificationNumberOfDirector",
+      "qname": "in-ca:DirectorIdentificationNumberOfDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Director identification number of director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "DINNumber",
+      "is_text_block": false
+    },
+    {
+      "element": "DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Director identification number of key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "DINNumber",
+      "is_text_block": false
+    },
+    {
+      "element": "DirectorsSittingFees",
+      "qname": "in-gaap:DirectorsSittingFees",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Directors sitting fees",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureForCompaniesCoveredUnderSubSection1OfSection178OnDirectorsAppointmentAndRemunerationIncludingOtherMattersProvidedUnderSubSection3OfSection178TextBlock",
+      "qname": "in-ca:DisclosureForCompaniesCoveredUnderSubSection1OfSection178OnDirectorsAppointmentAndRemunerationIncludingOtherMattersProvidedUnderSubSection3OfSection178TextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure for companies covered under section 178(1) on directors appointment and remuneration including other matters provided under section 178(3) [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureInAuditorsReportExplanatoryTextBlock",
+      "qname": "in-ca:DisclosureInAuditorsReportExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditor’s report explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to compliance with Section 185 and 186 of Companies Act, 2013",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to default in repayment of financial dues",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToDepositsAccepted",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToDepositsAccepted",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to deposits accepted",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToFixedAssets",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToFixedAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to fixed assets",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to fraud by the company or on the company by its officers or its employees reported during period",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToInventories",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToInventories",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to inventories",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToLoans",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToLoans",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to loans",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to maintenance of cost records",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToManagerialRemuneration",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToManagerialRemuneration",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to managerial remuneration",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToNidhiCompany",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToNidhiCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to Nidhi Company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to non-cash transactions with directors or persons connected with him",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to preferential allotment or private placement of shares or convertible debentures",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to public offer and term loans used for purpose for which those were raised",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to registration under section 45-IA of Reserve Bank of India Act, 1934",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to statutory dues [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties",
+      "qname": "in-ca:DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in auditors report relating to transactions with related parties",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock",
+      "qname": "in-ca:DisclosureInBoardOfDirectorsReportExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure in board of directors report explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of accounting policies, change in accounting policies and changes in estimates explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfAccountingPoliciesExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfAccountingPoliciesExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of accounting policies explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfAppointmentAndRemunerationOfManagerialPersonnelsTextBlock",
+      "qname": "in-ca:DisclosureOfAppointmentAndRemunerationOfManagerialPersonnelsTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of appointment and remuneration of managerial personnels [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfChangeInNatureOfBusinessTextBlock",
+      "qname": "in-ca:DisclosureOfChangeInNatureOfBusinessTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of change in nature of business [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfCompaniesWhichHaveBecomeOrCeasedToBeItsSubsidiariesJointVenturesOrAssociateCompaniesDuringYearTextBlock",
+      "qname": "in-ca:DisclosureOfCompaniesWhichHaveBecomeOrCeasedToBeItsSubsidiariesJointVenturesOrAssociateCompaniesDuringYearTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of companies which have become or ceased to be its subsidiaries, joint ventures or associate companies during year [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfContingentLiabilitiesExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfContingentLiabilitiesExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of contingent liabilities explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfEarningsPerShareExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfEarningsPerShareExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of earnings per share explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfEmployeeBenefitsExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfEmployeeBenefitsExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of employee benefits explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfExtractOfAnnualReturnAsProvidedUnderSubSection3OfSection92TextBlock",
+      "qname": "in-ca:DisclosureOfExtractOfAnnualReturnAsProvidedUnderSubSection3OfSection92TextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of extract of annual return as provided under section 92(3) [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfFinancialSummaryOrHighlightsTextBlock",
+      "qname": "in-ca:DisclosureOfFinancialSummaryOrHighlightsTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of financial summary or highlights [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfGeneralInformationAboutCompanyTextBlock",
+      "qname": "in-gaap:DisclosureOfGeneralInformationAboutCompanyTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of general information about company [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of notes on income taxes explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of notes on other provisions, contingent liabilities and contingent assets explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of notes on related party explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfOtherProvisionsExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfOtherProvisionsExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of other provisions explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfRevenueExplanatoryTextBlock",
+      "qname": "in-gaap:DisclosureOfRevenueExplanatoryTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disclosure of revenue explanatory [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfStatementOnDeclarationGivenByIndependentDirectorsUnderSubSection6OfSection149TextBlock",
+      "qname": "in-ca:DisclosureOfStatementOnDeclarationGivenByIndependentDirectorsUnderSubSection6OfSection149TextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of statement on declaration given by independent directors under section 149(6) [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureOfStatementOnDevelopmentAndImplementationOfRiskManagementPolicyTextBlock",
+      "qname": "in-ca:DisclosureOfStatementOnDevelopmentAndImplementationOfRiskManagementPolicyTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure of statement on development and implementation of risk management policy [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "DisclosureRelatingToAmountsIfAnyWhichIsProposedToCarryToAnyReserves",
+      "qname": "in-ca:DisclosureRelatingToAmountsIfAnyWhichIsProposedToCarryToAnyReserves",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure relating to amounts if any which is proposed to carry to any reserves",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets",
+      "qname": "in-ca:DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure relating to physical verification and material discrepancies of fixed assets",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosureRelatingToTitleDeedsOfImmovableProperties",
+      "qname": "in-ca:DisclosureRelatingToTitleDeedsOfImmovableProperties",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosure relating to title deeds of immovable properties",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosuresInDirectorsResponsibilityStatement",
+      "qname": "in-ca:DisclosuresInDirectorsResponsibilityStatement",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosures in director’s responsibility statement",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisclosuresRelatingToAmountRecommendedToBePaidAsDividend",
+      "qname": "in-ca:DisclosuresRelatingToAmountRecommendedToBePaidAsDividend",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Disclosures relating to amount recommended to be paid as dividend",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisposalsTangibleAssets",
+      "qname": "in-gaap:DisposalsTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disposals tangible assets",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisposalsTangibleAssetsOthers",
+      "qname": "in-gaap:DisposalsTangibleAssetsOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disposals tangible assets, others",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DisposalsTangibleAssetsThroughDemergers",
+      "qname": "in-gaap:DisposalsTangibleAssetsThroughDemergers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Disposals tangible assets through demergers",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DividendIncome",
+      "qname": "in-gaap:DividendIncome",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Dividend income",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DomesticSaleManufacturedGoods",
+      "qname": "in-ca:DomesticSaleManufacturedGoods",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Domestic sale manufactured goods",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "DomesticTurnoverGoodsGross",
+      "qname": "in-ca:DomesticTurnoverGoodsGross",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Domestic turnover goods, gross",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "EarningsInForeignCurrency",
+      "qname": "in-gaap:EarningsInForeignCurrency",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Earnings in foreign currency",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ElectricityExpenses",
+      "qname": "in-gaap:ElectricityExpenses",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Electricity expenses",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "EmployeeBenefitExpense",
+      "qname": "in-gaap:EmployeeBenefitExpense",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Employee benefit expense",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "EquityAndLiabilities",
+      "qname": "in-gaap:EquityAndLiabilities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Equity and liabilities",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ExpenditureInForeignCurrency",
+      "qname": "in-gaap:ExpenditureInForeignCurrency",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Expenditure in foreign currency",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ExpenditureOnDividendPaid",
+      "qname": "in-gaap:ExpenditureOnDividendPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Expenditure on dividend paid",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Expenses",
+      "qname": "in-gaap:Expenses",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Expenses",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "FinanceCosts",
+      "qname": "in-gaap:FinanceCosts",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Finance costs",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "FirmsRegistrationNumberOfAuditFirm",
+      "qname": "in-ca:FirmsRegistrationNumberOfAuditFirm",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Firms registration number of audit firm",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "FirstNameOfDirector",
+      "qname": "in-ca:FirstNameOfDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "First name of director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "FixedAssets",
+      "qname": "in-gaap:FixedAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Fixed assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "FixedDepositsWithBanks",
+      "qname": "in-gaap:FixedDepositsWithBanks",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Fixed deposits with banks",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "GrossSalaryToKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:GrossSalaryToKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Gross salary to key managerial personnel or director",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "GrossValueOfTransactionWithRelatedPartiesAsPerAS18",
+      "qname": "in-ca:GrossValueOfTransactionWithRelatedPartiesAsPerAS18",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Gross value of transaction with related parties as per AS-18",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "HighestTurnoverContributingProductOrServiceITC8DigitCode",
+      "qname": "in-ca:HighestTurnoverContributingProductOrServiceITC8DigitCode",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Highest turnover contributing product or service (ITC 8 digit) code",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "ITCNumber8Digits",
+      "is_text_block": false
+    },
+    {
+      "element": "ImpairmentLossRecognisedInProfitOrLossTangibleAssets",
+      "qname": "in-gaap:ImpairmentLossRecognisedInProfitOrLossTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Impairment loss recognised in profit or loss tangible assets",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncomeTaxesPaidRefund",
+      "qname": "in-gaap:IncomeTaxesPaidRefund",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Income taxes paid (refund)",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncomeTaxesPaidRefundClassifiedAsOperatingActivities",
+      "qname": "in-gaap:IncomeTaxesPaidRefundClassifiedAsOperatingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Income taxes paid (refund), classified as operating activities",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "qname": "in-gaap:IncreaseDecreaseInCashAndCashEquivalents",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Increase (decrease) in cash and cash equivalents",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges",
+      "qname": "in-gaap:IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Increase (decrease) in cash and cash equivalents before effect of exchange rate changes",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncreaseDecreaseInNumberOfSharesOutstanding",
+      "qname": "in-gaap:IncreaseDecreaseInNumberOfSharesOutstanding",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Increase (decrease) in number of shares outstanding",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncreaseDecreaseInShareCapital",
+      "qname": "in-gaap:IncreaseDecreaseInShareCapital",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Increase (decrease) in share capital",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IncreaseDecreaseThroughNetExchangeDifferencesTangibleAssets",
+      "qname": "in-gaap:IncreaseDecreaseThroughNetExchangeDifferencesTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Increase (decrease) through net exchange differences tangible assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Insurance",
+      "qname": "in-gaap:Insurance",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Insurance",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "IntangibleAssets",
+      "qname": "in-gaap:IntangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Intangible assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestAccruedAndDueOnBorrowings",
+      "qname": "in-gaap:InterestAccruedAndDueOnBorrowings",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest accrued and due on borrowings",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestAccruedAndDueOnPublicDeposits",
+      "qname": "in-gaap:InterestAccruedAndDueOnPublicDeposits",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest accrued and due on public deposits",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestAccruedButNotDueOnBorrowings",
+      "qname": "in-gaap:InterestAccruedButNotDueOnBorrowings",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest accrued but not due on borrowings",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestAccruedButNotDueOnPublicDeposits",
+      "qname": "in-gaap:InterestAccruedButNotDueOnPublicDeposits",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest accrued but not due on public deposits",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestExpense",
+      "qname": "in-gaap:InterestExpense",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest expense",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestIncome",
+      "qname": "in-gaap:InterestIncome",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest income",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestOnDepositsAccruedAndDueButNotPaid",
+      "qname": "in-gaap:InterestOnDepositsAccruedAndDueButNotPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest on deposits accrued and due but not paid",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestPaidClassifiedAsFinancingActivities",
+      "qname": "in-gaap:InterestPaidClassifiedAsFinancingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest paid classified as financing activities",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "InterestUnclaimedAmount",
+      "qname": "in-gaap:InterestUnclaimedAmount",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Interest unclaimed amount",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Inventories",
+      "qname": "in-gaap:Inventories",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Inventories",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "KeyManagerialPersonnelOrDirectorRemuneration",
+      "qname": "in-ca:KeyManagerialPersonnelOrDirectorRemuneration",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Total key managerial personnel or director remuneration",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LevelOfRoundingUsedInFinancialStatements",
+      "qname": "in-ca:LevelOfRoundingUsedInFinancialStatements",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Level of rounding used in financial statements",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "LevelOfRounding",
+      "is_text_block": false
+    },
+    {
+      "element": "LoansAndAdvances",
+      "qname": "in-gaap:LoansAndAdvances",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loans and advances",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LoansAndAdvancesDueByDirectors",
+      "qname": "in-gaap:LoansAndAdvancesDueByDirectors",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loans and advances due by directors",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LoansAndAdvancesDueByDirectorsOtherOfficersOrOthers",
+      "qname": "in-gaap:LoansAndAdvancesDueByDirectorsOtherOfficersOrOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loans and advances due by directors, other officers or others",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LoansAndAdvancesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector",
+      "qname": "in-gaap:LoansAndAdvancesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loans and advances due by firms or companies in which any director is partner or director",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LoansAndAdvancesDueByOtherOfficers",
+      "qname": "in-gaap:LoansAndAdvancesDueByOtherOfficers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loans and advances due by other officers",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LoansAndAdvancesGross",
+      "qname": "in-gaap:LoansAndAdvancesGross",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loans and advances, gross",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LongTermBorrowings",
+      "qname": "in-gaap:LongTermBorrowings",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Long-term borrowings",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LongTermLoansAndAdvances",
+      "qname": "in-gaap:LongTermLoansAndAdvances",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Long-term loans and advances",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LongTermProvisions",
+      "qname": "in-gaap:LongTermProvisions",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Long-term provisions",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LossOnDisposalDiscardDemolishmentAndDestructionOfDepreciableTangibleAsset",
+      "qname": "in-gaap:LossOnDisposalDiscardDemolishmentAndDestructionOfDepreciableTangibleAsset",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loss on disposal, discard, demolishment and destruction of depreciable tangible asset",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "LossOnDisposalOfIntangibleAsset",
+      "qname": "in-gaap:LossOnDisposalOfIntangibleAsset",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Loss on disposal of intangible asset",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ManagerialRemuneration",
+      "qname": "in-gaap:ManagerialRemuneration",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Managerial remuneration",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MarketValueOfQuotedCurrentInvestments",
+      "qname": "in-gaap:MarketValueOfQuotedCurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Market value of quoted current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MarketValueOfQuotedNoncurrentInvestments",
+      "qname": "in-gaap:MarketValueOfQuotedNoncurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Market value of quoted non-current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MembershipNumberOfAuditor",
+      "qname": "in-ca:MembershipNumberOfAuditor",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Membership number of auditor",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MinorityInterest",
+      "qname": "in-gaap:MinorityInterest",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Minority interest",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MiscellaneousExpenditureWrittenOff",
+      "qname": "in-gaap:MiscellaneousExpenditureWrittenOff",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Miscellaneous expenditure written off",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MiscellaneousExpenses",
+      "qname": "in-gaap:MiscellaneousExpenses",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Miscellaneous expenses",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "MiscellaneousOtherNonoperatingIncome",
+      "qname": "in-gaap:MiscellaneousOtherNonoperatingIncome",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Miscellaneous other non-operating income",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ModeOfValuation",
+      "qname": "in-gaap:ModeOfValuation",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Mode of valuation",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NameOfAuditFirm",
+      "qname": "in-ca:NameOfAuditFirm",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Name of audit firm",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NameOfAuditorSigningReport",
+      "qname": "in-ca:NameOfAuditorSigningReport",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Name of auditor signing report",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NameOfCompany",
+      "qname": "in-ca:NameOfCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Name of company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NameOfKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:NameOfKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Name of key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NameOfRelatedParty",
+      "qname": "in-gaap:NameOfRelatedParty",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Name of related party",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NameOfShareholder",
+      "qname": "in-gaap:NameOfShareholder",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Name of shareholder",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NatureOfOtherCurrentAssets",
+      "qname": "in-gaap:NatureOfOtherCurrentAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Nature of other current assets",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NatureOfOtherNoncurrentAssetsOthers",
+      "qname": "in-gaap:NatureOfOtherNoncurrentAssetsOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Nature of other non-current assets, others",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NatureOfReportStandaloneConsolidated",
+      "qname": "in-ca:NatureOfReportStandaloneConsolidated",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Nature of report standalone consolidated",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "NatureOfReport",
+      "is_text_block": false
+    },
+    {
+      "element": "NatureOfSecurity",
+      "qname": "in-gaap:NatureOfSecurity",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Nature of security",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NetWorthOfCompany",
+      "qname": "in-ca:NetWorthOfCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Net worth of company",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NoncurrentAssets",
+      "qname": "in-gaap:NoncurrentAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Non-current assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NoncurrentInvestments",
+      "qname": "in-gaap:NoncurrentInvestments",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Non-current investments",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NoncurrentLiabilities",
+      "qname": "in-gaap:NoncurrentLiabilities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Non-current liabilities",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear",
+      "qname": "in-ca:NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of employees in the company at the end of the financial Year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfMeetingsOfBoard",
+      "qname": "in-ca:NumberOfMeetingsOfBoard",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of meetings of board",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfOtherIssuesOfShares",
+      "qname": "in-ca:NumberOfOtherIssuesOfShares",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of other issues of shares",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfPersonShareApplicationMoneyPaidAsAtEndOfYear",
+      "qname": "in-ca:NumberOfPersonShareApplicationMoneyPaidAsAtEndOfYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of person share application money paid as at end of year",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfPersonShareApplicationMoneyPaidDuringYear",
+      "qname": "in-ca:NumberOfPersonShareApplicationMoneyPaidDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of person share application money paid during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfPersonShareApplicationMoneyReceivedAsAtEndOfYear",
+      "qname": "in-ca:NumberOfPersonShareApplicationMoneyReceivedAsAtEndOfYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of person share application money received as at end of year",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfPersonShareApplicationMoneyReceivedDuringYear",
+      "qname": "in-ca:NumberOfPersonShareApplicationMoneyReceivedDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of person share application money received during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfPersonsOnPrivatePlacementOfEquityShare",
+      "qname": "in-ca:NumberOfPersonsOnPrivatePlacementOfEquityShare",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of persons on private placement of equity share",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfPersonsOnPrivatePlacementOfPreferenceShare",
+      "qname": "in-ca:NumberOfPersonsOnPrivatePlacementOfPreferenceShare",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of persons on private placement of preference share",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesAllottedForContractsWithoutPaymentReceivedInCash",
+      "qname": "in-ca:NumberOfSharesAllottedForContractsWithoutPaymentReceivedInCash",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of shares allotted for contracts without payment received in cash",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesAuthorised",
+      "qname": "in-gaap:NumberOfSharesAuthorised",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares authorised",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesHeldInCompany",
+      "qname": "in-gaap:NumberOfSharesHeldInCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares held in company",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesIssued",
+      "qname": "in-gaap:NumberOfSharesIssued",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares issued",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesIssuedAsBonusShares",
+      "qname": "in-ca:NumberOfSharesIssuedAsBonusShares",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of shares issued as bonus shares",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesIssuedInPublicOffering",
+      "qname": "in-ca:NumberOfSharesIssuedInPublicOffering",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of shares issued in public offering",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesIssuedUnderSchemeOfAmalgamation",
+      "qname": "in-ca:NumberOfSharesIssuedUnderSchemeOfAmalgamation",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of shares issued under scheme of amalgamation",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesOutstanding",
+      "qname": "in-gaap:NumberOfSharesOutstanding",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares outstanding",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesPaidUp",
+      "qname": "in-gaap:NumberOfSharesPaidUp",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares paid-up",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesSubscribed",
+      "qname": "in-gaap:NumberOfSharesSubscribed",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares subscribed",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesSubscribedAndFullyPaid",
+      "qname": "in-gaap:NumberOfSharesSubscribedAndFullyPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares subscribed and fully paid",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSharesSubscribedButNotFullyPaid",
+      "qname": "in-gaap:NumberOfSharesSubscribedButNotFullyPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Number of shares subscribed but not fully paid",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfSubsidiaryCompanies",
+      "qname": "in-ca:NumberOfSubsidiaryCompanies",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of subsidiary companies",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfWarrantsConvertedIntoDebenturesDuringPeriod",
+      "qname": "in-ca:NumberOfWarrantsConvertedIntoDebenturesDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of warrants converted into debentures during period",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfWarrantsConvertedIntoEquitySharesDuringPeriod",
+      "qname": "in-ca:NumberOfWarrantsConvertedIntoEquitySharesDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of warrants converted into equity shares during period",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfWarrantsConvertedIntoPreferenceSharesDuringPeriod",
+      "qname": "in-ca:NumberOfWarrantsConvertedIntoPreferenceSharesDuringPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of warrants converted into preference shares during period",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfWarrantsIssuedDuringPeriodINR",
+      "qname": "in-ca:NumberOfWarrantsIssuedDuringPeriodINR",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of warrants issued during period (INR)",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "NumberOfWarrantsIssuedDuringPeriodInForeignCurrency",
+      "qname": "in-ca:NumberOfWarrantsIssuedDuringPeriodInForeignCurrency",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Number of warrants issued during period (in foreign currency)",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "decimalItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherAdditionsToReserves",
+      "qname": "in-gaap:OtherAdditionsToReserves",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other additions to reserves",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherAdjustmentsTangibleAssets",
+      "qname": "in-gaap:OtherAdjustmentsTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other adjustments tangible assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherAdjustmentsTangibleAssetsOthers",
+      "qname": "in-gaap:OtherAdjustmentsTangibleAssetsOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other adjustments tangible assets, others",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherAppropriations",
+      "qname": "in-gaap:OtherAppropriations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other appropriations",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherBalancesWithBanks",
+      "qname": "in-gaap:OtherBalancesWithBanks",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other balances with banks",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherCurrentAssets",
+      "qname": "in-gaap:OtherCurrentAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other current assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherCurrentAssetsOthers",
+      "qname": "in-gaap:OtherCurrentAssetsOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other current assets, others",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherCurrentLiabilities",
+      "qname": "in-gaap:OtherCurrentLiabilities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other current liabilities",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherCurrentLiabilitiesOthers",
+      "qname": "in-gaap:OtherCurrentLiabilitiesOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other current liabilities, others",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherExpenses",
+      "qname": "in-gaap:OtherExpenses",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other expenses",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherIncome",
+      "qname": "in-gaap:OtherIncome",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other income",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherInflowsOutflowsOfCashClassifiedAsInvestingActivities",
+      "qname": "in-gaap:OtherInflowsOutflowsOfCashClassifiedAsInvestingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other inflows (outflows) of cash, classified as investing activities",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherInflowsOutflowsOfCashClassifiedAsOperatingActivities",
+      "qname": "in-gaap:OtherInflowsOutflowsOfCashClassifiedAsOperatingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other inflows (outflows) of cash, classified as operating activities",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherInterestCharges",
+      "qname": "in-gaap:OtherInterestCharges",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other interest charges",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherLongTermLiabilities",
+      "qname": "in-gaap:OtherLongTermLiabilities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other long-term liabilities",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherNoncurrentAssets",
+      "qname": "in-gaap:OtherNoncurrentAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other non-current assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherNoncurrentAssetsOthers",
+      "qname": "in-gaap:OtherNoncurrentAssetsOthers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other non-current assets, others",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OtherNonoperatingIncome",
+      "qname": "in-gaap:OtherNonoperatingIncome",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Other non-operating income",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OutstandingAmountOfContinuingDefaultInterest",
+      "qname": "in-gaap:OutstandingAmountOfContinuingDefaultInterest",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Outstanding amount of continuing default interest",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OutstandingAmountOfContinuingDefaultPrincipal",
+      "qname": "in-gaap:OutstandingAmountOfContinuingDefaultPrincipal",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Outstanding amount of continuing default principal",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "OverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares",
+      "qname": "in-gaap:OverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Over due period for which application money is pending prior to allotment of shares",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PANOfShareholder",
+      "qname": "in-ca:PANOfShareholder",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "PAN of shareholder",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "PANNumber",
+      "is_text_block": false
+    },
+    {
+      "element": "ParValuePerShare",
+      "qname": "in-gaap:ParValuePerShare",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Par value per share",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "perShareItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ParticularsOfContractsArrangementsWithRelatedPartiesUnderSubSection1OfSection188TextBlock",
+      "qname": "in-ca:ParticularsOfContractsArrangementsWithRelatedPartiesUnderSubSection1OfSection188TextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Particulars of contracts/arrangements with related parties under section 188(1) [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "ParticularsOfLoansGuaranteeInvestmentUnderSection186TextBlock",
+      "qname": "in-ca:ParticularsOfLoansGuaranteeInvestmentUnderSection186TextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Particulars of loans guarantee investment under section 186 [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "PaymentForAuditServices",
+      "qname": "in-gaap:PaymentForAuditServices",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Payment for audit services",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PaymentsToAuditor",
+      "qname": "in-gaap:PaymentsToAuditor",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Payments to auditor",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PercentageOfShareholdingInCompany",
+      "qname": "in-gaap:PercentageOfShareholdingInCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Percentage of shareholding in company",
+      "period_type": "instant",
+      "balance": null,
+      "data_type": "percentItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PermanentAccountNumberOfAuditorOrAuditorsFirm",
+      "qname": "in-ca:PermanentAccountNumberOfAuditorOrAuditorsFirm",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Permanent account number of auditor or auditor's firm",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PermanentAccountNumberOfEntity",
+      "qname": "in-ca:PermanentAccountNumberOfEntity",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Permanent account number of entity",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PermanentAccountNumberOfKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:PermanentAccountNumberOfKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Permanent account number of key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "PANNumber",
+      "is_text_block": false
+    },
+    {
+      "element": "PermanentAccountNumberOfRelatedParty",
+      "qname": "in-ca:PermanentAccountNumberOfRelatedParty",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Permanent account number of related party",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PowerAndFuel",
+      "qname": "in-gaap:PowerAndFuel",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Power and fuel",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PrescribedCSRExpenditure",
+      "qname": "in-gaap:PrescribedCSRExpenditure",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Prescribed CSR expenditure",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProceedsFromBorrowingsClassifiedAsFinancingActivities",
+      "qname": "in-gaap:ProceedsFromBorrowingsClassifiedAsFinancingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Proceeds from borrowings classified as financing activities",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProceedsFromIssuingShares",
+      "qname": "in-gaap:ProceedsFromIssuingShares",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Proceeds from issuing shares",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProductOrServiceCategoryITC4DigitCode",
+      "qname": "in-ca:ProductOrServiceCategoryITC4DigitCode",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Product or service category (ITC 4 digit) code",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "ITCNumber4Digits",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitBeforeExtraordinaryItemsAndTax",
+      "qname": "in-gaap:ProfitBeforeExtraordinaryItemsAndTax",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit before extraordinary items and tax",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitBeforePriorPeriodItemsExceptionalItemsExtraordinaryItemsAndTax",
+      "qname": "in-gaap:ProfitBeforePriorPeriodItemsExceptionalItemsExtraordinaryItemsAndTax",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit before prior period items, exceptional items, extraordinary items and tax",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitBeforeTax",
+      "qname": "in-gaap:ProfitBeforeTax",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit before tax",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitLossForPeriod",
+      "qname": "in-gaap:ProfitLossForPeriod",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit (loss) for period",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitLossForPeriodBeforeMinorityInterest",
+      "qname": "in-gaap:ProfitLossForPeriodBeforeMinorityInterest",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit (loss) for period before minority interest",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitLossForPeriodFromContinuingOperations",
+      "qname": "in-gaap:ProfitLossForPeriodFromContinuingOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit (loss) for period from continuing operations",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitLossFromDiscontinuingOperationsBeforeTax",
+      "qname": "in-gaap:ProfitLossFromDiscontinuingOperationsBeforeTax",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit (loss) from discontinuing operations before tax",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProfitLossOfMinorityInterest",
+      "qname": "in-gaap:ProfitLossOfMinorityInterest",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Profit (loss) of minority interest",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProvisionBadDoubtfulDebtsCreated",
+      "qname": "in-gaap:ProvisionBadDoubtfulDebtsCreated",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Provision bad doubtful debts created",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ProvisionBadDoubtfulLoansAdvancesCreated",
+      "qname": "in-gaap:ProvisionBadDoubtfulLoansAdvancesCreated",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Provision bad doubtful loans advances created",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PublicDepositPayableCurrent",
+      "qname": "in-gaap:PublicDepositPayableCurrent",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Public deposit payable, current",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PurchaseOfTangibleAssetsClassifiedAsInvestingActivities",
+      "qname": "in-gaap:PurchaseOfTangibleAssetsClassifiedAsInvestingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Purchase of tangible assets classified as investing activities",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "PurchasesOfStockInTrade",
+      "qname": "in-gaap:PurchasesOfStockInTrade",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Purchases of stock-in-trade",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "QualificationOfKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:QualificationOfKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Qualification of key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RatesAndTaxesExcludingTaxesOnIncome",
+      "qname": "in-gaap:RatesAndTaxesExcludingTaxesOnIncome",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Rates and taxes excluding taxes on income",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ReasonForOverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares",
+      "qname": "in-gaap:ReasonForOverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Reason for over due period for which application money is pending prior to allotment of shares",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RegistrationDate",
+      "qname": "in-ca:RegistrationDate",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Registration date",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "dateItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RemunerationForKeyManagerialPersonnel",
+      "qname": "in-gaap:RemunerationForKeyManagerialPersonnel",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Remuneration for key managerial personnel",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RemunerationToDirectors",
+      "qname": "in-gaap:RemunerationToDirectors",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Remuneration to directors",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Rent",
+      "qname": "in-gaap:Rent",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Rent",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RepairsToBuilding",
+      "qname": "in-gaap:RepairsToBuilding",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Repairs to building",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RepairsToMachinery",
+      "qname": "in-gaap:RepairsToMachinery",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Repairs to machinery",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RepaymentsOfBorrowingsClassifiedAsFinancingActivities",
+      "qname": "in-gaap:RepaymentsOfBorrowingsClassifiedAsFinancingActivities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Repayments of borrowings classified as financing activities",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Reserves",
+      "qname": "in-gaap:Reserves",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Reserves",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ReservesAndSurplus",
+      "qname": "in-gaap:ReservesAndSurplus",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Reserves and surplus",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevaluationIncreaseDecreaseTangibleAssets",
+      "qname": "in-gaap:RevaluationIncreaseDecreaseTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revaluation increase (decrease) tangible assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "Revenue",
+      "qname": "in-gaap:Revenue",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevenueFromOperations",
+      "qname": "in-gaap:RevenueFromOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue from operations",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevenueFromOperationsOtherThanFinanceCompany",
+      "qname": "in-gaap:RevenueFromOperationsOtherThanFinanceCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue from operations other than finance company",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevenueFromSaleOfProducts",
+      "qname": "in-gaap:RevenueFromSaleOfProducts",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue from sale of products",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevenueFromSaleOfProductsGross",
+      "qname": "in-gaap:RevenueFromSaleOfProductsGross",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue from sale of products, gross",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevenueFromSaleOfServices",
+      "qname": "in-gaap:RevenueFromSaleOfServices",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue from sale of services",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RevenueSubsidiesOrGrantsReceivedFromGovernmentAuthorities",
+      "qname": "in-gaap:RevenueSubsidiesOrGrantsReceivedFromGovernmentAuthorities",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Revenue subsidies or grants received from government authorities",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ReversalOfImpairmentLossRecognisedInProfitOrLossTangibleAssets",
+      "qname": "in-gaap:ReversalOfImpairmentLossRecognisedInProfitOrLossTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Reversal of impairment loss recognised in profit or loss tangible assets",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "RightsPreferencesAndRestrictionsAttachingToClassOfShareCapital",
+      "qname": "in-gaap:RightsPreferencesAndRestrictionsAttachingToClassOfShareCapital",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Rights preferences and restrictions attaching to class of share capital",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "SRNOfFormADT1",
+      "qname": "in-ca:SRNOfFormADT1",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "SRN of form ADT-1",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "SRNNumber",
+      "is_text_block": false
+    },
+    {
+      "element": "SalariesAndWages",
+      "qname": "in-gaap:SalariesAndWages",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Salaries and wages",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShareApplicationMoneyPaidDuringYear",
+      "qname": "in-ca:ShareApplicationMoneyPaidDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Share application money paid during year",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "qname": "in-gaap:ShareApplicationMoneyPendingAllotment",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Share application money pending allotment",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShareApplicationMoneyReceivedDuringYear",
+      "qname": "in-ca:ShareApplicationMoneyReceivedDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Share application money received during year",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShareCapital",
+      "qname": "in-gaap:ShareCapital",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Share capital",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShareholdersFunds",
+      "qname": "in-gaap:ShareholdersFunds",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Shareholders' funds",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "SharesHeldByKeyManagerialPersonnelOrDirector",
+      "qname": "in-ca:SharesHeldByKeyManagerialPersonnelOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Shares held by key managerial personnel or director",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "sharesItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShortTermBorrowings",
+      "qname": "in-gaap:ShortTermBorrowings",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Short-term borrowings",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShortTermLoansAndAdvances",
+      "qname": "in-gaap:ShortTermLoansAndAdvances",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Short-term loans and advances",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ShortTermProvisions",
+      "qname": "in-gaap:ShortTermProvisions",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Short-term provisions",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TangibleAssets",
+      "qname": "in-gaap:TangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Tangible assets",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TaxExpense",
+      "qname": "in-gaap:TaxExpense",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Tax expense",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TaxExpenseOfDiscontinuingOperations",
+      "qname": "in-gaap:TaxExpenseOfDiscontinuingOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Tax expense of discontinuing operations",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TermsAndConditionsOfSharesPendingAllotment",
+      "qname": "in-gaap:TermsAndConditionsOfSharesPendingAllotment",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Terms and conditions of shares pending allotment",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TermsOfSecuritiesConvertibleIntoEquityPreferenceSharesIssuedAlongWithEarliestDateOfConversionInDescendingOrderStartingFromFarthestSuchDateTextBlock",
+      "qname": "in-gaap:TermsOfSecuritiesConvertibleIntoEquityPreferenceSharesIssuedAlongWithEarliestDateOfConversionInDescendingOrderStartingFromFarthestSuchDateTextBlock",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Terms of securities convertible into equity/preference shares issued along with earliest date of conversion in descending order starting from farthest such date [Text Block]",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "textBlockItemType",
+      "is_text_block": true
+    },
+    {
+      "element": "TradePayables",
+      "qname": "in-gaap:TradePayables",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade payables",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TradePayablesLongTerm",
+      "qname": "in-gaap:TradePayablesLongTerm",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade payables, long-term",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TradeReceivables",
+      "qname": "in-gaap:TradeReceivables",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade receivables",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TradeReceivablesDueByDirectors",
+      "qname": "in-gaap:TradeReceivablesDueByDirectors",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade receivables due by directors",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector",
+      "qname": "in-gaap:TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade receivables due by firms or companies in which any director is partner or director",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TradeReceivablesDueByOtherOfficers",
+      "qname": "in-gaap:TradeReceivablesDueByOtherOfficers",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade receivables due by other officers",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TradeReceivablesGross",
+      "qname": "in-gaap:TradeReceivablesGross",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Trade receivables, gross",
+      "period_type": "instant",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TransferToGeneralReserve",
+      "qname": "in-gaap:TransferToGeneralReserve",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Transfer to general reserve",
+      "period_type": "duration",
+      "balance": "debit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TurnoverOfHighestContributingProductOrService",
+      "qname": "in-ca:TurnoverOfHighestContributingProductOrService",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Turnover of highest contributing product or service",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TurnoverOfProductOrServiceCategory",
+      "qname": "in-ca:TurnoverOfProductOrServiceCategory",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Turnover of product or service category",
+      "period_type": "duration",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "TypeOfCashFlowStatement",
+      "qname": "in-ca:TypeOfCashFlowStatement",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Type of cash flow statement",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "TypeOfCashFlowStatement",
+      "is_text_block": false
+    },
+    {
+      "element": "TypeOfIndustry",
+      "qname": "in-ca:TypeOfIndustry",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Type of industry",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "IndustryType",
+      "is_text_block": false
+    },
+    {
+      "element": "TypeOfShare",
+      "qname": "in-gaap:TypeOfShare",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Type of share",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UnclaimedMaturedDebentures",
+      "qname": "in-gaap:UnclaimedMaturedDebentures",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Unclaimed matured debentures",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UnclaimedMaturedDeposits",
+      "qname": "in-gaap:UnclaimedMaturedDeposits",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Unclaimed matured deposits",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UnclaimedShareApplicationRefundMoney",
+      "qname": "in-gaap:UnclaimedShareApplicationRefundMoney",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Unclaimed share application refund money",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UnpaidDividends",
+      "qname": "in-gaap:UnpaidDividends",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Unpaid dividends",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UnpaidMaturedDebenturesAndInterestAccruedThereon",
+      "qname": "in-gaap:UnpaidMaturedDebenturesAndInterestAccruedThereon",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Unpaid matured debentures and interest accrued thereon",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UnpaidMaturedDepositsAndInterestAccruedThereon",
+      "qname": "in-gaap:UnpaidMaturedDepositsAndInterestAccruedThereon",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Unpaid matured deposits and interest accrued thereon",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "UsefulLivesOrDepreciationRatesTangibleAssets",
+      "qname": "in-gaap:UsefulLivesOrDepreciationRatesTangibleAssets",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Useful lives or depreciation rates tangible assets",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "stringItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesAuthorised",
+      "qname": "in-gaap:ValueOfSharesAuthorised",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares authorised",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesCalled",
+      "qname": "in-gaap:ValueOfSharesCalled",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares called",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesIssued",
+      "qname": "in-gaap:ValueOfSharesIssued",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares issued",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesPaidUp",
+      "qname": "in-gaap:ValueOfSharesPaidUp",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares paid-up",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesSubscribed",
+      "qname": "in-gaap:ValueOfSharesSubscribed",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares subscribed",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesSubscribedAndFullyPaid",
+      "qname": "in-gaap:ValueOfSharesSubscribedAndFullyPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares subscribed and fully paid",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "ValueOfSharesSubscribedButNotFullyPaid",
+      "qname": "in-gaap:ValueOfSharesSubscribedButNotFullyPaid",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Value of shares subscribed but not fully paid",
+      "period_type": "instant",
+      "balance": "credit",
+      "data_type": "monetaryItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa",
+      "qname": "in-gaap:WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether any operating lease has been converted to financial lease or vice-versa",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherAuditorsReportHasBeenQualifiedOrHasAnyReservationsOrContainsAdverseRemarks",
+      "qname": "in-ca:WhetherAuditorsReportHasBeenQualifiedOrHasAnyReservationsOrContainsAdverseRemarks",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether auditors' report has been qualified or has any reservations or contains adverse remarks",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCashFlowStatementIsApplicableOnCompany",
+      "qname": "in-gaap:WhetherCashFlowStatementIsApplicableOnCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether cash flow statement is applicable on company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany",
+      "qname": "in-ca:WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether companies auditors report order is applicable on company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasAssociatesLiquidatedOrSoldDuringYear",
+      "qname": "in-ca:WhetherCompanyHasAssociatesLiquidatedOrSoldDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has associates liquidated or sold during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasAssociatesWhichAreYetToCommenceOperations",
+      "qname": "in-ca:WhetherCompanyHasAssociatesWhichAreYetToCommenceOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has associates which are yet to commence operations",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasInvestedInAssociates",
+      "qname": "in-gaap:WhetherCompanyHasInvestedInAssociates",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether company has invested in associates",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasInvestedInJointVentures",
+      "qname": "in-gaap:WhetherCompanyHasInvestedInJointVentures",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether company has invested in joint ventures",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasJointVenturesLiquidatedOrSoldDuringYear",
+      "qname": "in-ca:WhetherCompanyHasJointVenturesLiquidatedOrSoldDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has joint ventures liquidated or sold during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasJointVenturesWhichAreYetToCommenceOperations",
+      "qname": "in-ca:WhetherCompanyHasJointVenturesWhichAreYetToCommenceOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has joint ventures which are yet to commence operations",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear",
+      "qname": "in-ca:WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has published sustainability report for the financial Year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasSubsidiaryCompanies",
+      "qname": "in-ca:WhetherCompanyHasSubsidiaryCompanies",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has subsidiary companies",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasSubsidiaryCompaniesLiquidatedOrSoldDuringYear",
+      "qname": "in-ca:WhetherCompanyHasSubsidiaryCompaniesLiquidatedOrSoldDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has subsidiary companies liquidated or sold during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasSubsidiaryCompaniesWhichAreYetToCommenceOperations",
+      "qname": "in-ca:WhetherCompanyHasSubsidiaryCompaniesWhichAreYetToCommenceOperations",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company has subsidiary companies which are yet to commence operations",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyHasWrittenCSRPolicy",
+      "qname": "in-gaap:WhetherCompanyHasWrittenCSRPolicy",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether company has written CSR policy",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyIsListedCompany",
+      "qname": "in-ca:WhetherCompanyIsListedCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company is listed company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm",
+      "qname": "in-ca:WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company is maintaining books of account and other relevant books and papers in electronic form",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherCompanyIsSubsidiaryCompany",
+      "qname": "in-ca:WhetherCompanyIsSubsidiaryCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether company is subsidiary company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014",
+      "qname": "in-ca:WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether maintenance of cost records by company has been mandated under Companies (Cost Records and Audit) Rules, 2014",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherMoneyRaisedFromPublicOfferingDuringYear",
+      "qname": "in-ca:WhetherMoneyRaisedFromPublicOfferingDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether money raised from public offering during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany",
+      "qname": "in-gaap:WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether provisions of corporate social responsibility are applicable on company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherSecretarialAuditReportIsApplicableOnCompany",
+      "qname": "in-ca:WhetherSecretarialAuditReportIsApplicableOnCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether secretarial audit report is applicable on company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherThereAreAnyRelatedPartyTransactionsDuringYear",
+      "qname": "in-gaap:WhetherThereAreAnyRelatedPartyTransactionsDuringYear",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether there are any related party transactions during year",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany",
+      "qname": "in-gaap:WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap",
+      "standard_label": "Whether there are any shareholders holding more than five per cent shares in company",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherThereAreContractsArrangementsTransactionsNotAtArmsLengthBasis",
+      "qname": "in-ca:WhetherThereAreContractsArrangementsTransactionsNotAtArmsLengthBasis",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether there are contracts/arrangements/transactions not at arm's length basis",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    },
+    {
+      "element": "WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis",
+      "qname": "in-ca:WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis",
+      "namespace": "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-ca",
+      "standard_label": "Whether there are material contracts/arrangements/transactions at arm's length basis",
+      "period_type": "duration",
+      "balance": null,
+      "data_type": "booleanItemType",
+      "is_text_block": false
+    }
+  ],
+  "unresolved": [],
+  "files": [
+    "Syeds Modern Rice Mills Financials310325.xml"
+  ]
+}

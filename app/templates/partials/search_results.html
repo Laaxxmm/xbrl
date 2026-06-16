@@ -1,0 +1,15 @@
+{% if results %}
+<form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
+      hx-swap="innerHTML" style="margin-top:6px">
+  <input type="hidden" name="label" value="{{ label }}">
+  <input type="hidden" name="confidence" value="{{ confidence }}">
+  <select name="element">
+    {% for c in results %}
+      <option value="{{ c.element }}">{{ c.label or c.element }} — {{ c.element }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit" style="margin-top:6px">Confirm this</button>
+</form>
+{% else %}
+<span class="muted">Type at least 2 letters to search the taxonomy.</span>
+{% endif %}

@@ -1,0 +1,63 @@
+"""
+Structural validation — mandatory elements, schema/type consistency.
+
+Ports and extends legacy/xbrl_generator/validators/business_rules.py
+(_validate_mandatory_elements), but the mandatory list is data-driven
+(data/validator_rules.json, DB-validated) rather than hardcoded, and every
+emitted concept's existence / period type / unit is checked against
+taxonomy.db.
+"""
+
+from engine.facts import is_numeric
+from validators.model import Finding, Severity
+
+
+def validate_structural(fs, db, rules) -> list:
+    findings = []
+
+    def add(code, sev, msg, element=None, context_id=None, **detail):
+        findings.append(Finding(code, sev, msg, element, context_id, detail))
+
+    # 1) every fact's element must resolve in taxonomy.db (Guardrail 2)
+    for f in fs.facts:
+        e = db.element(f.element)
+        if e is None:
+            add("ELEMENT_UNKNOWN", Severity.ERROR,
+                f"Element not in taxonomy: {f.element}", element=f.element,
+                context_id=f.context_id)
+            continue
+
+        # 2) context must exist
+        ctx = fs.contexts.get(f.context_id)
+        if ctx is None:
+            add("CONTEXT_UNDEFINED", Severity.ERROR,
+                f"Fact references undefined context {f.context_id!r}",
+                element=f.element, context_id=f.context_id)
+            continue
+
+        # 3) period-type consistency (a duration element cannot sit in an
+        #    instant context — structurally invalid XBRL)
+        if e["period_type"] != ctx.period[0]:
+            add("PERIOD_MISMATCH", Severity.ERROR,
+                f"{f.element} is {e['period_type']} but its context is "
+                f"{ctx.period[0]}", element=f.element, context_id=f.context_id)
+
+        # 4) unit consistency
+        if not f.is_nil:
+            numeric = is_numeric(e["data_type"])
+            if numeric and f.unit_id is None:
+                add("UNIT_MISSING", Severity.ERROR,
+                    f"Numeric {f.element} ({e['data_type']}) has no unit",
+                    element=f.element, context_id=f.context_id)
+            elif not numeric and f.unit_id is not None:
+                add("UNIT_UNEXPECTED", Severity.ERROR,
+                    f"Non-numeric {f.element} ({e['data_type']}) carries a unit",
+                    element=f.element, context_id=f.context_id)
+
+    # 5) mandatory elements present (AOC-4 always-required)
+    for m in rules.get("mandatory_always", []):
+        if m not in fs.present:
+            add("MANDATORY_MISSING", Severity.ERROR,
+                f"Mandatory element missing from the filing: {m}", element=m)
+
+    return findings

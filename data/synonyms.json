@@ -1,0 +1,1395 @@
+{
+  "version": "1.0",
+  "taxonomy": "C&I Taxonomy 2016",
+  "source": "seeded from legacy/xbrl_generator/mappings/element_mappings.json (firm-curated), every element validated against data/taxonomy.db",
+  "synonyms": [
+    {
+      "phrase": "accounts payable",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "accounts receivable",
+      "element": "TradeReceivables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "administrative expenses",
+      "element": "OtherExpenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "advance tax paid",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "application money pending allotment",
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "assets",
+      "element": "Assets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "authorised capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "authorised shares",
+      "element": "NumberOfSharesAuthorised",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "authorized capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "authorized shares",
+      "element": "NumberOfSharesAuthorised",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "balances with banks",
+      "element": "CashAndBankBalances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "bank balances",
+      "element": "CashAndBankBalances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "basic earings per share",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "basic earning",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "basic earning per equity share",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "basic earning per share",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "basic earnings per share",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "basic eps",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "borrowing costs",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash and bank balances",
+      "element": "CashAndBankBalances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash and cash equivalents",
+      "element": "CashAndBankBalances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash flows from financing activities",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash flows from investing activities",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash flows from operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash from financing",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash from investing",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash from operations",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash generated from operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cash in hand",
+      "element": "CashAndBankBalances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "change in inventories of finished goods",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "change in stock",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "changes in inventories",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "changes in inventories of finished goods",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "changes in inventories of finished goods work in progress and stock in trade",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "changes in inventory",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "closing stock",
+      "element": "Inventories",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "computer software",
+      "element": "IntangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cost of material consumed",
+      "element": "CostOfMaterialsConsumed",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "cost of materials consumed",
+      "element": "CostOfMaterialsConsumed",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "creditors",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current assets",
+      "element": "CurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current investments",
+      "element": "CurrentInvestments",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current liabilities",
+      "element": "CurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current provisions",
+      "element": "ShortTermProvisions",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current tax",
+      "element": "CurrentTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current tax expense",
+      "element": "CurrentTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "current year tax",
+      "element": "CurrentTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "debtors",
+      "element": "TradeReceivables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax",
+      "element": "DeferredTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax charge",
+      "element": "DeferredTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax credit",
+      "element": "DeferredTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax expense",
+      "element": "DeferredTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax liabilities",
+      "element": "DeferredTaxLiabilitiesNet",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax liabilities net",
+      "element": "DeferredTaxLiabilitiesNet",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax liability",
+      "element": "DeferredTaxLiabilitiesNet",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "deferred tax liability net",
+      "element": "DeferredTaxLiabilitiesNet",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation and amortisation",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation and amortisation expenses",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation and amortization",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation and amortization expenses",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation expense",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "depreciation expense for the year",
+      "element": "DepreciationExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "diluted earning",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "diluted earning per equity share",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "diluted earning per share",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "diluted earnings per equity share",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "diluted earnings per share",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "diluted eps",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "dividend income",
+      "element": "OtherIncome",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "dividend received",
+      "element": "OtherIncome",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "dtl",
+      "element": "DeferredTaxLiabilitiesNet",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "employee benefit expense",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "employee benefit expenses",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "employee benefits",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "employee benefits expense",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "eps basic",
+      "element": "BasicEarningPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "eps diluted",
+      "element": "DilutedEarningsPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "equity",
+      "element": "ShareholdersFunds",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "equity and liabilities",
+      "element": "EquityAndLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "equity share capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "exceptional item",
+      "element": "ExceptionalItems",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "exceptional items",
+      "element": "ExceptionalItems",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "expenses",
+      "element": "Expenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "extraordinary item",
+      "element": "ExceptionalItems",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "extraordinary items",
+      "element": "ExceptionalItems",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "face value",
+      "element": "NominalValueOfPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "finance cost",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "finance costs",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "financial costs",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "financing activities",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "fixed assets",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "fully paid shares",
+      "element": "NumberOfSharesSubscribedAndFullyPaid",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "general expenses",
+      "element": "OtherExpenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "general reserve",
+      "element": "ReservesAndSurplus",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "goodwill",
+      "element": "IntangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "gross block",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "gross income",
+      "element": "Revenue",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "gross revenue",
+      "element": "RevenueFromOperations",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income from operations",
+      "element": "RevenueFromOperations",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income tax",
+      "element": "CurrentTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income tax expense",
+      "element": "TaxExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income tax paid",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income tax paid net",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income taxes paid",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "income taxes paid net",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "increase decrease in cash",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "increase decrease in stock",
+      "element": "ChangesInInventoriesOfFinishedGoodsWorkInProgressAndStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "increase in cash and cash equivalents",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "intangible asset",
+      "element": "IntangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "intangible assets",
+      "element": "IntangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "interest and finance charges",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "interest charges",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "interest expense",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "interest paid",
+      "element": "FinanceCosts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "inventories",
+      "element": "Inventories",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "inventory",
+      "element": "Inventories",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "investing activities",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "issued capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "issued shares",
+      "element": "NumberOfSharesIssued",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term borrowing",
+      "element": "LongTermBorrowings",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term borrowings",
+      "element": "LongTermBorrowings",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term investments",
+      "element": "NoncurrentInvestments",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term loans",
+      "element": "LongTermLoansAndAdvances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term loans and advances",
+      "element": "LongTermLoansAndAdvances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term provision",
+      "element": "LongTermProvisions",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "long term provisions",
+      "element": "LongTermProvisions",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "material consumption",
+      "element": "CostOfMaterialsConsumed",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "materials consumed",
+      "element": "CostOfMaterialsConsumed",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "micro and small enterprises",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "micro enterprises and small enterprises",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "money recd against share warrants",
+      "element": "MoneyReceivedAgainstShareWarrants",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "money received against share warrants",
+      "element": "MoneyReceivedAgainstShareWarrants",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net block",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash from financing activities",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash from investing activities",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash from operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash from used in financing activities",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash from used in investing activities",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash from used in operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash generated from financing activities",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash generated from investing activities",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash generated from operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash used in financing activities",
+      "element": "CashFlowsFromUsedInFinancingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash used in investing activities",
+      "element": "CashFlowsFromUsedInInvestingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net cash used in operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net change in cash",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net increase decrease in cash",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net increase decrease in cash and cash equivalents",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net increase in cash",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net increase in cash and cash equivalents",
+      "element": "IncreaseDecreaseInCashAndCashEquivalents",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net profit",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net profit after tax",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "net profit before tax",
+      "element": "ProfitBeforeTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "nominal value",
+      "element": "NominalValueOfPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "non current assets",
+      "element": "NoncurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "non current investments",
+      "element": "NoncurrentInvestments",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "non current liabilities",
+      "element": "NoncurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "non current provisions",
+      "element": "LongTermProvisions",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "non operating income",
+      "element": "OtherIncome",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "noncurrent assets",
+      "element": "NoncurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "noncurrent investments",
+      "element": "NoncurrentInvestments",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "noncurrent liabilities",
+      "element": "NoncurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "number of shares authorised",
+      "element": "NumberOfSharesAuthorised",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "number of shares issued",
+      "element": "NumberOfSharesIssued",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "operating activities",
+      "element": "CashFlowsFromUsedInOperatingActivities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "operating revenue",
+      "element": "RevenueFromOperations",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other current asset",
+      "element": "OtherCurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other current assets",
+      "element": "OtherCurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other current liabilities",
+      "element": "OtherCurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other current liability",
+      "element": "OtherCurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other expense",
+      "element": "OtherExpenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other expenses",
+      "element": "OtherExpenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other income",
+      "element": "OtherIncome",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other long term liabilities",
+      "element": "OtherLongTermLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other non current assets",
+      "element": "OtherNoncurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other non current liabilities",
+      "element": "OtherLongTermLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other noncurrent assets",
+      "element": "OtherNoncurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other operating expenses",
+      "element": "OtherExpenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other operating income",
+      "element": "OtherIncome",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "other than micro and small enterprises",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "paid up capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "paid up share capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "paid up shares",
+      "element": "NumberOfSharesSubscribedAndFullyPaid",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "par value",
+      "element": "NominalValueOfPerEquityShare",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "pat",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "pbt",
+      "element": "ProfitBeforeTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "personnel expenses",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "ppe",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit after tax",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit before tax",
+      "element": "ProfitBeforeTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit before taxation",
+      "element": "ProfitBeforeTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit for the period",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit for the year",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit loss before tax",
+      "element": "ProfitBeforeTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit loss for period from continuing operations",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit loss for the period",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "profit loss for the year",
+      "element": "ProfitLossForPeriod",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "property plant and equipment",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "property plant and equipment and intangible assets",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "provision for tax",
+      "element": "CurrentTax",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "purchase of stock in trade",
+      "element": "PurchasesOfStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "purchase of traded goods",
+      "element": "PurchasesOfStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "purchases",
+      "element": "PurchasesOfStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "purchases of stock in trade",
+      "element": "PurchasesOfStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "purchases of traded goods",
+      "element": "PurchasesOfStockInTrade",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "raw material consumed",
+      "element": "CostOfMaterialsConsumed",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "raw materials consumed",
+      "element": "CostOfMaterialsConsumed",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "reserve and surplus",
+      "element": "ReservesAndSurplus",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "reserves",
+      "element": "ReservesAndSurplus",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "reserves and surplus",
+      "element": "ReservesAndSurplus",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "retained earnings",
+      "element": "ReservesAndSurplus",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "revenue",
+      "element": "Revenue",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "revenue from operation",
+      "element": "RevenueFromOperations",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "revenue from operations",
+      "element": "RevenueFromOperations",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "revenue from sale of products",
+      "element": "RevenueFromSaleOfProducts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "revenue from sale of services",
+      "element": "RevenueFromSaleOfServices",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "salaries",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "salaries and wages",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "sale of products",
+      "element": "RevenueFromSaleOfProducts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "sale of services",
+      "element": "RevenueFromSaleOfServices",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "sales",
+      "element": "RevenueFromSaleOfProducts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "selling and distribution expenses",
+      "element": "OtherExpenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "service revenue",
+      "element": "RevenueFromSaleOfServices",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "share application money",
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "share application money pending allotment",
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "share application pending allotment",
+      "element": "ShareApplicationMoneyPendingAllotment",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "share capital",
+      "element": "ShareCapital",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "share warrants",
+      "element": "MoneyReceivedAgainstShareWarrants",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "shareholders fund",
+      "element": "ShareholdersFunds",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "shareholders funds",
+      "element": "ShareholdersFunds",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "shares issued",
+      "element": "NumberOfSharesIssued",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term borrowing",
+      "element": "ShortTermBorrowings",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term borrowings",
+      "element": "ShortTermBorrowings",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term investments",
+      "element": "CurrentInvestments",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term loans",
+      "element": "ShortTermLoansAndAdvances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term loans and advances",
+      "element": "ShortTermLoansAndAdvances",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term provision",
+      "element": "ShortTermProvisions",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "short term provisions",
+      "element": "ShortTermProvisions",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "staff cost",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "staff expenses",
+      "element": "EmployeeBenefitExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "subscribed and fully paid",
+      "element": "NumberOfSharesSubscribedAndFullyPaid",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "sundry creditors",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "sundry debtors",
+      "element": "TradeReceivables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "surplus",
+      "element": "ReservesAndSurplus",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "tangible assets",
+      "element": "TangibleAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "tax expense",
+      "element": "TaxExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "tax expenses",
+      "element": "TaxExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "tax paid",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "taxes paid",
+      "element": "IncomeTaxesPaidRefund",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total assets",
+      "element": "Assets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total current assets",
+      "element": "CurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total current liabilities",
+      "element": "CurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total equity",
+      "element": "ShareholdersFunds",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total equity and liabilities",
+      "element": "EquityAndLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total expenditure",
+      "element": "Expenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total expenses",
+      "element": "Expenses",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total income",
+      "element": "Revenue",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total liabilities and equity",
+      "element": "EquityAndLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total non current assets",
+      "element": "NoncurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total non current liabilities",
+      "element": "NoncurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total noncurrent assets",
+      "element": "NoncurrentAssets",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total noncurrent liabilities",
+      "element": "NoncurrentLiabilities",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total revenue",
+      "element": "Revenue",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total shareholder funds",
+      "element": "ShareholdersFunds",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total shareholders funds",
+      "element": "ShareholdersFunds",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total tax",
+      "element": "TaxExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "total tax expense",
+      "element": "TaxExpense",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "trade payable",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "trade payables",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "trade payables micro and small enterprises",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "trade payables others",
+      "element": "TradePayables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "trade receivable",
+      "element": "TradeReceivables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "trade receivables",
+      "element": "TradeReceivables",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "turnover",
+      "element": "RevenueFromSaleOfProducts",
+      "source": "legacy_curated"
+    },
+    {
+      "phrase": "working capital loans",
+      "element": "ShortTermBorrowings",
+      "source": "legacy_curated"
+    }
+  ],
+  "_dropped_legacy_elements": [
+    "CapitalWorkInProgress",
+    "CashAndCashEquivalentsAtBeginningOfPeriod",
+    "CashAndCashEquivalentsAtEndOfPeriod",
+    "IntangibleAssetsUnderDevelopment",
+    "InterestIncomeOnFinancialAssets",
+    "ProfitBeforeExceptionalItemsAndTax"
+  ]
+}

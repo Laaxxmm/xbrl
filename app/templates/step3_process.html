@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Auto-process{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Auto-process</h1>
+  <p class="muted">We'll read the figures from your financials (deterministically,
+  to the rupee), then propose an MCA element for each line item. Numbers are
+  never altered — every figure stays linked to its source cell.</p>
+  {% if not has_file %}
+    <div class="err">No financials uploaded yet.
+      <a href="{{ url_for('wizard.upload') }}">Go back to upload</a >.</div>
+  {% else %}
+  <ol class="muted">
+    <li>Extract Balance Sheet, P&amp;L and Cash Flow line items + figures</li>
+    <li>Match each line item to a valid taxonomy element</li>
+    <li>Compute a confidence level for every proposal</li>
+  </ol>
+  <form method="post" action="{{ url_for('wizard.process') }}">
+    <button class="btn" type="submit">Process documents →</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

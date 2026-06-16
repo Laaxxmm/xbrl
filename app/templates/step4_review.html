@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Review & confirm{% endblock %}
+{% block body %}
+
+<div class="toolbar">
+  <a class="link" href="{{ url_for('wizard.upload') }}">← Back</a>
+  <strong>Review &amp; confirm</strong>
+  <span class="muted">{{ confirmed }} of {{ total }} confirmed</span>
+  {% if reused %}<span class="badge green" title="Mappings carried from this client's last filing">↻ {{ reused }} reused</span>{% endif %}
+  <span style="flex:1"></span>
+  <span class="badge green">Green</span><span class="muted">auto-fold</span>
+  <span class="badge amber">Amber</span><span class="muted">look</span>
+  <span class="badge red">Red</span><span class="muted">decide</span>
+  <a class="link" href="{{ url_for('wizard.notes') }}">Notes captured →</a>
+  <a class="link" href="{{ url_for('wizard.classify') }}">Classify notes →</a>
+  <a class="link" href="{{ url_for('wizard.generate') }}">Generate →</a>
+</div>
+
+{% if scale_hint %}
+<div class="card" style="border-left:4px solid var(--amber)">
+  <strong>⚠ Check your figures' scale.</strong>
+  Your workbook header says <em>“{{ scale_hint.phrase }}”</em>. XBRL is filed in
+  <strong>absolute rupees</strong>. Make sure the figures below are already in
+  full rupees — if they are actually in {{ '%i'|format(scale_hint.factor) }}s,
+  the filing would be off by that multiple. The values are filed exactly as shown.
+</div>
+{% endif %}
+
+<div class="card">
+  <p class="muted" style="margin:0">
+  Left is the line item as it reads in your accounts, with its source cell.
+  Right is the proposed MCA element — change it if needed, then confirm.
+  {% if not has_api %}<br><strong>Note:</strong> the AI matcher is off (no API key),
+  so proposals are the closest search result and most rows show as amber. With the
+  key set, similar items are auto-resolved to green and you confirm far fewer.{% endif %}
+  </p>
+</div>
+
+{% for title, scode, rows in sections %}
+<div class="card">
+  <div style="display:flex;align-items:center;gap:12px">
+    <h2 style="margin:0">{{ title }}</h2>
+    <form method="post" action="{{ url_for('wizard.confirm_section') }}" style="margin:0">
+      <input type="hidden" name="section" value="{{ scode }}">
+      <button class="btn secondary" type="submit"
+              title="Confirm every proposed element in this statement">
+        Confirm all proposed</button>
+    </form>
+  </div>
+  <table>
+    <thead>
+    <tr>
+      <th style="width:32%">Line item</th>
+      <th class="num">Current yr</th><th class="num">Prev yr</th>
+      <th style="width:30%">MCA element</th>
+      <th>Confidence</th><th>Status</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+    {% set rid = "st-" ~ scode ~ "-" ~ loop.index %}
+    <tr class="{{ 'unlabelled' if r.is_unlabelled }}">
+      <td>
+        {{ r.label }}{% if r.from_memory %} <span class="badge green" title="Carried from this client's last filing">↻ reused</span>{% endif %}
+        <div class="src">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
+        {% if r.hint %}<div class="hint">{{ r.hint }}</div>{% endif %}
+      </td>
+      <td class="num">{{ r.cy_value or '' }}</td>
+      <td class="num">{{ r.py_value or '' }}</td>
+      <td>
+        {% if r.candidates %}
+        <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
+              hx-swap="innerHTML">
+          <input type="hidden" name="label" value="{{ r.label }}">
+          <input type="hidden" name="confidence" value="{{ r.confidence }}">
+          <select name="element">
+            {% for c in r.candidates %}
+              <option value="{{ c.element }}"
+                {% if (r.confirmed_element or r.proposed_element) == c.element %}selected{% endif %}>
+                {{ c.label or c.element }}
+              </option>
+            {% endfor %}
+          </select>
+          <button class="btn" type="submit" style="margin-top:6px">Confirm</button>
+        </form>
+        {% endif %}
+        <details {% if not r.candidates %}open{% endif %} style="margin-top:6px">
+          <summary class="link" style="font-size:12px">
+            {% if r.candidates %}Not right? Search all elements{% else %}Search for the right element{% endif %}
+          </summary>
+          <input type="search" placeholder="e.g. trade payables"
+                 hx-get="{{ url_for('wizard.search') }}"
+                 hx-trigger="keyup changed delay:400ms, search"
+                 hx-target="#sr-{{ rid }}" hx-swap="innerHTML"
+                 hx-include="closest details"
+                 name="q" autocomplete="off" style="width:100%;margin-top:4px">
+          <input type="hidden" name="label" value="{{ r.label }}">
+          <input type="hidden" name="rid" value="{{ rid }}">
+          <input type="hidden" name="confidence" value="{{ r.confidence }}">
+          <div id="sr-{{ rid }}"></div>
+        </details>
+      </td>
+      <td><span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span></td>
+      <td id="{{ rid }}">
+        {% if r.confirmed_element %}
+          <span class="badge green">✓ {{ r.confirmed_element }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+<div class="card">
+  <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
+  <a class="btn secondary" href="{{ url_for('wizard.classify') }}">Classify note schedules →</a>
+  <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+</div>
+{% endblock %}

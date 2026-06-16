@@ -1,0 +1,364 @@
+# TODO.md — xbrl-cs-tool phase tracker
+
+> Updated by Claude Code at the end of every working session.
+> Phases run strictly in order per HANDOFF.md Section 8.
+
+## Phase 1 — Taxonomy indexer (pre-built package)
+- [x] indexer.py + query.py delivered and smoke-tested on synthetic test_taxonomy/
+
+## Phase 1H — Harden indexer against real taxonomy  ✅ DONE (13 Jun 2026)
+- [x] tests/test_indexer.py written first (Loop A assertions + 20 canned searches + API-shape tests; 33 tests)
+- [x] Indexer run on real taxonomy/ → data/taxonomy.db (5.7 MB, committed)
+- [x] Loop A green twice in a row; synthetic test_taxonomy/ smoke still passes
+- [x] Counts logged below
+- [x] Committed
+
+**Real counts:** elements = 3,618 · labels = 7,875 (3,937 en + 3,938 hi) ·
+calculation arcs = 960 · presentation arcs = 3,816 · definition arcs = 2,811 ·
+ELRs = 137 · typed domains = 44 · text blocks = 161
+
+**Deviations from HANDOFF estimates (verified against raw files):**
+- Calc arcs: the real C&I 2016 taxonomy holds exactly **960** calculation arcs,
+  not ≥1000 (HANDOFF was a pre-build estimate). The test now independently
+  counts arcs in the raw linkbases and asserts the DB captures 100% of them.
+
+**Parser fixes made (Loop A iterations):**
+1. `taxonomy/example.xsd` (a sample schema MCA ships inside the taxonomy)
+   declared 9 namespace-less toy elements that shadowed real concepts
+   (RevenueFromOperations, ReservesAndSurplus, ProfitBeforeTax…) via
+   first-wins INSERT OR IGNORE. Fix: only declarations whose
+   substitutionGroup resolves to item/hypercubeItem/dimensionItem are
+   indexed as concepts.
+2. 44 typed-dimension domains (AuditorsDomain, BanksDomain, KMP/Directors…)
+   have no substitutionGroup and are now captured in a new `typed_domains`
+   table; typed axes store `typed_domain_ref`, resolution is fail-closed
+   (LookupError on dangling ref). Phase 3 typed contexts depend on this.
+3. Element count stats no longer count duplicate-name inserts that were
+   ignored.
+
+## Phase 2 — Matcher + mapping memory  ✅ DONE (13 Jun 2026)
+- [x] matcher/normalize.py — deterministic label normalization (shared)
+- [x] matcher/synonyms.py + data/synonyms.json — 276 DB-validated phrase→element
+      pairs seeded from the firm's legacy element_mappings.json; fail-closed loader
+- [x] matcher/retrieve.py — FTS + synonym query-expansion + injection (recall only)
+- [x] matcher/memory.py — per-client confirmed store, audit trail, fail-closed
+- [x] matcher/classify.py — constrained index-only LLM choice, offline-testable
+- [x] matcher/confidence.py — computed green/amber/red (Guardrail 5)
+- [x] matcher/match.py — orchestrator (memory→retrieve→classify→confidence)
+- [x] tests/build_gold_set.py + tests/test_loop_b.py — Loop B harness
+- [x] 71 Phase-2 tests green; full suite 137 passed, 1 skipped (live LLM)
+
+**Loop B metrics (gold set = 419 concepts filed in Syed Modern, 0 unresolved):**
+- Standard-label retrieval (synonyms on): **top-1 = 0.990, top-5 = 0.998**
+  → meets HANDOFF targets (top-1 ≥ 0.85, top-5 ≥ 0.98) ✅
+- **Wrong-greens = 0** over all 419 (242 correct greens, 177 amber, 0 red).
+  Proved as an *upper bound* for any classifier: confidence awards green only
+  to the strict top-scored candidate, so a deterministic top-1 classifier
+  bounds wrong-greens for the real LLM too — validated offline, no API. ✅
+- Messy real-world labels (266 legacy variants): FTS-only top-5 = **0.647**
+  (honest floor for unseen terminology); synonyms-on top-5 = **0.944**
+  (partly in-sample — synonyms seeded from these patterns — so a wiring/
+  improvement check, not a generalization number).
+
+**Wired but pending external dependency (not blocking acceptance):**
+- Live-LLM eval (`test_llm_classification_zero_wrong_greens_live`) is SKIPPED:
+  needs `ANTHROPIC_API_KEY` in .env + `pip install anthropic`. Safety
+  (zero wrong-greens) is already proved offline; the live test only measures
+  LLM top-1 selection accuracy. Run it once a key is available.
+
+**Findings surfaced for CS review (legacy mappings wrong for real taxonomy):**
+- 6 legacy elements don't exist in C&I 2016 (recorded in data/synonyms.json
+  `_dropped_legacy_elements`); 3 are renames (CWIP → TangibleAssetsCapital-
+  WorkInProgress, etc.), 3 are genuine semantic gaps.
+- Legacy maps "cash and cash equivalents" → CashAndBankBalances, but the
+  golden filing uses CashAndCashEquivalents. The recall-only synonym scoring
+  keeps this ambiguous case at amber (no wrong-green); confirm the intended
+  cash element.
+
+## Phase 3 — Engine refactor  ✅ DONE (13 Jun 2026)
+- [x] engine/namespaces.py — ported config, verify_against_db()
+- [x] engine/facts.py — neutral Fact + Unit, derive_unit from data type
+- [x] engine/contexts.py — data-driven contexts (base periods + DB axis_members
+      + typed dims); Context.signature() matches the diff harness
+- [x] engine/instance.py — DB-verified emission, dimensions in xbrli:scenario
+- [x] tests/regression/diff_instances.py — signature-based fact-set diff harness
+- [x] Loop C: round-trip golden → engine → re-emit → diff CLEAN
+- [x] 55 Phase-3 tests; full suite 182 passed, 1 skipped (live LLM)
+
+**Loop C acceptance (regenerated Syed Modern vs golden):**
+- Fact-set diff is **CLEAN**: 1,569 facts reproduced, signature-for-signature.
+- DB-verified emission accepted **all 1,569 filed facts with zero raises** —
+  every filed element/period/unit is consistent with taxonomy.db.
+- Data-driven context generation proved against ground truth: generated base
+  (D_CY/I_CY/D_PY/I_PY/I_PPY), explicit-dim (EquityShares1Member), and typed
+  (related-party) context signatures all occur in the golden filing.
+
+**Refactor corrections vs legacy (Section 4):**
+- Legacy emitted dimensions in `xbrli:segment`; the MCA-accepted golden uses
+  `xbrli:scenario`. Engine now emits scenario (would never have matched golden).
+- Mapping removed from the engine (element_mapper killed); the engine takes
+  already-resolved facts. Contexts derived data-driven, not hardcoded.
+- Monolithic generator.py split into pure-function modules; no module state.
+
+**SCOPE BOUNDARY (gated on Phase 4):** Loop C reconstructs contexts/units from
+the golden, not from business inputs. Full Excel/PDF → facts regeneration is
+Phase 4 extraction; the engine's forward path (derive_unit, generate_*_contexts)
+is unit-tested but not yet driven end-to-end from source documents.
+
+## Phase 4 — Extraction  ✅ DONE (13 Jun 2026)
+- [x] extraction/model.py — neutral LineItem + SourceRef (per-figure provenance)
+      + shared deterministic parse_decimal
+- [x] extraction/excel.py — openpyxl BS/PL/CFS extraction with cell coordinates
+- [x] extraction/docx_text.py — auditor/director report paragraphs + tables → HTML
+- [x] extraction/pdf.py — pdfplumber table extraction with page provenance
+- [x] Source docs committed under data/clients/<CIN>/filings/2024-25/source/
+- [x] 16 Phase-4 tests; full suite 198 passed, 1 skipped (live LLM)
+
+**Acceptance (golden client source → golden XML):**
+- Extraction fidelity: figures read exactly to the paisa with correct cell
+  coordinates (ShareCapital BS!E13 = 51000000; Revenue PL!G11 = 2448621470.28);
+  every figure carries a re-locatable SourceRef (Guardrail 6).
+- Reconciliation: **10/11 key primary figures match the filed golden XML
+  exactly** at its '000 rounding; all 11 within one rounding unit. The lone
+  delta — OtherIncome 6,878,133 → filed 6,879,000 — is a documented manual
+  rounding adjustment in the filing, not an extraction error.
+- Scale finding: the Excel is in **full rupees** (despite some sheets'
+  misleading "'000" labels); the golden XML rounded to nearest 1000 (decimals=-1).
+
+**Numbers never pass through the LLM** (rule 5 / Guardrail 6): all figure
+parsing is deterministic openpyxl/pdfplumber.
+
+**Known boundary — PDF:** the bundled golden PDF is the MCA *XBRL-rendered*
+readout, not audited statements; its monetary figures aren't clean table cells,
+so PDF figure-reconciliation is deferred until a real audited-FS PDF is
+available. extraction/pdf.py is the capability (deterministic tables + page
+provenance), smoke-tested on structure/labels.
+
+**Not yet wired:** extraction → matcher → engine end-to-end (notes/dimensional
+schedules, fixed-asset movement, share-capital classes) — primary BS/PL/CFS
+line items are extracted; note schedules feed Phase 6's full filing flow.
+
+## Phase 5 — Validators  ✅ DONE (13 Jun 2026)
+- [x] engine/load.py — reusable instance parser (shared by Loop C + validators)
+- [x] data/validator_rules.json — mandatory_always (20, DB+golden calibrated) +
+      balance identities; fail-closed loader
+- [x] validators/model.py — Severity / Finding / ValidationReport
+- [x] validators/structural.py — element-in-DB, period-type, unit, mandatory
+- [x] validators/calculation.py — per-ELR calc rollups + BS equation
+- [x] validators/semantic.py — YoY magnitude, sign-on-instant-monetary, extreme
+- [x] 13 acceptance tests; full suite 211 passed, 1 skipped (live LLM)
+
+**Acceptance (HANDOFF Section 8):**
+- Validators pass **clean on the golden** — 0 errors (14 YoY warnings, all
+  legitimate "look at this" flags on note items with large swings).
+- **10 deliberately-injected errors each caught** by the expected rule:
+  MANDATORY_MISSING, ELEMENT_UNKNOWN, PERIOD_MISMATCH, UNIT_MISSING,
+  UNIT_UNEXPECTED, CALC_ROLLUP, BS_EQUATION, YOY_ANOMALY, SIGN_UNUSUAL,
+  EXTREME_VALUE.
+
+**Key findings driving the design:**
+- Calc rollups MUST be checked per-(ELR, parent): aggregating a parent's
+  children across all ELRs double-counts (sum = 2× parent). Per-ELR, all 73
+  rollups present in the golden tie to exactly zero residual.
+- The BS equation (Assets = EquityAndLiabilities) is a cross-root identity not
+  in the calc linkbase → kept in data/validator_rules.json (DB-validated).
+- Legacy mandatory list had stale names (CorporateIdentificationNumber vs the
+  taxonomy's CorporateIdentityNumber) and over-broad entries; recalibrated to
+  the 20 elements that resolve in taxonomy.db AND appear in the accepted golden.
+
+**No hardcoded element names in code (rule 2):** rules in data file, calc from
+taxonomy.db, semantic from DB metadata. Findings are machine-readable
+(code + plain-English message) for Phase 6's jump-to-fix UI.
+
+## Phase 6 — Flask wizard  ✅ DONE (autonomous part) (13 Jun 2026)
+- [x] app factory + app/db.py — SQLite app DB (clients, filings, audit_log)
+- [x] app/services.py — extraction→matcher→review; confirm→memory+audit;
+      generate (forward-from-confirmed + round-trip-from-instance) + validators
+- [x] app/routes.py + Jinja2 templates — six steps, HTMX + Alpine via CDN
+- [x] Step 4 review/confirm: two-column, green/amber/red badges, constrained
+      element dropdown, inline semantic flags, grouped by statement
+- [x] tests/test_services.py (7) + tests/test_wizard.py (Loop D, 2)
+- [x] Full suite: 220 passed, 1 skipped (live LLM)
+
+**Loop D acceptance (Flask test client, six steps, golden client):**
+- Review screen shows mapping rows grouped by statement, with confidence and a
+  constrained element dropdown.
+- Confirm persists to per-client mappings.json AND writes an audit_log row
+  with full provenance (source/confidence/model/prompt_hash/confirmed_by).
+- Generate (round-trip path from the uploaded complete instance) → validators
+  **clean** and the produced XML **diffs CLEAN against the golden**.
+- Forward generation from only the confirmed primary line items is **fail
+  closed**: blocks on missing mandatory facts (no "generate anyway" path).
+
+**Offline by default:** without ANTHROPIC_API_KEY the wizard uses a
+deterministic retrieval-#1 matcher (confidence computed identically); set the
+key for live LLM disambiguation.
+
+**Remaining for a real first filing (the non-autonomous gate):**
+- Wire note/dimensional + company-identity + directors/auditor facts so the
+  FORWARD path (extraction→generate) produces a complete instance, not just
+  primaries. Today the clean full-filing generation is the round-trip path.
+- Run a generated XML through **MCA Validation Tool V5.1 on the ThinkPad**
+  (Windows-only; can't run in the loop). Every V5.1 error → a new validator
+  rule + regression case (Phase 7).
+
+## Phase 7 — Pilot hardening (ongoing)
+
+### Resolve-all batch (15 Jun 2026; full suite 263 passed, 1 skipped)
+- [x] Member-proposal tuning (stemming/coverage) — right member ranks first.
+- [x] Primary '000 rounding — whole filing at one precision (Thousands).
+- [x] Trade payables — NOT a gap: non-dimensional in this taxonomy (axis has
+      no members); the primary mapping handles it.
+- [x] Bulk-confirm per statement section (one click vs ~30 rows).
+- [x] PPE-by-class breakdown (core net-block facts: gross/accumulated/net
+      TangibleAssets per class, '000-tying); reconciles to golden; all 12
+      contexts match. engine/profile.ppe_facts + extract_ppe_schedule +
+      ppe_class_members binding.
+
+### Resolve-balance batch (15 Jun 2026)
+- [x] Returning-client (year-2) reuse: confirmed mappings from a prior filing
+      replay deterministically (memory outranks matcher); rows tagged/badged
+      '↻ reused', dropdown still populated so the CS can re-pick, plain hint.
+- [x] Presentation-scale check: detect_scale_hint scans headers ('000/lakhs/
+      crores); review shows an amber 'verify your figures' banner. Never
+      auto-applied (golden declares ''000' but figures are absolute rupees).
+- [x] Constrained element search for wrong/red rows: /search -> FTS over
+      taxonomy.db -> pick -> confirm (re-validated). Guardrail 3 preserved.
+- [x] Notes-captured view (/notes): read-only surface of the share-cap /
+      reserves / inventories / PPE figures with source cells + member mapping.
+      (Completes Task 26 with the earlier bulk-confirm.)
+
+### Closed-out batch (15 Jun 2026)
+- [x] PPE movement tail: opening gross/accumulated/net (prior-year-end) +
+      current-year gross additions, gross disposals and depreciation charge,
+      per class. extract_ppe_schedule reads the full movement grid (opening/
+      additions/deletions/dep-for-year columns); ppe_movement_facts emits them
+      '000-rounded. Reconciles to the golden: all 16 movement facts match on
+      BOTH context and value (e.g. Vehicle additions 10,553,000; Plant
+      depreciation 10,889,000; Computer disposal 1,000). The dozen always-zero
+      movement elements are intentionally omitted — a missing calc child reads
+      as 0, so the gross/accumulated rollups still tie.
+- [x] Disclosure-facts tail — DONE via the CS-judgment route (see Phase 7
+      disclosure_facts above): DB-validated binding, values from
+      profile['disclosures'], never defaulted.
+
+### Section B note schedules — all built (15 Jun 2026)
+Each reconciles to the golden on context AND value; all profile-driven (config
+binds field->element, DB-validated; values from per-client profile.json):
+- [x] Investments note — nil-able monetary mechanism (CY+PY, default 0). #28
+- [x] Related-party transactions — typed CategoriesOfRelatedParties (5 parties). #31
+- [x] Product/segment — typed TypesOfPrincipalProductOrServices. #34
+- [x] Shareholding >5% — explicit ClassesOfShareCapital × NameOfShareholder. #32
+- [x] CARO clause disclosures — AuditorsQualifications axis (18 clauses). #33
+- [x] Note explanatory textblocks (+ EPS textblock) — 11 narrative notes. #39 #35
+- [x] Trade-receivables security classification + nil instants. #30
+- [x] Borrowings sub-classification — confirm layer verified (classified_facts
+      reproduces golden tags); 22 redundant tags are CS data via /classify. #38
+- [x] Tax / expense / cash-flow detail (#29 #36 #37): NOT new generators —
+      these are PRIMARY BS/PL/CFS lines (a separate generator would duplicate
+      them). They emit through the primary path on CS confirmation; their
+      narrative notes are covered by note_textblock_facts. Offline the matcher
+      proposes poorly — good proposals need ANTHROPIC_API_KEY.
+generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
++ in-ca). Forward-build coverage 306 -> 416 facts without any confirmation.
+
+### Still open (V5.1-gated / judgment)
+- [ ] PPE/borrowings class->member: currently default bindings; refine via the
+      /classify confirm screen so the CS owns the judgment.
+- [ ] Prior-year (FY-2) movement comparatives + the always-zero movement
+      elements: emit only if V5.1 requires them (the source workbook doesn't
+      carry FY-2 opening balances, and the zeros are otherwise optional).
+- [ ] Remaining note detail (P&L breakdowns, related-party amounts, EPS,
+      investments) — sequence against V5.1's mandatory set, not guesswork.
+
+Forward-path completion (autonomous, toward a real first filing):
+- [x] Company-master facts from profile.json (engine/profile.py +
+      data/profile_fields.json, DB-validated binding). Forward generation now
+      satisfies the 6 company-identity mandatory checks; a Syed profile.json is
+      committed. (13 Jun 2026; full suite 224 passed, 1 skipped.)
+- [x] Directors / auditor / KMP facts via typed contexts (engine/profile.py
+      dimensional_facts + data/profile_fields.json dimensional_groups). Two
+      directors emit under DirectorsSigningBoardReport / SigningFinancial-
+      Statements / KMP axes; auditor under AuditorsAxis. Generated typed
+      context signatures all occur in the golden. (13 Jun 2026; 227 passed.)
+- [x] Textblock facts from the auditor/director report DOCX (engine/profile.py
+      textblock_facts + data/profile_fields.json textblocks binding). The board
+      and auditor report DOCX emit as DisclosureIn{BoardOfDirectors,Auditors}-
+      ReportExplanatoryTextBlock under D_CY; wired into the wizard's forward
+      generate. (13 Jun 2026; 230 passed.)
+- [~] Dimensional note schedules — explicit-dimension pattern PROVEN end-to-end
+      on share-capital-by-class (engine/profile.py explicit_schedule_facts +
+      data/profile_fields.json explicit_schedules). ShareCapital + share counts
+      land in the instant member context, ParValuePerShare in the duration one;
+      both generated context signatures occur in the golden. (13 Jun 2026; 233
+      passed.) The generator is generic — remaining schedules (PPE movement [3
+      axes], related parties [typed], inventories, borrowings, reserves) are
+      adding data-file bindings + sourcing their values (note-sheet extraction).
+- [~] Note-sheet extraction — IN PROGRESS (extraction/notes.py):
+      • Share capital note → authorised/issued value, par, shares=value/par;
+        reconciles to golden exactly (G66).
+      • Reserves note → Surplus component movement (opening/profit/closing);
+        maps to Reserves/ProfitLossForPeriod/AdditionsToReserves/ChangesIn-
+        Reserves; reconciles to golden (G115). Monetary schedule facts rounded
+        to '000 (the filing's LevelOfRounding=Thousands); share counts/par
+        untouched. (15 Jun 2026.)
+      • Inventories note → stock-in-trade class value; maps to Inventories
+        under ClassificationOfInventoriesAxis/StockInTradeMember; reconciles to
+        golden (Notes BS-Asset G18). Note scan skips the BS/PL/CFS sheets so a
+        primary line item can't shadow a note table.
+      DETERMINISTIC single-axis notes done: share capital, reserves, inventories.
+
+      FINDING — the rest are MULTI-AXIS CLASSIFICATION = CS JUDGMENT, not
+      deterministic extraction:
+      • Borrowings is a 3-axis cross-product (time × classification × secured/
+        unsecured); the golden double-tags the same loan under several members
+        (directors' loan = both Directors AND RelatedParties; Bank OD under 3
+        classification members) plus partial-axis aggregations. The FIGURE is
+        deterministic; WHICH members a loan maps to is judgment — the product's
+        core review-and-confirm value, not automation. Trade payables aging,
+        PPE classes are similar.
+      DIMENSIONAL-CLASSIFICATION LAYER — BUILT (borrowings, 15 Jun 2026):
+      • extraction/notes.py extract_note_lines() — a note's value lines
+        (label + figure + source).
+      • matcher/members.py propose_members()/axis_member_options() — rank an
+        axis's members for a line label (deterministic word overlap; CS
+        confirms), full constrained dropdown.
+      • engine/profile.py classified_facts() — multi-axis facts (one explicit
+        member per axis), monetary rounded to '000.
+      • matcher/memory.py confirm_classification/classification_lookup — per
+        client, audited, fail-closed on bad element/member.
+      • app: /classify screen (per line, a dropdown per axis with a proposed
+        default), /classify-confirm; wired into generate_from_confirmed.
+      Verified: the directors' loan classified Long/Directors/Unsecured emits
+      Borrowings = 46,857,000 under the exact 3-axis context the golden files.
+      Remaining: add more classification notes (trade payables aging, PPE
+      classes) as data-file config; tune member proposal (ties Deposits vs
+      Loans-from-directors). Do NOT chase the golden's redundant multi-member
+      tagging — the CS classifies once per line.
+      Also pending: surface extracted note figures in the review screen for CS
+      confirmation; primary '000 rounding (needs rollup-consistency handling so
+      independently-rounded children still tie within tolerance).
+- [ ] Refinement: mandatory-element check currently counts a fact in ANY
+      context as "present"; tighten to require a NON-dimensional fact for the
+      primary totals (golden stays clean; would catch a dimensional-only total).
+- [ ] Once the above land, forward generation (extraction→generate) produces a
+      complete instance that passes validators clean — not just the round-trip.
+
+Manual / gated on you:
+- [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
+      (Windows-only). Every V5.1 error → a permanent validator rule + regression
+      case. File 3–5 real clients.
+- [ ] Set ANTHROPIC_API_KEY + `pip install anthropic` to enable live LLM
+      disambiguation and unskip the matcher live eval.
+- [ ] Then decide: Ind-AS taxonomy, multi-user auth/billing, Mac Mini/Ollama
+      local matcher.
+
+## Notes
+- Golden filing in data/golden/: `Syeds Modern Rice Mills Financials310325.xml`
+  (taken from ~/Downloads/Scripts/Tools/XBRL/New Syed modern mills/ — Lakshmanan
+  to confirm this is the MCA-accepted filed version, and drop any other accepted
+  XMLs into data/golden/).
+- Source artifact locations differed from HANDOFF Section 2 (files had moved):
+  taxonomy from `~/Downloads/Scripts/Tools/XBRL/1 - XBRL-All/XML generator/taxonomy`,
+  legacy from `~/Projects/XBRL-Final-Execution` (verified identical to the
+  Downloads copy).

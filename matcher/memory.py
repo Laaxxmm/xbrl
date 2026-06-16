@@ -1,0 +1,187 @@
+"""
+Per-client mapping memory — deterministic layer that outranks the model.
+
+Guardrail 4: if a client has a *confirmed* mapping for a normalized
+line-item label, the LLM is never called. Year-two filings collapse to
+near-deterministic replays of last year's confirmed decisions.
+
+Guardrail 8: every decision is stored with provenance — source
+(memory|matcher|manual), computed confidence, model + prompt hash, UTC
+timestamp, and who confirmed it — and an append-only audit_log preserves
+the full history for CS-liability defense and matcher-regression debugging.
+
+Store: data/clients/<CIN>/mappings.json. Keys are normalized labels so a
+mapping keeps matching across spacing/case/punctuation variation in how the
+CS types a line item.
+"""
+
+import os
+import json
+import tempfile
+from datetime import datetime, timezone
+
+from matcher.normalize import normalize_label
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_CLIENTS = os.path.join(REPO_ROOT, "data", "clients")
+
+SCHEMA_VERSION = "1.0"
+VALID_SOURCES = {"memory", "matcher", "manual"}
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class ClientMemory:
+    """Confirmed line-item -> element mappings for one client (by CIN).
+
+    If `db` is provided, confirm() validates the element against taxonomy.db
+    and refuses (LookupError) to store one that does not resolve — the
+    memory can never become a back door for a non-existent element.
+    """
+
+    def __init__(self, cin: str, clients_root: str = DATA_CLIENTS, db=None):
+        if not cin:
+            raise ValueError("cin is required")
+        self.cin = cin
+        self.clients_root = clients_root
+        self.db = db
+        self.dir = os.path.join(clients_root, cin)
+        self.path = os.path.join(self.dir, "mappings.json")
+        self._data = self._load()
+
+    # ---- persistence ---------------------------------------------------
+    def _load(self) -> dict:
+        if os.path.exists(self.path):
+            with open(self.path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            data.setdefault("cin", self.cin)
+            data.setdefault("mappings", {})
+            data.setdefault("classifications", {})
+            data.setdefault("audit_log", [])
+            return data
+        return {"cin": self.cin, "version": SCHEMA_VERSION,
+                "mappings": {}, "classifications": {}, "audit_log": []}
+
+    def save(self):
+        """Atomic write: temp file in the same dir, then os.replace."""
+        os.makedirs(self.dir, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=self.dir, suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(self._data, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+            os.replace(tmp, self.path)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise
+
+    # ---- lookup (the deterministic fast path) --------------------------
+    def lookup(self, label: str) -> dict:
+        """Confirmed mapping record for a label, or None. Normalization-
+        insensitive."""
+        return self._data["mappings"].get(normalize_label(label))
+
+    def element_for(self, label: str) -> str:
+        rec = self.lookup(label)
+        return rec["element"] if rec else None
+
+    def has(self, label: str) -> bool:
+        return normalize_label(label) in self._data["mappings"]
+
+    # ---- mutation ------------------------------------------------------
+    def confirm(self, label: str, element: str, *, source: str = "manual",
+                confidence: str = None, model: str = None,
+                prompt_hash: str = None, confirmed_by: str = None,
+                timestamp: str = None, save: bool = True) -> dict:
+        """Record a confirmed mapping with full provenance."""
+        key = normalize_label(label)
+        if not key:
+            raise ValueError(f"label normalizes to empty: {label!r}")
+        if source not in VALID_SOURCES:
+            raise ValueError(f"source must be one of {VALID_SOURCES}")
+        if self.db is not None and self.db.element(element) is None:
+            raise LookupError(
+                f"refusing to store mapping to {element!r}: not in taxonomy.db")
+        ts = timestamp or _utc_now_iso()
+        provenance = {
+            "source": source,
+            "confidence": confidence,
+            "model": model,
+            "prompt_hash": prompt_hash,
+            "timestamp": ts,
+            "confirmed_by": confirmed_by,
+        }
+        record = {"label": label, "element": element, "provenance": provenance}
+        self._data["mappings"][key] = record
+        self._data["audit_log"].append(
+            {"action": "confirm", "key": key, "label": label,
+             "element": element, "provenance": provenance})
+        if save:
+            self.save()
+        return record
+
+    def remove(self, label: str, *, confirmed_by: str = None,
+               timestamp: str = None, save: bool = True) -> bool:
+        """Forget a mapping (e.g. CS corrected it). Recorded in the audit log."""
+        key = normalize_label(label)
+        rec = self._data["mappings"].pop(key, None)
+        if rec is None:
+            return False
+        self._data["audit_log"].append(
+            {"action": "remove", "key": key, "label": label,
+             "element": rec["element"],
+             "provenance": {"timestamp": timestamp or _utc_now_iso(),
+                            "confirmed_by": confirmed_by}})
+        if save:
+            self.save()
+        return True
+
+    # ---- dimensional classifications (note line -> axis members) -------
+    def confirm_classification(self, label: str, element: str, members: dict, *,
+                               confirmed_by: str = None, timestamp: str = None,
+                               save: bool = True) -> dict:
+        """Record a confirmed dimensional classification: a note line's element
+        + one member per axis. Fails closed if the element or any member is
+        absent from taxonomy.db."""
+        key = normalize_label(label)
+        if not key:
+            raise ValueError(f"label normalizes to empty: {label!r}")
+        if self.db is not None:
+            bad = ([element] if self.db.element(element) is None else [])
+            bad += [m for m in members.values()
+                    if self.db.element(m.split(":")[-1]) is None]
+            if bad:
+                raise LookupError(f"absent from taxonomy.db: {bad}")
+        ts = timestamp or _utc_now_iso()
+        rec = {"label": label, "element": element, "members": dict(members),
+               "provenance": {"source": "manual", "timestamp": ts,
+                              "confirmed_by": confirmed_by}}
+        self._data.setdefault("classifications", {})[key] = rec
+        self._data["audit_log"].append(
+            {"action": "classify", "key": key, "label": label,
+             "element": element, "members": dict(members),
+             "provenance": rec["provenance"]})
+        if save:
+            self.save()
+        return rec
+
+    def classification_lookup(self, label: str) -> dict:
+        return self._data.get("classifications", {}).get(normalize_label(label))
+
+    def classifications(self) -> dict:
+        return dict(self._data.get("classifications", {}))
+
+    # ---- introspection -------------------------------------------------
+    def all(self) -> dict:
+        """All confirmed mappings keyed by normalized label (copy)."""
+        return dict(self._data["mappings"])
+
+    @property
+    def audit_log(self) -> list:
+        return list(self._data["audit_log"])
+
+    def __len__(self):
+        return len(self._data["mappings"])

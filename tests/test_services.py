@@ -1,0 +1,308 @@
+"""Tests for the wizard pipeline services (app/services.py) + app DB."""
+
+import os
+
+import pytest
+
+from app import db as appdb
+from app.services import (process_filing, confirm_mapping,
+                          generate_from_instance, preview_html, make_matcher)
+from matcher.memory import ClientMemory
+from tests.regression.diff_instances import diff_instances
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CIN = "U51909KA2021PTC153732"
+FY = "2024-25"
+XLSX = os.path.join(REPO_ROOT, "data", "clients", CIN, "filings", FY,
+                    "source", "Syeds Modern rice mill Final FS FY 24-25 V7.xlsx")
+GOLDEN = os.path.join(REPO_ROOT, "data", "golden",
+                      "Syeds Modern Rice Mills Financials310325.xml")
+
+
+# ---------------------------------------------------------------- app DB
+def test_app_db_clients_filings_audit(tmp_path):
+    con = appdb.connect(str(tmp_path / "app.db"))
+    appdb.init_db(con)
+    appdb.upsert_client(con, CIN, "Syeds Modern Rice Mills", "C&I")
+    assert appdb.get_client(con, CIN)["name"].startswith("Syeds")
+    f = appdb.start_filing(con, CIN, FY)
+    assert f["status"] == "started"
+    appdb.log_audit(con, CIN, FY, "confirm", label="Share capital",
+                    element="ShareCapital", source="manual", confirmed_by="laxman")
+    log = appdb.audit_for(con, CIN, FY)
+    assert len(log) == 1 and log[0]["element"] == "ShareCapital"
+
+
+# ---------------------------------------------------------------- process
+@pytest.fixture(scope="module")
+def rows(db):
+    return process_filing(XLSX, db)
+
+
+def test_process_filing_returns_review_rows(rows):
+    assert len(rows) > 20
+    sections = {r.section for r in rows}
+    assert {"BS", "PL", "CFS"} <= sections
+    # statement ordering: all BS rows before PL before CFS
+    order = [r.section for r in rows]
+    assert order == sorted(order, key=lambda s: {"BS": 0, "PL": 1, "CFS": 2}[s])
+
+
+def test_review_rows_have_confidence_and_candidates(rows, db):
+    for r in rows:
+        assert r.confidence in {"green", "amber", "red"}
+        assert "!" in r.source              # e.g. "BS!E13"
+        if r.proposed_element:
+            assert db.element(r.proposed_element) is not None
+            assert r.candidates                      # constrained dropdown
+            for c in r.candidates:
+                assert db.element(c["element"]) is not None
+
+
+def test_share_capital_row_proposes_sharecapital(rows):
+    sc = next((r for r in rows if r.section == "BS"
+               and "share capital" in r.label.lower()), None)
+    assert sc is not None
+    cand_elements = {c["element"] for c in sc.candidates}
+    assert "ShareCapital" in cand_elements      # present in the constrained list
+
+
+# ---------------------------------------------------------------- confirm
+def test_confirm_persists_to_memory_and_audit(tmp_path, db):
+    con = appdb.connect(str(tmp_path / "app.db"))
+    appdb.init_db(con)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    confirm_mapping(mem, "Share capital", "ShareCapital", confirmed_by="laxman",
+                    source="manual", confidence="green", app_con=con,
+                    cin=CIN, fy=FY)
+    # memory persisted
+    mem2 = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    assert mem2.element_for("Share capital") == "ShareCapital"
+    # audit row with provenance
+    log = appdb.audit_for(con, CIN, FY)
+    assert log and log[0]["confirmed_by"] == "laxman"
+    assert log[0]["confidence"] == "green"
+
+
+# ---------------------------------------------------------------- generate
+def test_generate_from_instance_clean_and_round_trips(db, tmp_path):
+    out = generate_from_instance(GOLDEN, db)
+    assert out["report"].is_clean, out["report"].summary()
+    assert out["fact_count"] > 1500
+    p = tmp_path / "regen.xml"
+    p.write_bytes(out["xml"])
+    assert diff_instances(GOLDEN, str(p)).clean
+
+
+def test_preview_html(rows):
+    html = preview_html(rows)
+    assert "Balance Sheet" in html and "<table>" in html
+
+
+def test_returning_client_reuses_last_year_mapping(tmp_path, db):
+    """Year 2: a mapping the CS confirmed in a prior filing is reused
+    deterministically (no matcher), surfaced as 'reused', and still editable."""
+    base = process_filing(XLSX, db)
+    sc = next(r for r in base if r.section == "BS"
+              and "share capital" in r.label.lower())
+    assert sc.from_memory is False                      # year 1: nothing reused
+    # year 1 confirmation lands in this client's memory
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    mem.confirm(sc.label, "ShareCapital", confirmed_by="laxman")
+    # year 2: the same line resolves straight from memory
+    rows = process_filing(XLSX, db, mem)
+    r2 = next(r for r in rows if r.label == sc.label)
+    assert r2.from_memory is True
+    assert r2.proposed_element == "ShareCapital"
+    assert r2.confidence == "green"
+    assert r2.candidates                                # dropdown still populated
+    assert any(c["element"] == "ShareCapital" for c in r2.candidates)
+    assert "last filing" in r2.hint.lower()
+    # untouched lines are not falsely flagged as reused
+    other = next(r for r in rows if r.label != sc.label and not r.is_unlabelled)
+    assert other.from_memory is False
+
+
+def test_related_party_and_product_dimensional_facts(db):
+    """Related-party (typed CategoriesOfRelatedParties) and product/segment
+    (typed TypesOfPrincipalProductOrServices) schedules reconcile to golden."""
+    import json
+    from engine.profile import dimensional_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = dimensional_facts(prof, db, reporting_period_from_fy(FY))
+    names = [f.value for f in facts if f.element == "NameOfRelatedParty"]
+    assert len(names) == 5 and "Related Party One Pvt Ltd" in names
+    assert any(f.element == "TurnoverOfProductOrServiceCategory"
+               and f.value == "2448621000" for f in facts)
+    # directors still emit (generalised axis-prefix didn't regress them)
+    assert any(f.element == "FirstNameOfDirector" for f in facts)
+
+
+def test_note_textblock_facts_reconcile(db):
+    """Note explanatory textblocks (accounting policies, EPS, income tax, …)
+    emit from profile['note_textblocks']; empty profile -> none."""
+    import json
+    from engine.profile import note_textblock_facts
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    els = {f.element for f in note_textblock_facts(prof, db)}
+    assert "DisclosureOfEarningsPerShareExplanatoryTextBlock" in els
+    assert "DisclosureOfAccountingPoliciesExplanatoryTextBlock" in els
+    assert len(els) >= 10
+    assert note_textblock_facts({}, db) == []
+
+
+def test_trade_receivables_facts_reconcile(db):
+    """Trade-receivables security classification (gross/total under
+    UnsecuredConsideredGood + due-by zeros + entity gross) reconciles."""
+    import json
+    from engine.profile import trade_receivables_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = trade_receivables_facts(prof, db, reporting_period_from_fy(FY))
+    cy = [f.value for f in facts if f.element == "TradeReceivables"
+          and f.context_id.endswith("I_CY")]
+    assert cy and cy[0] == "372018000"
+    assert all(f.value == "0" for f in facts
+               if f.element == "TradeReceivablesDueByDirectors")
+    assert trade_receivables_facts({}, db, reporting_period_from_fy(FY)) == ([], [])
+
+
+def test_caro_disclosure_facts_reconcile(db):
+    """CARO clause disclosures (under AuditorsQualifications axis with the
+    clause's remark member) reconcile to golden."""
+    import json
+    from engine.profile import caro_disclosure_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = caro_disclosure_facts(prof, db, reporting_period_from_fy(FY))
+    assert len(facts) == 18
+    by = {f.element: f.value for f in facts}
+    assert "Nidhi" in by["DisclosureInAuditorsReportRelatingToNidhiCompany"]
+    # empty profile -> no CARO facts (CS judgment, not defaulted)
+    assert caro_disclosure_facts({}, db, reporting_period_from_fy(FY)) == ([], [])
+
+
+def test_shareholder_facts_reconcile(db):
+    """>5% shareholders schedule (explicit ClassesOfShareCapital ×
+    NameOfShareholder) reconciles to golden — name/PAN/country (duration) +
+    holding % (instant) per shareholder."""
+    import json
+    from engine.profile import shareholder_facts
+    from app.services import reporting_period_from_fy
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    contexts, facts = shareholder_facts(prof, db, reporting_period_from_fy(FY))
+    names = [f.value for f in facts if f.element == "NameOfShareholder"]
+    assert set(names) == {"Shareholder One", "Shareholder Two"}
+    assert all(f.value == "0.5" for f in facts
+               if f.element == "PercentageOfShareholdingInCompany")
+
+
+def test_nilable_monetary_facts_investments(db):
+    """Mandatory nil-able disclosures (investments note) emit CY+PY at 0 when
+    the company has none; a provided value is honoured and '000-rounded."""
+    from engine.profile import nilable_monetary_facts
+    by = {(f.element, f.context_id): f.value for f in nilable_monetary_facts({}, db)}
+    assert by[("NoncurrentInvestments", "I_CY")] == "0"
+    assert by[("NoncurrentInvestments", "I_PY")] == "0"
+    assert ("AggregateAmountOfQuotedNoncurrentInvestments", "I_CY") in by
+    f2 = nilable_monetary_facts({"nil_values": {"NoncurrentInvestments": 1234567}}, db)
+    by2 = {(f.element, f.context_id): f.value for f in f2}
+    assert by2[("NoncurrentInvestments", "I_CY")] == "1235000"   # rounded to '000
+
+
+def test_disclosure_facts_sourced_from_profile_not_defaulted(db):
+    """The disclosure tail (CARO/CSR/related-party booleans, enums, dates) is
+    built from profile['disclosures'] — CS judgment, never defaulted in code."""
+    import json
+    from engine.profile import disclosure_facts
+    prof = json.load(open(os.path.join(REPO_ROOT, "data", "clients", CIN,
+                                        "profile.json")))
+    by = {f.element: f.value for f in disclosure_facts(prof, db)}
+    assert by["WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany"] == "true"
+    assert by["WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany"] == "false"
+    assert by["WhetherThereAreAnyRelatedPartyTransactionsDuringYear"] == "true"
+    assert by["TypeOfCashFlowStatement"] == "Indirect Method"
+    # an unanswered profile yields NO disclosure facts (omitted, not defaulted)
+    assert disclosure_facts({"disclosures": {}}, db) == []
+    assert disclosure_facts({}, db) == []
+
+
+def test_forward_generation_carries_disclosure_tail(db):
+    """A new-client forward build emits the entity-level disclosure facts from
+    the client's profile (here Syed's real answers)."""
+    from matcher.memory import ClientMemory
+    from app.services import generate_from_confirmed
+    from lxml import etree
+    mem = ClientMemory(CIN, clients_root=os.path.join(REPO_ROOT, "data",
+                                                       "clients"), db=db)
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    root = etree.fromstring(out["xml"])
+    def _vals(local):
+        return [el.text for el in root.iter()
+                if isinstance(el.tag, str) and el.tag.endswith("}" + local)]
+    assert "true" in _vals("WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany")
+    assert "false" in _vals("WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany")
+    assert "Indirect Method" in _vals("TypeOfCashFlowStatement")
+
+
+def test_note_schedule_summary_captures_notes(db):
+    """The review's 'notes captured' view surfaces the note-sheet figures the
+    generator will emit, each with a source cell and its class member."""
+    from app.services import note_schedule_summary
+    secs = note_schedule_summary(XLSX, db)
+    titles = {s["title"] for s in secs}
+    assert "Share capital" in titles
+    assert any("Property" in t for t in titles)
+    for s in secs:                                  # every row is traceable
+        for r in s["rows"]:
+            assert r["source"]
+    ppe = next(s for s in secs if "Property" in s["title"])
+    assert any(r["member"] == "PlantAndEquipmentMember" for r in ppe["rows"])
+
+
+def test_search_elements_constrained_to_taxonomy(db):
+    """Free-text search returns only real taxonomy elements (Guardrail 3)."""
+    from app.services import search_elements
+    res = search_elements(db, "trade payables", limit=5)
+    assert res and all(db.element(r["element"]) is not None for r in res)
+    assert any(r["element"] == "TradePayables" for r in res)
+    assert search_elements(db, "x") == []           # below min length
+
+
+def test_detect_scale_hint_flags_declared_thousands(db):
+    """The golden workbook's headers declare '000; detection surfaces it so the
+    CS verifies the scale (figures are filed as-is, in absolute rupees)."""
+    from app.services import detect_scale_hint
+    hint = detect_scale_hint(XLSX)
+    assert hint is not None
+    assert hint["factor"] == 1000
+    assert "000" in hint["phrase"] or "thousand" in hint["phrase"].lower()
+
+
+def test_bulk_confirm_section(tmp_path, db):
+    from app.services import bulk_confirm_section
+    con = appdb.connect(str(tmp_path / "app.db")); appdb.init_db(con)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    rows = [
+        {"section": "BS", "label": "Share capital",
+         "proposed_element": "ShareCapital", "confidence": "amber"},
+        {"section": "BS", "label": "Reserves and surplus",
+         "proposed_element": "ReservesAndSurplus", "confidence": "amber"},
+        {"section": "PL", "label": "Revenue from operations",
+         "proposed_element": "RevenueFromOperations", "confidence": "green"},
+        {"section": "BS", "label": "an unnamed total",
+         "proposed_element": None, "confidence": "red"},
+    ]
+    n = bulk_confirm_section(mem, rows, "BS", confirmed_by="laxman",
+                             app_con=con, cin=CIN, fy=FY)
+    assert n == 2                                  # 2 BS rows with a proposal
+    assert mem.element_for("Share capital") == "ShareCapital"
+    assert mem.element_for("Revenue from operations") is None   # PL untouched
+    assert len([e for e in appdb.audit_for(con, CIN, FY)
+                if e["action"] == "confirm"]) == 2

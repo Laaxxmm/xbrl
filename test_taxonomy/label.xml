@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+ <link:labelLink xlink:type="extended" xlink:role="http://www.xbrl.org/2003/role/link">
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_RevenueFromOperations" xlink:label="loc_1"/>
+  <link:label xlink:type="resource" xlink:label="lab_1" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en">Revenue from operations</link:label>
+  <link:label xlink:type="resource" xlink:label="lab_1" xlink:role="http://www.xbrl.org/2003/role/documentation" xml:lang="en">Revenue arising from sale of goods, sale of services and other operating revenues</link:label>
+  <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_1" xlink:to="lab_1"/>
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_OtherIncome" xlink:label="loc_2"/>
+  <link:label xlink:type="resource" xlink:label="lab_2" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en">Other income</link:label>
+  <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_2" xlink:to="lab_2"/>
+  <link:loc xlink:type="locator" xlink:href="schema.xsd#in-ca_Revenue" xlink:label="loc_3"/>
+  <link:label xlink:type="resource" xlink:label="lab_3" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en">Total revenue</link:label>
+  <link:labelArc xlink:type="arc" xlink:arcrole="http://www.xbrl.org/2003/arcrole/concept-label" xlink:from="loc_3" xlink:to="lab_3"/>
+ </link:labelLink>
+</link:linkbase>

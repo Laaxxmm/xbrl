@@ -1,0 +1,789 @@
+{
+  "version": "1.0",
+  "taxonomy": "C&I Taxonomy 2016",
+  "description": "Binding of client profile fields to taxonomy elements for the company-master facts that come from profile.json (not the financials). Every element is validated against taxonomy.db at load (fail closed). Values live in data/clients/<CIN>/profile.json; reporting-period dates are injected from the filing's reporting period.",
+  "company_identity": [
+    {
+      "field": "cin",
+      "element": "CorporateIdentityNumber"
+    },
+    {
+      "field": "name",
+      "element": "NameOfCompany"
+    },
+    {
+      "field": "registered_office",
+      "element": "AddressOfRegisteredOfficeOfCompany"
+    },
+    {
+      "field": "pan",
+      "element": "PermanentAccountNumberOfEntity"
+    },
+    {
+      "field": "listed",
+      "element": "WhetherCompanyIsListedCompany"
+    },
+    {
+      "field": "registration_date",
+      "element": "RegistrationDate"
+    },
+    {
+      "field": "industry_type",
+      "element": "TypeOfIndustry"
+    },
+    {
+      "field": "nature_of_report",
+      "element": "NatureOfReportStandaloneConsolidated"
+    },
+    {
+      "field": "presentation_currency",
+      "element": "DescriptionOfPresentationCurrency"
+    },
+    {
+      "field": "level_of_rounding",
+      "element": "LevelOfRoundingUsedInFinancialStatements"
+    },
+    {
+      "field": "number_of_employees",
+      "element": "NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear"
+    },
+    {
+      "field": "reporting_start_date",
+      "element": "DateOfStartOfReportingPeriod"
+    },
+    {
+      "field": "reporting_end_date",
+      "element": "DateOfEndOfReportingPeriod"
+    }
+  ],
+  "dimensional_groups": [
+    {
+      "id": "directors_signing_board",
+      "axis": "DirectorsSigningBoardReportAxis",
+      "source": "directors",
+      "fields": [
+        {
+          "field": "name",
+          "element": "FirstNameOfDirector"
+        },
+        {
+          "field": "designation",
+          "element": "DesignationOfDirector"
+        },
+        {
+          "field": "din",
+          "element": "DirectorIdentificationNumberOfDirector"
+        },
+        {
+          "field": "date_signing_board_report",
+          "element": "DateOfSigningBoardReport"
+        }
+      ]
+    },
+    {
+      "id": "directors_signing_fs",
+      "axis": "DirectorsSigningFinancialStatementsAxis",
+      "source": "directors",
+      "fields": [
+        {
+          "field": "name",
+          "element": "FirstNameOfDirector"
+        },
+        {
+          "field": "designation",
+          "element": "DesignationOfDirector"
+        },
+        {
+          "field": "din",
+          "element": "DirectorIdentificationNumberOfDirector"
+        },
+        {
+          "field": "date_signing_fs",
+          "element": "DateOfSigningOfFinancialStatementsByDirector"
+        }
+      ]
+    },
+    {
+      "id": "kmp",
+      "axis": "KeyManagerialPersonnelsAndDirectorsAxis",
+      "source": "directors",
+      "fields": [
+        {
+          "field": "name",
+          "element": "NameOfKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "designation",
+          "element": "DesignationOfKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "din",
+          "element": "DirectorIdentificationNumberOfKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "date_of_birth",
+          "element": "DateOfBirthOfKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "pan",
+          "element": "PermanentAccountNumberOfKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "qualification",
+          "element": "QualificationOfKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "shares_held",
+          "element": "SharesHeldByKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "gross_salary",
+          "element": "GrossSalaryToKeyManagerialPersonnelOrDirector"
+        },
+        {
+          "field": "remuneration",
+          "element": "KeyManagerialPersonnelOrDirectorRemuneration"
+        }
+      ]
+    },
+    {
+      "id": "auditor",
+      "axis": "AuditorsAxis",
+      "source": "auditors",
+      "fields": [
+        {
+          "field": "name_of_audit_firm",
+          "element": "NameOfAuditFirm"
+        },
+        {
+          "field": "frn",
+          "element": "FirmsRegistrationNumberOfAuditFirm"
+        },
+        {
+          "field": "name_signing",
+          "element": "NameOfAuditorSigningReport"
+        },
+        {
+          "field": "membership_no",
+          "element": "MembershipNumberOfAuditor"
+        },
+        {
+          "field": "address",
+          "element": "AddressOfAuditors"
+        },
+        {
+          "field": "category",
+          "element": "CategoryOfAuditor"
+        },
+        {
+          "field": "pan",
+          "element": "PermanentAccountNumberOfAuditorOrAuditorsFirm"
+        },
+        {
+          "field": "date_signing_audit_report",
+          "element": "DateOfSigningAuditReportByAuditors"
+        },
+        {
+          "field": "date_signing_bs",
+          "element": "DateOfSigningOfBalanceSheetByAuditors"
+        },
+        {
+          "field": "srn_adt1",
+          "element": "SRNOfFormADT1"
+        }
+      ]
+    },
+    {
+      "id": "related_parties",
+      "axis": "CategoriesOfRelatedPartiesAxis",
+      "source": "related_parties",
+      "fields": [
+        {
+          "field": "NameOfRelatedParty",
+          "element": "NameOfRelatedParty"
+        },
+        {
+          "field": "CountryOfIncorporationOrResidenceOfRelatedParty",
+          "element": "CountryOfIncorporationOrResidenceOfRelatedParty"
+        },
+        {
+          "field": "PermanentAccountNumberOfRelatedParty",
+          "element": "PermanentAccountNumberOfRelatedParty"
+        },
+        {
+          "field": "DescriptionOfNatureOfRelatedPartyRelationship",
+          "element": "DescriptionOfNatureOfRelatedPartyRelationship"
+        },
+        {
+          "field": "DescriptionOfNatureOfTransactionsWithRelatedParty",
+          "element": "DescriptionOfNatureOfTransactionsWithRelatedParty"
+        },
+        {
+          "field": "RemunerationForKeyManagerialPersonnel",
+          "element": "RemunerationForKeyManagerialPersonnel"
+        },
+        {
+          "field": "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties",
+          "element": "AmountWrittenOffDuringPeriodInRespectOfDebtsDueFromRelatedParties"
+        },
+        {
+          "field": "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties",
+          "element": "AmountWrittenBackDuringPeriodInRespectOfDebtsDueToRelatedParties"
+        }
+      ]
+    },
+    {
+      "id": "products",
+      "axis": "TypesOfPrincipalProductOrServicesAxis",
+      "source": "products",
+      "fields": [
+        {
+          "field": "ProductOrServiceCategoryITC4DigitCode",
+          "element": "ProductOrServiceCategoryITC4DigitCode"
+        },
+        {
+          "field": "DescriptionOfProductOrServiceCategory",
+          "element": "DescriptionOfProductOrServiceCategory"
+        },
+        {
+          "field": "TurnoverOfProductOrServiceCategory",
+          "element": "TurnoverOfProductOrServiceCategory"
+        },
+        {
+          "field": "HighestTurnoverContributingProductOrServiceITC8DigitCode",
+          "element": "HighestTurnoverContributingProductOrServiceITC8DigitCode"
+        },
+        {
+          "field": "DescriptionOfProductOrService",
+          "element": "DescriptionOfProductOrService"
+        },
+        {
+          "field": "TurnoverOfHighestContributingProductOrService",
+          "element": "TurnoverOfHighestContributingProductOrService"
+        }
+      ]
+    }
+  ],
+  "textblocks": [
+    {
+      "source": "directors_report",
+      "element": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"
+    },
+    {
+      "source": "auditors_report",
+      "element": "DisclosureInAuditorsReportExplanatoryTextBlock"
+    }
+  ],
+  "share_class_members": [
+    {
+      "label": "equity shares",
+      "member": "EquityShares1Member"
+    }
+  ],
+  "reserve_component_members": [
+    {
+      "label": "surplus in the statement of profit and loss",
+      "member": "SurplusMember"
+    },
+    {
+      "label": "surplus",
+      "member": "SurplusMember"
+    }
+  ],
+  "inventory_class_members": [
+    {
+      "label": "closing stock",
+      "member": "StockInTradeMember"
+    },
+    {
+      "label": "stock in trade",
+      "member": "StockInTradeMember"
+    }
+  ],
+  "ppe_class_members": [
+    {
+      "label": "plant and machinery",
+      "member": "PlantAndEquipmentMember"
+    },
+    {
+      "label": "plant machinery",
+      "member": "PlantAndEquipmentMember"
+    },
+    {
+      "label": "computer",
+      "member": "ComputerEquipmentsMember"
+    },
+    {
+      "label": "computers",
+      "member": "ComputerEquipmentsMember"
+    },
+    {
+      "label": "furniture and fixtures",
+      "member": "FurnitureAndFixturesMember"
+    },
+    {
+      "label": "vehicle",
+      "member": "MotorVehiclesMember"
+    },
+    {
+      "label": "vehicles",
+      "member": "MotorVehiclesMember"
+    },
+    {
+      "label": "office equipment",
+      "member": "OfficeEquipmentMember"
+    },
+    {
+      "label": "buildings",
+      "member": "BuildingsMember"
+    },
+    {
+      "label": "land",
+      "member": "LandMember"
+    }
+  ],
+  "classification_notes": [
+    {
+      "id": "borrowings",
+      "note_title": "Long-term borrowings",
+      "element": "Borrowings",
+      "axes": [
+        {
+          "qname": "in-gaap:ClassificationBasedOnTimePeriodAxis",
+          "label": "Term"
+        },
+        {
+          "qname": "in-gaap:ClassificationOfBorrowingsAxis",
+          "label": "Type of borrowing"
+        },
+        {
+          "qname": "in-gaap:SubclassificationOfBorrowingsAxis",
+          "label": "Security"
+        }
+      ]
+    }
+  ],
+  "explicit_schedules": [
+    {
+      "id": "inventory_classes",
+      "axis": "ClassificationOfInventoriesAxis",
+      "source": "inventories_classes",
+      "member_field": "member",
+      "fields": [
+        {
+          "field": "inventories",
+          "element": "Inventories"
+        }
+      ]
+    },
+    {
+      "id": "reserves_components",
+      "axis": "ComponentsOfReservesAxis",
+      "source": "reserves_components",
+      "member_field": "member",
+      "fields": [
+        {
+          "field": "reserves_closing",
+          "element": "Reserves"
+        },
+        {
+          "field": "profit",
+          "element": "ProfitLossForPeriod"
+        },
+        {
+          "field": "additions",
+          "element": "AdditionsToReserves"
+        },
+        {
+          "field": "changes",
+          "element": "ChangesInReserves"
+        },
+        {
+          "field": "other_additions",
+          "element": "OtherAdditionsToReserves"
+        },
+        {
+          "field": "other_appropriations",
+          "element": "OtherAppropriations"
+        },
+        {
+          "field": "transfer_general_reserve",
+          "element": "TransferToGeneralReserve"
+        },
+        {
+          "field": "appropriations_dividend",
+          "element": "AppropriationsForDividendDividendTaxAndGeneralReserve"
+        },
+        {
+          "field": "appropriation_bonus",
+          "element": "AppropriationTowardsBonusShares"
+        }
+      ]
+    },
+    {
+      "id": "share_capital_classes",
+      "axis": "ClassesOfShareCapitalAxis",
+      "source": "share_capital_classes",
+      "member_field": "member",
+      "fields": [
+        {
+          "field": "share_capital",
+          "element": "ShareCapital"
+        },
+        {
+          "field": "shares_authorised",
+          "element": "NumberOfSharesAuthorised"
+        },
+        {
+          "field": "value_shares_authorised",
+          "element": "ValueOfSharesAuthorised"
+        },
+        {
+          "field": "shares_issued",
+          "element": "NumberOfSharesIssued"
+        },
+        {
+          "field": "value_shares_issued",
+          "element": "ValueOfSharesIssued"
+        },
+        {
+          "field": "shares_subscribed_fully_paid",
+          "element": "NumberOfSharesSubscribedAndFullyPaid"
+        },
+        {
+          "field": "value_shares_subscribed_fully_paid",
+          "element": "ValueOfSharesSubscribedAndFullyPaid"
+        },
+        {
+          "field": "par_value_per_share",
+          "element": "ParValuePerShare"
+        }
+      ]
+    }
+  ],
+  "disclosures": [
+    {
+      "element": "ContentOfReport"
+    },
+    {
+      "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved"
+    },
+    {
+      "element": "DateOfBoardOfDirectorsMeetingInWhichBoardReportReferredToUnderSection134WasApproved"
+    },
+    {
+      "element": "DepreciationMethodTangibleAssets"
+    },
+    {
+      "element": "DescriptionOfStateOfCompaniesAffair"
+    },
+    {
+      "element": "DescriptionOfTermsOfSharesReservedForIssueUnderOptionsAndContractsOrCommitmentsForSaleOfSharesOrDisinvestment"
+    },
+    {
+      "element": "DescriptionOfWhetherCompanyHaveSufficientAuthorisedCapitalToCoverProposedShareCapitalAmountResultingFromAllotment"
+    },
+    {
+      "element": "DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany"
+    },
+    {
+      "element": "DetailsRegardingEnergyConservation"
+    },
+    {
+      "element": "DetailsRegardingForeignExchangeEarningsAndOutgo"
+    },
+    {
+      "element": "DetailsRegardingTechnologyAbsorption"
+    },
+    {
+      "element": "DisclosureRelatingToAmountsIfAnyWhichIsProposedToCarryToAnyReserves"
+    },
+    {
+      "element": "DisclosuresInDirectorsResponsibilityStatement"
+    },
+    {
+      "element": "DisclosuresRelatingToAmountRecommendedToBePaidAsDividend"
+    },
+    {
+      "element": "ModeOfValuation"
+    },
+    {
+      "element": "NatureOfOtherCurrentAssets"
+    },
+    {
+      "element": "NatureOfOtherNoncurrentAssetsOthers"
+    },
+    {
+      "element": "OverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares"
+    },
+    {
+      "element": "ReasonForOverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares"
+    },
+    {
+      "element": "RightsPreferencesAndRestrictionsAttachingToClassOfShareCapital"
+    },
+    {
+      "element": "TermsAndConditionsOfSharesPendingAllotment"
+    },
+    {
+      "element": "TypeOfCashFlowStatement"
+    },
+    {
+      "element": "UsefulLivesOrDepreciationRatesTangibleAssets"
+    },
+    {
+      "element": "WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa"
+    },
+    {
+      "element": "WhetherAuditorsReportHasBeenQualifiedOrHasAnyReservationsOrContainsAdverseRemarks"
+    },
+    {
+      "element": "WhetherCashFlowStatementIsApplicableOnCompany"
+    },
+    {
+      "element": "WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany"
+    },
+    {
+      "element": "WhetherCompanyHasAssociatesLiquidatedOrSoldDuringYear"
+    },
+    {
+      "element": "WhetherCompanyHasAssociatesWhichAreYetToCommenceOperations"
+    },
+    {
+      "element": "WhetherCompanyHasInvestedInAssociates"
+    },
+    {
+      "element": "WhetherCompanyHasInvestedInJointVentures"
+    },
+    {
+      "element": "WhetherCompanyHasJointVenturesLiquidatedOrSoldDuringYear"
+    },
+    {
+      "element": "WhetherCompanyHasJointVenturesWhichAreYetToCommenceOperations"
+    },
+    {
+      "element": "WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear"
+    },
+    {
+      "element": "WhetherCompanyHasSubsidiaryCompanies"
+    },
+    {
+      "element": "WhetherCompanyHasSubsidiaryCompaniesLiquidatedOrSoldDuringYear"
+    },
+    {
+      "element": "WhetherCompanyHasSubsidiaryCompaniesWhichAreYetToCommenceOperations"
+    },
+    {
+      "element": "WhetherCompanyHasWrittenCSRPolicy"
+    },
+    {
+      "element": "WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm"
+    },
+    {
+      "element": "WhetherCompanyIsSubsidiaryCompany"
+    },
+    {
+      "element": "WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014"
+    },
+    {
+      "element": "WhetherMoneyRaisedFromPublicOfferingDuringYear"
+    },
+    {
+      "element": "WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany"
+    },
+    {
+      "element": "WhetherSecretarialAuditReportIsApplicableOnCompany"
+    },
+    {
+      "element": "WhetherThereAreAnyRelatedPartyTransactionsDuringYear"
+    },
+    {
+      "element": "WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany"
+    },
+    {
+      "element": "WhetherThereAreContractsArrangementsTransactionsNotAtArmsLengthBasis"
+    },
+    {
+      "element": "WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis"
+    }
+  ],
+  "nilable_monetary": [
+    {
+      "element": "NoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "CurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfQuotedNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "MarketValueOfQuotedNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfUnquotedNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateProvisionForDiminutionInValueOfNoncurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfQuotedCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "MarketValueOfQuotedCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateAmountOfUnquotedCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "AggregateProvisionForDiminutionInValueOfCurrentInvestments",
+      "note": "investments"
+    },
+    {
+      "element": "TradePayablesLongTerm",
+      "note": "trade"
+    },
+    {
+      "element": "AggregateAmountOfTradeReceivablesOutstandingForPeriodExceedingSixMonths",
+      "note": "trade"
+    }
+  ],
+  "shareholder_schedule": {
+    "class_axis": "ClassesOfShareCapitalAxis",
+    "name_axis": "NameOfShareholderAxis",
+    "member_prefix": "Shareholder",
+    "member_suffix": "Member",
+    "fields": [
+      {
+        "field": "name",
+        "element": "NameOfShareholder"
+      },
+      {
+        "field": "pan",
+        "element": "PANOfShareholder"
+      },
+      {
+        "field": "country",
+        "element": "CountryOfIncorporationOrResidenceOfShareholder"
+      },
+      {
+        "field": "percentage",
+        "element": "PercentageOfShareholdingInCompany"
+      }
+    ]
+  },
+  "caro_disclosures": {
+    "axis": "AuditorsQualificationsReservationsOrAdverseRemarksInAuditorsReportAxis",
+    "clauses": [
+      {
+        "element": "DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToDepositsAccepted"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToFixedAssets"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToInventories"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToLoans"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToManagerialRemuneration"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToNidhiCompany"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock"
+      },
+      {
+        "element": "DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties"
+      },
+      {
+        "element": "DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets"
+      },
+      {
+        "element": "DisclosureRelatingToTitleDeedsOfImmovableProperties"
+      }
+    ]
+  },
+  "note_textblocks": [
+    {
+      "element": "ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfAccountingPoliciesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfContingentLiabilitiesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfEarningsPerShareExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfEmployeeBenefitsExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfOtherProvisionsExplanatoryTextBlock"
+    },
+    {
+      "element": "DisclosureOfRevenueExplanatoryTextBlock"
+    }
+  ],
+  "trade_receivables_security": {
+    "axis": "ClassificationOfAssetsBasedOnSecurityAxis",
+    "member": "UnsecuredConsideredGoodMember",
+    "gross_element": "TradeReceivablesGross",
+    "total_element": "TradeReceivables",
+    "zero_elements": [
+      "TradeReceivablesDueByDirectors",
+      "TradeReceivablesDueByOtherOfficers",
+      "TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector"
+    ]
+  }
+}
