@@ -93,11 +93,16 @@ class InstanceBuilder:
               facts: List[Fact]) -> etree._Element:
         self._verify(contexts, units, facts)
 
+        # Match the MCA-accepted golden header exactly: declare xbrli both as
+        # the default namespace and the xbrli prefix, and reference the
+        # taxonomy ONLY via link:schemaRef. We deliberately do NOT emit an
+        # xsi:schemaLocation — that generic-XSD hint makes a Xerces/Java
+        # validator (the MCA tool) try to fetch the schema URL directly,
+        # bypassing its local taxonomy catalogue, and fail offline
+        # ("schema_reference.4: Failed to read schema document ...").
         nsmap = {None: NAMESPACES["xbrli"]}
-        nsmap.update({p: u for p, u in NAMESPACES.items() if p != "xbrli"})
+        nsmap.update({p: u for p, u in NAMESPACES.items()})
         root = etree.Element(clark("xbrli", "xbrl"), nsmap=nsmap)
-        root.set(clark("xsi", "schemaLocation"),
-                 f"{NAMESPACES['in-ci-ent']} {self.taxonomy_url}")
         etree.SubElement(root, clark("link", "schemaRef"), {
             clark("xlink", "type"): "simple",
             clark("xlink", "href"): self.taxonomy_url})
