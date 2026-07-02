@@ -36,12 +36,14 @@ def golden_sigs():
 
 
 # ---------------------------------------------------------------- facts
+# decimals mirror the MCA-accepted golden's tagging: monetary -1 ('000-rounded
+# values must not assert rupee precision), counts/per-share/percent 2.
 @pytest.mark.parametrize("dtype,unit,dec", [
-    ("monetaryItemType", "INR", "0"),
-    ("sharesItemType", "Shares", "INF"),
-    ("perShareItemType", "INRPerShare", "INF"),
-    ("percentItemType", "Pure", "INF"),
-    ("pureItemType", "Pure", "INF"),
+    ("monetaryItemType", "INR", "-1"),
+    ("sharesItemType", "Shares", "2"),
+    ("perShareItemType", "INRPerShare", "2"),
+    ("percentItemType", "Pure", "2"),
+    ("pureItemType", "Pure", "2"),
 ])
 def test_derive_unit_numeric(dtype, unit, dec):
     assert derive_unit(dtype) == (unit, dec)
