@@ -18,13 +18,17 @@ from typing import Optional, Union, Tuple
 # non-numeric (no unit, no decimals). The unit ids are the engine's standard
 # ids; the diff compares by measure, so id casing is irrelevant downstream.
 _NUMERIC_UNIT = {
-    "monetaryItemType": ("INR", "0"),
-    "sharesItemType": ("Shares", "INF"),
-    "perShareItemType": ("INRPerShare", "INF"),
-    "percentItemType": ("Pure", "INF"),
-    "decimalItemType": ("Pure", "INF"),   # taxonomy default; some filers tag
-                                          # specific ratio elements as INR
-    "pureItemType": ("Pure", "INF"),
+    # decimals mirror the MCA-accepted golden's tagging for the very elements
+    # we forward-generate: every monetary fact there carries decimals="-1"
+    # (values are '000-rounded, so asserting rupee precision would be wrong,
+    # and strict calc-consistency checks use decimals as tolerance); share
+    # counts / per-share / percentages / employee counts carry decimals="2".
+    "monetaryItemType": ("INR", "-1"),
+    "sharesItemType": ("Shares", "2"),
+    "perShareItemType": ("INRPerShare", "2"),
+    "percentItemType": ("Pure", "2"),
+    "decimalItemType": ("Pure", "2"),
+    "pureItemType": ("Pure", "2"),
 }
 
 

@@ -144,3 +144,59 @@ def test_forward_generation_is_fail_closed(tmp_path):
     assert r.status_code == 200
     assert "must be fixed" in html            # blocked: mandatory facts missing
     assert "MANDATORY_MISSING" in html
+
+
+def test_upload_rejects_wrong_file_types(tmp_path):
+    """Server-side whitelist: a non-Excel 'financials' upload is rejected with
+    a plain-English error and nothing is saved (accept= is advisory only)."""
+    import io
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+                           "taxonomy": "C&I"})
+    r = c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (io.BytesIO(b"MZ..."), "evil.exe")})
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "not an accepted file type" in html
+    updir = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY, "uploads")
+    assert not any("evil" in f for f in (os.listdir(updir)
+                                          if os.path.isdir(updir) else []))
+
+
+def test_process_malformed_workbook_shows_plain_error(tmp_path):
+    """A corrupt .xlsx must not 500 — the CS gets a plain-English message and
+    a path back to re-upload / the template."""
+    import io
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+                           "taxonomy": "C&I"})
+    c.post("/upload", content_type="multipart/form-data",
+           data={"financials": (io.BytesIO(b"this is not a zip"), "fs.xlsx")})
+    r = c.post("/process")
+    html = r.get_data(as_text=True)
+    assert r.status_code == 200 and "Couldn't process" in html
+
+
+def test_parse_instance_does_not_resolve_external_entities(tmp_path):
+    """XXE hardening: an uploaded instance carrying a SYSTEM entity must not
+    leak file contents — the entity is not resolved (parse fails or yields no
+    entity expansion), never silently expanded."""
+    from engine.load import parse_instance
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP-SECRET")
+    evil = tmp_path / "evil.xml"
+    evil.write_text(f"""<?xml version="1.0"?>
+<!DOCTYPE xbrl [<!ENTITY xxe SYSTEM "file://{secret}">]>
+<xbrli:xbrl xmlns:xbrli="http://www.xbrl.org/2003/instance">
+  <xbrli:context id="c1">
+    <xbrli:entity><xbrli:identifier scheme="http://www.mca.gov.in/CIN">&xxe;</xbrli:identifier></xbrli:entity>
+    <xbrli:period><xbrli:instant>2025-03-31</xbrli:instant></xbrli:period>
+  </xbrli:context>
+</xbrli:xbrl>""")
+    try:
+        cin, *_ = parse_instance(str(evil))
+        leaked = "TOP-SECRET" in (cin or "")
+    except Exception:
+        leaked = False                     # refusing to parse is safe too
+    assert not leaked

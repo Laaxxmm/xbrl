@@ -11,12 +11,21 @@ import json
 
 from flask import (Blueprint, current_app, render_template, request, session,
                    redirect, url_for, send_file, abort, Response)
+from werkzeug.utils import secure_filename
 
 from app import db as appdb
 from app import services
 from matcher.memory import ClientMemory
 
 bp = Blueprint("wizard", __name__)
+
+# server-side upload whitelist (the form's accept= is advisory only)
+_ALLOWED_UPLOADS = {
+    "financials": {".xlsx", ".xls"},
+    "directors_report": {".docx"},
+    "auditors_report": {".docx"},
+    "last_year_xml": {".xml"},
+}
 
 
 # ---- helpers -----------------------------------------------------------
@@ -93,14 +102,23 @@ def upload():
         return redirect(url_for("wizard.index"))
     if request.method == "POST":
         updir = os.path.join(_filing_dir(cin, fy), "uploads")
-        saved = {}
-        for field in ("financials", "directors_report", "auditors_report",
-                      "last_year_xml"):
+        saved, errors = {}, []
+        for field, allowed in _ALLOWED_UPLOADS.items():
             f = request.files.get(field)
-            if f and f.filename:
-                path = os.path.join(updir, f"{field}_{os.path.basename(f.filename)}")
-                f.save(path)
-                saved[field] = path
+            if not (f and f.filename):
+                continue
+            ext = os.path.splitext(f.filename)[1].lower()
+            if ext not in allowed:
+                errors.append(f"{field.replace('_', ' ').capitalize()}: "
+                              f"'{f.filename}' is not an accepted file type "
+                              f"({', '.join(sorted(allowed))}).")
+                continue
+            fname = secure_filename(os.path.basename(f.filename)) or f"file{ext}"
+            path = os.path.join(updir, f"{field}_{fname}")
+            f.save(path)
+            saved[field] = path
+        if errors:
+            return render_template("step2_upload.html", step=2, errors=errors)
         if "financials" not in saved and not _financials_path(cin, fy):
             return render_template("step2_upload.html", step=2,
                                    errors=["Audited financials (Excel) are required."])
@@ -145,7 +163,22 @@ def process():
     if request.method == "POST":
         if not xlsx:
             return redirect(url_for("wizard.upload"))
-        rows = services.process_filing(xlsx, current_app.taxonomy, _memory(cin))
+        try:
+            rows = services.process_filing(xlsx, current_app.taxonomy, _memory(cin))
+        except Exception as exc:                     # malformed/unreadable workbook
+            current_app.logger.exception("process_filing failed for %s", xlsx)
+            return render_template(
+                "step3_process.html", step=3, has_file=True,
+                error=("We couldn't read this workbook "
+                       f"({type(exc).__name__}: {exc}). Check it opens in Excel "
+                       "and has BS / PL sheets with a Particulars column — or "
+                       "use our template for a guaranteed read."))
+        if not rows:
+            return render_template(
+                "step3_process.html", step=3, has_file=True,
+                error=("No statement line items were found. The workbook needs "
+                       "Balance Sheet / P&L sheets with a Particulars column "
+                       "and figure columns — or use our template."))
         with open(os.path.join(_filing_dir(cin, fy), "review.json"), "w") as fh:
             json.dump(services.rows_to_dicts(rows), fh)
         con = _con()

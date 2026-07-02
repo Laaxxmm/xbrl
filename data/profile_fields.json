@@ -785,5 +785,19 @@
       "TradeReceivablesDueByOtherOfficers",
       "TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector"
     ]
+  },
+  "ppe_schedule": {
+    "class_axis": "ClassesOfTangibleAssetsAxis",
+    "sub_axis": "SubClassesOfTangibleAssetsAxis",
+    "owned_member": "OwnedAssetsMember",
+    "carry_axis": "CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis",
+    "gross_member": "GrossCarryingAmountMember",
+    "accumulated_member": "AccumulatedDepreciationAndImpairmentMember",
+    "element": "TangibleAssets",
+    "movement_elements": {
+      "additions": "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
+      "disposals": "DisposalsTangibleAssets",
+      "depreciation": "DepreciationTangibleAssets"
+    }
   }
 }

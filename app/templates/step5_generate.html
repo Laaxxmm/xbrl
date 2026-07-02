@@ -7,7 +7,9 @@
   <p class="muted">We run internal pre-checks — balance equation, mandatory
   elements, calculation rollups and anomaly flags — then build the instance
   document. Generation is blocked while any error remains (fail closed).</p>
-  <form method="post" action="{{ url_for('wizard.generate') }}">
+  <form method="post" action="{{ url_for('wizard.generate') }}"
+        onsubmit="var b=this.querySelector('button');b.disabled=true;
+                  b.textContent='Validating & generating… this can take a minute';">
     <button class="btn" type="submit">Validate &amp; generate →</button>
   </form>
   {% else %}

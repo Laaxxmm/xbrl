@@ -6,6 +6,14 @@
   <p class="muted">We'll read the figures from your financials (deterministically,
   to the rupee), then propose an MCA element for each line item. Numbers are
   never altered — every figure stays linked to its source cell.</p>
+  {% if error %}
+    <div class="err"><strong>Couldn't process:</strong> {{ error }}
+      <div style="margin-top:6px">
+        <a class="link" href="{{ url_for('wizard.upload') }}">← Re-upload</a> ·
+        <a class="link" href="{{ url_for('wizard.template') }}">Download the template</a>
+      </div>
+    </div>
+  {% endif %}
   {% if not has_file %}
     <div class="err">No financials uploaded yet.
       <a href="{{ url_for('wizard.upload') }}">Go back to upload</a >.</div>
@@ -15,7 +23,9 @@
     <li>Match each line item to a valid taxonomy element</li>
     <li>Compute a confidence level for every proposal</li>
   </ol>
-  <form method="post" action="{{ url_for('wizard.process') }}">
+  <form method="post" action="{{ url_for('wizard.process') }}"
+        onsubmit="var b=this.querySelector('button');b.disabled=true;
+                  b.textContent='Processing… this can take a minute';">
     <button class="btn" type="submit">Process documents →</button>
   </form>
   {% endif %}

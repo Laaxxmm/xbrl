@@ -36,9 +36,17 @@ def _qname(text, nsmap):
     return f"{prefix}:{local}"
 
 
+# Hardened parser for user-supplied XML (an uploaded last-year instance is
+# untrusted input): no entity resolution (XXE), no DTD fetch, no network,
+# no billion-laughs expansion.
+_SAFE_PARSER = etree.XMLParser(resolve_entities=False, no_network=True,
+                               load_dtd=False, dtd_validation=False,
+                               huge_tree=False)
+
+
 def parse_instance(path):
     """XBRL instance -> (cin, [Context], [Unit], [Fact])."""
-    root = etree.parse(path).getroot()
+    root = etree.parse(path, _SAFE_PARSER).getroot()
     cin = root.find(f".//{{{XBRLI}}}identifier").text.strip()
 
     contexts = []

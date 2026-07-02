@@ -430,20 +430,42 @@ def ppe_class_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
     return _member_for(label, db, "ppe_class_members", fields_path)
 
 
-def ppe_facts(asset_classes: list, db, rp, cin: str = ""):
+def _ppe_cfg(db, fields_path: str = DEFAULT_FIELDS) -> dict:
+    """Load the PPE schedule's axes/members/elements from profile_fields.json
+    (Guardrail 2 — no XBRL names hardcoded in code), resolving each local name
+    to its prefixed qname via taxonomy.db and failing closed on anything the
+    taxonomy doesn't declare."""
+    with open(fields_path, encoding="utf-8") as f:
+        cfg = json.load(f).get("ppe_schedule")
+    if not cfg:
+        raise LookupError("profile_fields.json has no ppe_schedule binding")
+    names = ([v for k, v in cfg.items() if isinstance(v, str)]
+             + list(cfg.get("movement_elements", {}).values()))
+    bad = sorted(n for n in names if db.element(n) is None)
+    if bad:
+        raise LookupError(f"ppe_schedule names absent from taxonomy.db: {bad}")
+    q = lambda local: db.element(local)["qname"]
+    return {
+        "CLASS": q(cfg["class_axis"]), "SUB": q(cfg["sub_axis"]),
+        "OWNED": q(cfg["owned_member"]), "CARRY": q(cfg["carry_axis"]),
+        "GROSS": q(cfg["gross_member"]), "ACC": q(cfg["accumulated_member"]),
+        "element": cfg["element"],
+        "movement": cfg.get("movement_elements", {}),
+    }
+
+
+def ppe_facts(asset_classes: list, db, rp, cin: str = "",
+              fields_path: str = DEFAULT_FIELDS):
     """Core PPE-by-class facts (instant): closing gross block, closing
     accumulated depreciation, and net (= gross - accumulated, both rounded to
     '000 so the carrying-amount rollup ties). Each under
-    ClassesOfTangibleAssets × SubClasses(Owned) × CarryingAmount(Gross/Acc).
-    asset_classes: [{member (qname), gross, accumulated}]. Returns (contexts,
-    facts). Movement detail (opening + additions/disposals/depreciation) is in
-    ppe_movement_facts."""
-    CLASS = "in-gaap:ClassesOfTangibleAssetsAxis"
-    SUB = "in-gaap:SubClassesOfTangibleAssetsAxis"
-    OWNED = "in-gaap:OwnedAssetsMember"
-    CARRY = "in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis"
-    GROSS = "in-gaap:GrossCarryingAmountMember"
-    ACC = "in-gaap:AccumulatedDepreciationAndImpairmentMember"
+    ClassesOfTangibleAssets × SubClasses(Owned) × CarryingAmount(Gross/Acc) —
+    all names from the DB-validated ppe_schedule config. asset_classes:
+    [{member (qname), gross, accumulated}]. Returns (contexts, facts).
+    Movement detail is in ppe_movement_facts."""
+    c = _ppe_cfg(db, fields_path)
+    CLASS, SUB, OWNED = c["CLASS"], c["SUB"], c["OWNED"]
+    CARRY, GROSS, ACC = c["CARRY"], c["GROSS"], c["ACC"]
     period = ("instant", rp.cy_end)
     unit_id, decimals = derive_unit("monetaryItemType")
     contexts, facts = {}, []
@@ -452,7 +474,7 @@ def ppe_facts(asset_classes: list, db, rp, cin: str = ""):
         if cid not in contexts:
             contexts[cid] = Context(id=cid, entity_cin=cin, period=period,
                                     dims=dims)
-        facts.append(Fact(element="TangibleAssets", context_id=cid,
+        facts.append(Fact(element=c["element"], context_id=cid,
                           value=str(value), unit_id=unit_id, decimals=decimals))
 
     for a in asset_classes:
@@ -472,21 +494,20 @@ def ppe_facts(asset_classes: list, db, rp, cin: str = ""):
     return list(contexts.values()), facts
 
 
-def ppe_movement_facts(asset_classes: list, db, rp, cin: str = ""):
+def ppe_movement_facts(asset_classes: list, db, rp, cin: str = "",
+                       fields_path: str = DEFAULT_FIELDS):
     """PPE movement detail per class (all '000-rounded so the rollup ties):
     opening gross/accumulated/net (prior-year-end instant) and the period's
     gross additions, gross disposals and depreciation charge (current-year
     duration), under ClassesOfTangibleAssets × SubClasses(Owned) ×
-    CarryingAmount(Gross/Acc). asset_classes: [{member, gross_opening,
-    additions, disposals, accumulated_opening, depreciation}]. Movement
-    components are emitted only when present and non-zero (an absent column is
-    simply omitted). Returns (contexts, facts)."""
-    CLASS = "in-gaap:ClassesOfTangibleAssetsAxis"
-    SUB = "in-gaap:SubClassesOfTangibleAssetsAxis"
-    OWNED = "in-gaap:OwnedAssetsMember"
-    CARRY = "in-gaap:CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis"
-    GROSS = "in-gaap:GrossCarryingAmountMember"
-    ACC = "in-gaap:AccumulatedDepreciationAndImpairmentMember"
+    CarryingAmount(Gross/Acc) — all names from the DB-validated ppe_schedule
+    config. asset_classes: [{member, gross_opening, additions, disposals,
+    accumulated_opening, depreciation}]. Movement components are emitted only
+    when present and non-zero (an absent column is simply omitted). Returns
+    (contexts, facts)."""
+    c = _ppe_cfg(db, fields_path)
+    CLASS, SUB, OWNED = c["CLASS"], c["SUB"], c["OWNED"]
+    CARRY, GROSS, ACC = c["CARRY"], c["GROSS"], c["ACC"]
     opening = ("instant", rp.py_end)
     period = ("duration", rp.cy_start, rp.cy_end)
     unit_id, decimals = derive_unit("monetaryItemType")
@@ -510,22 +531,22 @@ def ppe_movement_facts(asset_classes: list, db, rp, cin: str = ""):
         # opening balances (prior-year-end), rounded independently
         go = _round_thousands(a.get("gross_opening") or 0)
         ao = _round_thousands(a.get("accumulated_opening") or 0)
-        emit(f"{ml}_Owned_Gross_I_PY", opening, gdim, "TangibleAssets", go)
-        emit(f"{ml}_Owned_Acc_I_PY", opening, adim, "TangibleAssets", ao)
-        emit(f"{ml}_Owned_I_PY", opening, owned, "TangibleAssets", go - ao)
+        emit(f"{ml}_Owned_Gross_I_PY", opening, gdim, c["element"], go)
+        emit(f"{ml}_Owned_Acc_I_PY", opening, adim, c["element"], ao)
+        emit(f"{ml}_Owned_I_PY", opening, owned, c["element"], go - ao)
         # period movements (current-year duration), only when present/non-zero
         add = _round_thousands(a.get("additions") or 0)
         if add:
             emit(f"{ml}_Owned_Gross_Add_D_CY", period, gdim,
-                 "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets", add)
+                 c["movement"]["additions"], add)
         disp = _round_thousands(a.get("disposals") or 0)
         if disp:
             emit(f"{ml}_Owned_Gross_Disp_D_CY", period, gdim,
-                 "DisposalsTangibleAssets", disp)
+                 c["movement"]["disposals"], disp)
         dep = _round_thousands(a.get("depreciation") or 0)
         if dep:
             emit(f"{ml}_Owned_Acc_Dep_D_CY", period, adim,
-                 "DepreciationTangibleAssets", dep)
+                 c["movement"]["depreciation"], dep)
     return list(contexts.values()), facts
 
 

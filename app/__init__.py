@@ -25,9 +25,12 @@ def create_app(config=None):
     except ImportError:
         pass
 
+    import secrets as _secrets
     app = Flask(__name__)
     app.config.update(
-        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY", "dev-only-not-for-prod"),
+        # fall back to a random per-boot key (sessions reset on restart but
+        # are never forgeable) rather than a fixed, guessable string
+        SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or _secrets.token_hex(32),
         APP_DB=os.path.join(REPO_ROOT, "data", "app.db"),
         TAXONOMY_DB=TAXONOMY_DB,
         CLIENTS_ROOT=os.path.join(REPO_ROOT, "data", "clients"),

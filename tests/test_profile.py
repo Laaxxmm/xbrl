@@ -197,3 +197,29 @@ def test_forward_generation_closes_identity_mandatory_gap(db):
     # share-capital-class schedule, so it is no longer among the missing.)
     assert "Assets" in missing and "EquityAndLiabilities" in missing
     assert out["unmapped"] > 0
+
+
+def test_ppe_config_is_db_validated_and_fail_closed(db, tmp_path):
+    """Guardrail 2: PPE axes/members/elements come from profile_fields.json
+    and every name must resolve in taxonomy.db — a bogus binding raises."""
+    import json
+    from engine.profile import _ppe_cfg, DEFAULT_FIELDS
+    cfg = _ppe_cfg(db)                                  # real config resolves
+    assert cfg["CLASS"].endswith("ClassesOfTangibleAssetsAxis")
+    assert ":" in cfg["CLASS"]                          # prefixed via the DB
+    data = json.load(open(DEFAULT_FIELDS))
+    data["ppe_schedule"]["class_axis"] = "NoSuchAxisInvented"
+    bad = tmp_path / "fields.json"
+    bad.write_text(json.dumps(data))
+    with pytest.raises(LookupError):
+        _ppe_cfg(db, str(bad))
+
+
+def test_forward_decimals_match_golden_convention(db):
+    """Forward-generated facts carry the golden's decimals: monetary -1,
+    shares/per-share/percent 2 (wrong decimals trip calc-consistency)."""
+    from engine.facts import derive_unit
+    assert derive_unit("monetaryItemType") == ("INR", "-1")
+    assert derive_unit("sharesItemType") == ("Shares", "2")
+    assert derive_unit("perShareItemType") == ("INRPerShare", "2")
+    assert derive_unit("percentItemType") == ("Pure", "2")
