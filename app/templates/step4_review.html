@@ -1,16 +1,23 @@
 {% extends "base.html" %}
 {% block title %}Review & confirm{% endblock %}
 {% block body %}
+<style>
+  /* subtle confidence cue on the row's left edge */
+  tbody tr[data-state] td:first-child{box-shadow:inset 3px 0 0 transparent}
+  tbody tr[data-state="red"] td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+  tbody tr[data-state="amber"] td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
+  tbody tr[data-state="green"] td:first-child{box-shadow:inset 3px 0 0 #bfe0ca}
+  tbody tr[data-state="confirmed"] td:first-child{box-shadow:inset 3px 0 0 var(--green)}
+  .rev-el select{margin:0}
+  .rev-el details{margin-top:6px}
+  .rev-el summary{font-size:12px}
+</style>
 
 <div class="toolbar">
   <a class="link" href="{{ url_for('wizard.upload') }}">← Back</a>
   <strong>Review &amp; confirm</strong>
-  <span class="muted">{{ confirmed }} of {{ total }} confirmed</span>
   {% if reused %}<span class="badge green" title="Mappings carried from this client's last filing">↻ {{ reused }} reused</span>{% endif %}
   <span style="flex:1"></span>
-  <span class="badge green">Green</span><span class="muted">auto-fold</span>
-  <span class="badge amber">Amber</span><span class="muted">look</span>
-  <span class="badge red">Red</span><span class="muted">decide</span>
   <a class="link" href="{{ url_for('wizard.notes') }}">Notes captured →</a>
   <a class="link" href="{{ url_for('wizard.classify') }}">Classify notes →</a>
   <a class="link" href="{{ url_for('wizard.generate') }}">Generate →</a>
@@ -27,7 +34,39 @@
 {% endif %}
 
 <div class="card">
-  <p class="muted" style="margin:0">
+  <details class="help" open>
+    <summary>What to do here</summary>
+    <ol>
+      <li>For each line, check the <strong>MCA element</strong> on the right — change it if it's wrong, then <strong>Confirm</strong>.</li>
+      <li>Green rows are safe; use <strong>Confirm all proposed</strong> to accept a whole statement at once.</li>
+      <li>Focus on <span class="badge red">Red</span> (decide) and <span class="badge amber">Amber</span> (check) rows — the filter below helps.</li>
+    </ol>
+  </details>
+
+  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+    <div style="flex:1;min-width:220px">
+      {% set pct = (confirmed / total * 100)|round(0, 'floor') if total else 0 %}
+      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px">
+        <strong>{{ confirmed }} of {{ total }} confirmed</strong>
+        <span class="muted">{{ pct|int }}%</span>
+      </div>
+      <div class="progress" role="progressbar" aria-valuenow="{{ confirmed }}"
+           aria-valuemin="0" aria-valuemax="{{ total }}">
+        <div class="progress-bar" style="width:{{ pct }}%"></div>
+      </div>
+    </div>
+    <div>
+      <label for="rowfilter" style="margin:0 0 4px;font-size:12px">Show</label>
+      <select id="rowfilter" onchange="filterRows(this.value)" style="min-width:190px">
+        <option value="all">All rows</option>
+        <option value="red">Needs decision (red)</option>
+        <option value="amber">Check (amber)</option>
+        <option value="confirmed">Confirmed</option>
+      </select>
+    </div>
+  </div>
+
+  <p class="hint" style="margin-top:12px">
   Left is the line item as it reads in your accounts, with its source cell.
   Right is the proposed MCA element — change it if needed, then confirm.
   {% if not has_api %}<br><strong>Note:</strong> the AI matcher is off (no API key),
@@ -38,7 +77,7 @@
 
 {% for title, scode, rows in sections %}
 <div class="card">
-  <div style="display:flex;align-items:center;gap:12px">
+  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <h2 style="margin:0">{{ title }}</h2>
     <form method="post" action="{{ url_for('wizard.confirm_section') }}" style="margin:0">
       <input type="hidden" name="section" value="{{ scode }}">
@@ -50,16 +89,17 @@
   <table>
     <thead>
     <tr>
-      <th style="width:32%">Line item</th>
+      <th style="width:34%">Line item</th>
       <th class="num">Current yr</th><th class="num">Prev yr</th>
-      <th style="width:30%">MCA element</th>
-      <th>Confidence</th><th>Status</th>
+      <th style="width:32%">MCA element</th>
+      <th>Status</th>
     </tr>
     </thead>
     <tbody>
     {% for r in rows %}
     {% set rid = "st-" ~ scode ~ "-" ~ loop.index %}
-    <tr class="{{ 'unlabelled' if r.is_unlabelled }}">
+    {% set state = 'confirmed' if r.confirmed_element else r.confidence %}
+    <tr class="{{ 'unlabelled' if r.is_unlabelled }}" data-state="{{ state }}">
       <td>
         {{ r.label }}{% if r.from_memory %} <span class="badge green" title="Carried from this client's last filing">↻ reused</span>{% endif %}
         <div class="src">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
@@ -67,13 +107,13 @@
       </td>
       <td class="num">{{ r.cy_value or '' }}</td>
       <td class="num">{{ r.py_value or '' }}</td>
-      <td>
+      <td class="rev-el">
         {% if r.candidates %}
         <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
               hx-swap="innerHTML">
           <input type="hidden" name="label" value="{{ r.label }}">
           <input type="hidden" name="confidence" value="{{ r.confidence }}">
-          <select name="element">
+          <select name="element" aria-label="MCA element for {{ r.label }}">
             {% for c in r.candidates %}
               <option value="{{ c.element }}"
                 {% if (r.confirmed_element or r.proposed_element) == c.element %}selected{% endif %}>
@@ -84,8 +124,8 @@
           <button class="btn" type="submit" style="margin-top:6px">Confirm</button>
         </form>
         {% endif %}
-        <details {% if not r.candidates %}open{% endif %} style="margin-top:6px">
-          <summary class="link" style="font-size:12px">
+        <details {% if not r.candidates %}open{% endif %}>
+          <summary class="link">
             {% if r.candidates %}Not right? Search all elements{% else %}Search for the right element{% endif %}
           </summary>
           <input type="search" placeholder="e.g. trade payables"
@@ -93,18 +133,20 @@
                  hx-trigger="keyup changed delay:400ms, search"
                  hx-target="#sr-{{ rid }}" hx-swap="innerHTML"
                  hx-include="closest details"
-                 name="q" autocomplete="off" style="width:100%;margin-top:4px">
+                 name="q" autocomplete="off" style="margin-top:4px">
           <input type="hidden" name="label" value="{{ r.label }}">
           <input type="hidden" name="rid" value="{{ rid }}">
           <input type="hidden" name="confidence" value="{{ r.confidence }}">
           <div id="sr-{{ rid }}"></div>
         </details>
       </td>
-      <td><span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span></td>
-      <td id="{{ rid }}">
-        {% if r.confirmed_element %}
-          <span class="badge green">✓ {{ r.confirmed_element }}</span>
-        {% endif %}
+      <td>
+        <span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span>
+        <div id="{{ rid }}" style="margin-top:6px">
+          {% if r.confirmed_element %}
+            <span class="badge green">✓ {{ r.confirmed_element }}</span>
+          {% endif %}
+        </div>
       </td>
     </tr>
     {% endfor %}
@@ -113,9 +155,17 @@
 </div>
 {% endfor %}
 
-<div class="card">
+<div class="card actions">
   <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
   <a class="btn secondary" href="{{ url_for('wizard.classify') }}">Classify note schedules →</a>
   <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
 </div>
+
+<script>
+  function filterRows(v){
+    document.querySelectorAll('tr[data-state]').forEach(function(tr){
+      tr.style.display = (v === 'all' || tr.dataset.state === v) ? '' : 'none';
+    });
+  }
+</script>
 {% endblock %}

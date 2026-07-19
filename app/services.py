@@ -32,6 +32,60 @@ SECTION_ORDER = {"BS": 0, "PL": 1, "CFS": 2}
 SECTION_TITLE = {"BS": "Balance Sheet", "PL": "Statement of Profit & Loss",
                  "CFS": "Cash Flow Statement"}
 
+# Plain-English descriptions of validator codes for the generate screen. The
+# raw code stays visible in the UI (tests rely on it); this only adds a
+# one-line "what it means" + "how to fix it" for the non-technical CS.
+FRIENDLY_ERRORS = {
+    "MANDATORY_MISSING": {
+        "what": "A fact the MCA taxonomy requires on every filing is missing.",
+        "fix": "Capture the missing item (usually a company-identity or "
+               "mandatory disclosure), then generate again."},
+    "ELEMENT_UNKNOWN": {
+        "what": "A tagged element isn't recognised in the C&I taxonomy.",
+        "fix": "Re-pick that line item from the element list on the Review "
+               "screen."},
+    "PERIOD_MISMATCH": {
+        "what": "A figure is reported against the wrong period (e.g. a "
+                "year-end balance placed in a full-year period).",
+        "fix": "On Review, confirm the item maps to an element of the correct "
+               "period type."},
+    "UNIT_MISSING": {
+        "what": "A monetary or numeric fact has no unit (INR or shares).",
+        "fix": "Regenerate — units are added automatically; if it persists, "
+               "the element mapping is wrong, so re-pick it on Review."},
+    "UNIT_UNEXPECTED": {
+        "what": "A fact carries a unit the taxonomy doesn't expect for that "
+                "element.",
+        "fix": "Re-check the mapping on Review — a non-monetary item may be "
+               "mapped to a monetary element."},
+    "CALC_ROLLUP": {
+        "what": "A subtotal doesn't equal the sum of its parts, as the "
+                "taxonomy's calculation rules require.",
+        "fix": "Check the component figures in your workbook add up to the "
+               "subtotal, then generate again."},
+    "BS_EQUATION": {
+        "what": "The balance sheet doesn't balance — total assets don't equal "
+                "total equity and liabilities.",
+        "fix": "Correct the figures in your workbook so assets equal equity "
+               "plus liabilities."},
+    "CONTEXT_UNDEFINED": {
+        "what": "A fact refers to a reporting context that wasn't defined in "
+                "the document.",
+        "fix": "Regenerate; if it persists, a note or dimensional mapping is "
+               "incomplete — confirm it on the Classify screen."},
+    "YOY_ANOMALY": {
+        "what": "A figure moved sharply from last year.",
+        "fix": "Confirm the change is genuine; no action is needed if the "
+               "movement is expected."},
+    "SIGN_UNUSUAL": {
+        "what": "A figure has an unusual sign for its element (e.g. a negative "
+                "where a positive is normal).",
+        "fix": "Check the figure's sign against your workbook."},
+    "EXTREME_VALUE": {
+        "what": "A figure is far outside the usual range for its element.",
+        "fix": "Verify the figure and its scale (full rupees, not '000)."},
+}
+
 
 @dataclass
 class ReviewRow:

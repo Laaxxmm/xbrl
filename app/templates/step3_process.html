@@ -3,26 +3,50 @@
 {% block body %}
 <div class="card">
   <h1>Auto-process</h1>
-  <p class="muted">We'll read the figures from your financials (deterministically,
-  to the rupee), then propose an MCA element for each line item. Numbers are
-  never altered — every figure stays linked to its source cell.</p>
+  <p class="lead">We read the figures from your financials deterministically — to
+  the rupee — then propose an MCA element for each line item. Numbers are never
+  altered; every figure stays linked to its source cell.</p>
+
   {% if error %}
     <div class="err"><strong>Couldn't process:</strong> {{ error }}
-      <div style="margin-top:6px">
+      <div style="margin-top:8px">
         <a class="link" href="{{ url_for('wizard.upload') }}">← Re-upload</a> ·
         <a class="link" href="{{ url_for('wizard.template') }}">Download the template</a>
       </div>
     </div>
   {% endif %}
+
   {% if not has_file %}
     <div class="err">No financials uploaded yet.
-      <a href="{{ url_for('wizard.upload') }}">Go back to upload</a >.</div>
+      <a class="link" href="{{ url_for('wizard.upload') }}">Go back to upload</a>.</div>
   {% else %}
-  <ol class="muted">
-    <li>Extract Balance Sheet, P&amp;L and Cash Flow line items + figures</li>
-    <li>Match each line item to a valid taxonomy element</li>
-    <li>Compute a confidence level for every proposal</li>
+  <details class="help" open>
+    <summary>What happens when you click Process</summary>
+    <ol>
+      <li>We extract the Balance Sheet, P&amp;L and Cash Flow line items and figures.</li>
+      <li>Each line item is matched to a valid taxonomy element.</li>
+      <li>A confidence level is computed so you know what to check on the next screen.</li>
+    </ol>
+  </details>
+
+  <ol style="list-style:none;padding:0;margin:0 0 18px">
+    <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
+      <span class="step-n" style="background:var(--accent);color:#fff">1</span>
+      <div><strong>Extract figures</strong>
+        <div class="hint">Balance Sheet, P&amp;L and Cash Flow line items + current/previous-year figures.</div></div>
+    </li>
+    <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
+      <span class="step-n" style="background:var(--accent);color:#fff">2</span>
+      <div><strong>Match to taxonomy</strong>
+        <div class="hint">Propose a valid MCA element for each line item.</div></div>
+    </li>
+    <li style="display:flex;gap:12px;padding:10px 0">
+      <span class="step-n" style="background:var(--accent);color:#fff">3</span>
+      <div><strong>Score confidence</strong>
+        <div class="hint">Green = safe to confirm, amber = check, red = decide.</div></div>
+    </li>
   </ol>
+
   <form method="post" action="{{ url_for('wizard.process') }}"
         onsubmit="var b=this.querySelector('button');b.disabled=true;
                   b.textContent='Processing… this can take a minute';">

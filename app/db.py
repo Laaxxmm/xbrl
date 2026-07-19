@@ -77,6 +77,13 @@ def get_client(con, cin):
     return dict(r) if r else None
 
 
+def list_clients(con):
+    """All known clients (cin + name) for the Start screen's returning-client
+    dropdown, ordered by name."""
+    rows = con.execute("SELECT cin, name FROM clients ORDER BY name").fetchall()
+    return [dict(r) for r in rows]
+
+
 def start_filing(con, cin, fy):
     con.execute(
         "INSERT INTO filings(cin,fy,status,created) VALUES(?,?,?,?) "

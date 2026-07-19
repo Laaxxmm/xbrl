@@ -3,22 +3,64 @@
 {% block body %}
 <div class="card">
   <h1>Start a filing</h1>
-  <p class="muted">Enter the company and the financial year. Returning clients
-  reuse last year's confirmed mappings automatically.</p>
+  <p class="lead">Pick a returning client or enter a new one, then choose the
+  financial year. Returning clients reuse last year's confirmed mappings
+  automatically, so there's far less to review.</p>
+
+  <details class="help" open>
+    <summary>What to do here</summary>
+    <ol>
+      <li>If you've filed for this company before, choose it from
+          <strong>Returning client</strong> — its CIN and name fill in for you.</li>
+      <li>Otherwise type the 21-character <strong>CIN</strong> and the company name.</li>
+      <li>Select the <strong>financial year</strong> you are filing for.</li>
+    </ol>
+  </details>
+
   {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
+
   <form method="post" action="{{ url_for('wizard.start') }}">
-    <label>Corporate Identity Number (CIN)</label>
-    <input name="cin" maxlength="21" placeholder="U51909KA2021PTC153732"
-           value="{{ (form.cin if form) or '' }}" required>
-    <label>Company name</label>
-    <input name="name" value="{{ (form.name if form) or '' }}" required>
-    <label>Financial year</label>
-    <input name="fy" placeholder="2024-25" value="{{ (form.fy if form) or '' }}" required>
-    <label>Taxonomy</label>
-    <select name="taxonomy">
-      <option value="C&I">Commercial &amp; Industrial (C&amp;I) 2016</option>
+    {% if clients or [] %}
+    <label for="existing">Returning client <span class="muted">— optional</span></label>
+    <select id="existing" onchange="fillClient(this)">
+      <option value="">— New client —</option>
+      {% for cl in clients %}
+        <option value="{{ cl.cin }}" data-name="{{ cl.name }}">{{ cl.name }} ({{ cl.cin }})</option>
+      {% endfor %}
     </select>
-    <p style="margin-top:18px"><button class="btn" type="submit">Continue →</button></p>
+    {% endif %}
+
+    <label for="cin">Corporate Identity Number (CIN)</label>
+    <input id="cin" name="cin" maxlength="21" placeholder="U51909KA2021PTC153732"
+           value="{{ (form.cin if form) or '' }}" required
+           autocomplete="off" spellcheck="false">
+
+    <label for="name">Company name</label>
+    <input id="name" name="name" value="{{ (form.name if form) or '' }}" required>
+
+    <label for="fy">Financial year</label>
+    {% set fy_val = (form.fy if form) or '2024-25' %}
+    <select id="fy" name="fy" required>
+      {% for opt in ['2023-24','2024-25','2025-26','2026-27'] %}
+        <option value="{{ opt }}" {% if fy_val == opt %}selected{% endif %}>{{ opt }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="taxonomy">Taxonomy</label>
+    <select id="taxonomy" name="taxonomy">
+      <option value="C&I">C&amp;I Taxonomy 2016 (Commercial &amp; Industrial)</option>
+    </select>
+
+    <p style="margin-top:20px"><button class="btn" type="submit">Continue →</button></p>
   </form>
 </div>
+
+<script>
+  function fillClient(sel){
+    var o = sel.options[sel.selectedIndex];
+    if (!o.value) return;
+    document.getElementById('cin').value = o.value;
+    document.getElementById('name').value = o.getAttribute('data-name') || '';
+  }
+</script>
 {% endblock %}

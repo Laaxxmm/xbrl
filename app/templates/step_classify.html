@@ -10,37 +10,41 @@
 </div>
 
 <div class="card">
-  <p class="muted" style="margin:0">
-  These notes break a figure down by classification (e.g. each borrowing is
-  long/short term, a type, and secured/unsecured). The <strong>figures</strong>
-  come straight from your workbook; you confirm the <strong>classification</strong>
-  for each line. We propose the most likely option — change it where needed,
-  then confirm.</p>
+  <details class="help" open>
+    <summary>What to do here</summary>
+    <ol>
+      <li>Each line's <strong>figure</strong> comes straight from your workbook — you only confirm its <strong>classification</strong>.</li>
+      <li>Pick the right option in each dropdown (e.g. long/short term, secured/unsecured), then <strong>Confirm</strong>.</li>
+      <li>We pre-select the most likely option — change it only where it's wrong.</li>
+    </ol>
+  </details>
+  <p class="hint" style="margin:0">These notes break a figure down by classification.
+  The figures are read from your workbook; you confirm the classification per line.</p>
 </div>
 
 {% for note in notes %}
 <div class="card">
-  <h2>{{ note.title }}</h2>
+  <h2 style="margin-top:0">{{ note.title }}</h2>
   {% if not note.rows %}
     <p class="muted">No lines found for this note.</p>
   {% endif %}
   {% for r in note.rows %}
   {% set rid = "cl-" ~ note.id ~ "-" ~ loop.index %}
-  <div style="border-bottom:1px solid var(--line);padding:10px 0">
-    <div>
+  <div style="border-bottom:1px solid var(--line);padding:12px 0">
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
       <strong>{{ r.label }}</strong>
-      <span class="num" style="margin-left:8px">{{ r.value }}</span>
+      <span class="num">{{ r.value }}</span>
       <span class="src">· {{ r.source }} · maps to {{ r.element }}</span>
     </div>
     <form hx-post="{{ url_for('wizard.classify_confirm') }}" hx-target="#{{ rid }}"
           hx-swap="innerHTML"
-          style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:8px">
+          style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px">
       <input type="hidden" name="label" value="{{ r.label }}">
       <input type="hidden" name="element" value="{{ r.element }}">
       {% for ax in r.axes %}
       <div>
-        <label style="font-size:12px;margin:0">{{ ax.label }}</label>
-        <select name="member__{{ ax.qname }}" style="min-width:200px">
+        <label style="font-size:12px;margin:0 0 4px" for="{{ rid }}-{{ loop.index }}">{{ ax.label }}</label>
+        <select id="{{ rid }}-{{ loop.index }}" name="member__{{ ax.qname }}" style="min-width:210px">
           {% for o in ax.options %}
             <option value="{{ o.member }}" {% if o.member == ax.selected %}selected{% endif %}>
               {{ o.label }}</option>
@@ -58,7 +62,7 @@
 </div>
 {% endfor %}
 
-<div class="card">
+<div class="card actions">
   <a class="btn secondary" href="{{ url_for('wizard.review') }}">← Back to review</a>
   <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
 </div>

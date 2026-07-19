@@ -19,6 +19,13 @@ from matcher.memory import ClientMemory
 
 bp = Blueprint("wizard", __name__)
 
+
+@bp.app_context_processor
+def _client_context():
+    """Expose the active client/FY to every template (app header context)."""
+    return {"cin": session.get("cin"), "fy": session.get("fy"),
+            "name": session.get("name")}
+
 # server-side upload whitelist (the form's accept= is advisory only)
 _ALLOWED_UPLOADS = {
     "financials": {".xlsx", ".xls"},
@@ -54,7 +61,10 @@ def _require_filing():
 # ---- Step 1: start -----------------------------------------------------
 @bp.route("/", methods=["GET"])
 def index():
-    return render_template("step1_start.html", step=1)
+    con = _con()
+    clients = appdb.list_clients(con)
+    con.close()
+    return render_template("step1_start.html", step=1, clients=clients)
 
 
 @bp.route("/start", methods=["POST"])
@@ -118,12 +128,23 @@ def upload():
             f.save(path)
             saved[field] = path
         if errors:
-            return render_template("step2_upload.html", step=2, errors=errors)
+            return render_template("step2_upload.html", step=2, errors=errors,
+                                   uploaded=_uploaded(cin, fy))
         if "financials" not in saved and not _financials_path(cin, fy):
             return render_template("step2_upload.html", step=2,
-                                   errors=["Audited financials (Excel) are required."])
+                                   errors=["Audited financials (Excel) are required."],
+                                   uploaded=_uploaded(cin, fy))
         return redirect(url_for("wizard.process"))
-    return render_template("step2_upload.html", step=2)
+    return render_template("step2_upload.html", step=2, uploaded=_uploaded(cin, fy))
+
+
+def _uploaded(cin, fy):
+    """Which of this filing's documents are already on disk (Step 2 status)."""
+    reps = _report_docx(cin, fy)
+    return {"financials": bool(_financials_path(cin, fy)),
+            "directors_report": "directors_report" in reps,
+            "auditors_report": "auditors_report" in reps,
+            "last_year_xml": bool(_last_year_xml(cin, fy))}
 
 
 def _financials_path(cin, fy):
@@ -353,7 +374,8 @@ def generate():
         con.close()
         return render_template("step5_generate.html", step=5, generated=True,
                                mode=mode, report=out["report"],
-                               fact_count=out["fact_count"])
+                               fact_count=out["fact_count"],
+                               friendly=services.FRIENDLY_ERRORS)
     return render_template("step5_generate.html", step=5, generated=False)
 
 

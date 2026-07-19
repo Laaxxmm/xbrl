@@ -4,12 +4,22 @@
 <div class="card">
   <h1>Validate &amp; generate</h1>
   {% if not generated %}
-  <p class="muted">We run internal pre-checks — balance equation, mandatory
+  <p class="lead">We run internal pre-checks — the balance equation, mandatory
   elements, calculation rollups and anomaly flags — then build the instance
   document. Generation is blocked while any error remains (fail closed).</p>
+
+  <details class="help" open>
+    <summary>What to do here</summary>
+    <ol>
+      <li>Click <strong>Validate &amp; generate</strong> — the checks run automatically.</li>
+      <li>If any <strong>error</strong> is found, generation is blocked; each one shows what it means and how to fix it.</li>
+      <li>Fix errors back on the <a class="link" href="{{ url_for('wizard.review') }}">Review</a> screen or in your workbook, then try again.</li>
+    </ol>
+  </details>
+
   <form method="post" action="{{ url_for('wizard.generate') }}"
         onsubmit="var b=this.querySelector('button');b.disabled=true;
-                  b.textContent='Validating & generating… this can take a minute';">
+                  b.textContent='Validating &amp; generating… this can take a minute';">
     <button class="btn" type="submit">Validate &amp; generate →</button>
   </form>
   {% else %}
@@ -17,30 +27,55 @@
     <strong>{{ report.summary() }}</strong>.</p>
   {% if report.is_clean %}
     <p><span class="badge green">No errors</span> Ready for the MCA validation tool.</p>
-    <p>
+    <div class="actions">
       <a class="btn" href="{{ url_for('wizard.download') }}">Download XML</a>
-      <a class="btn" href="{{ url_for('wizard.final') }}">Final gate →</a>
-    </p>
+      <a class="btn secondary" href="{{ url_for('wizard.final') }}">Final gate →</a>
+    </div>
   {% else %}
     <p><span class="badge red">{{ report.errors|length }} errors must be fixed</span></p>
   {% endif %}
 
   {% if report.errors %}
-    <h2>Errors — you must fix</h2>
-    <table><tr><th>Check</th><th>Detail</th><th>Where</th></tr>
+    <h2>Errors — you must fix these before generating</h2>
     {% for f in report.errors %}
-      <tr><td><span class="badge red">{{ f.code }}</span></td>
-          <td>{{ f.message }}</td>
-          <td class="src">{{ f.element or '' }} {{ f.context_id or '' }}</td></tr>
-    {% endfor %}</table>
+      {% set fe = (friendly or {}).get(f.code) %}
+      <div class="card" style="box-shadow:none;border-left:4px solid var(--red);margin:0 0 12px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span class="badge red">{{ f.code }}</span>
+          {% if f.element or f.context_id %}<span class="src">{{ f.element or '' }} {{ f.context_id or '' }}</span>{% endif %}
+        </div>
+        {% if fe %}
+        <p style="margin:8px 0 2px"><strong>What it means.</strong> {{ fe.what }}</p>
+        <p style="margin:0"><strong>How to fix it.</strong> {{ fe.fix }}</p>
+        {% endif %}
+        <p class="hint" style="margin-top:8px">{{ f.message }}</p>
+      </div>
+    {% endfor %}
   {% endif %}
+
   {% if report.warnings %}
-    <h2>Warnings — look at these</h2>
-    <table><tr><th>Check</th><th>Detail</th></tr>
-    {% for f in report.warnings[:30] %}
-      <tr><td><span class="badge amber">{{ f.code }}</span></td>
-          <td>{{ f.message }}</td></tr>
-    {% endfor %}</table>
+    {% set yoy = report.warnings|selectattr("code","equalto","YOY_ANOMALY")|list %}
+    {% set others = report.warnings|rejectattr("code","equalto","YOY_ANOMALY")|list %}
+    <h2>Warnings — worth a look, not blocking</h2>
+    {% if yoy %}
+      <h3 style="font-size:13px;margin:12px 0 4px">Large year-on-year swings ({{ yoy|length }})</h3>
+      <p class="hint" style="margin:0 0 8px">Large year-on-year swings — usually genuine on cash-flow items; confirm each is expected.</p>
+      <table><tr><th>Check</th><th>Detail</th></tr>
+      {% for f in yoy[:30] %}
+        <tr><td><span class="badge amber">{{ f.code }}</span></td>
+            <td>{{ f.message }}</td></tr>
+      {% endfor %}</table>
+    {% endif %}
+    {% if others %}
+      <h3 style="font-size:13px;margin:16px 0 4px">Other checks ({{ others|length }})</h3>
+      <table><tr><th>Check</th><th>What it means</th><th>Detail</th></tr>
+      {% for f in others[:30] %}
+        {% set fe = (friendly or {}).get(f.code) %}
+        <tr><td><span class="badge amber">{{ f.code }}</span></td>
+            <td>{{ fe.what if fe else '' }}</td>
+            <td class="hint">{{ f.message }}</td></tr>
+      {% endfor %}</table>
+    {% endif %}
   {% endif %}
   {% endif %}
 </div>
