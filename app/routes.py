@@ -22,9 +22,27 @@ bp = Blueprint("wizard", __name__)
 
 @bp.app_context_processor
 def _client_context():
-    """Expose the active client/FY to every template (app header context)."""
+    """Expose the active client/FY + furthest reachable step to templates
+    (app header context + gated step navigation)."""
     return {"cin": session.get("cin"), "fy": session.get("fy"),
-            "name": session.get("name")}
+            "name": session.get("name"), "max_step": _max_step()}
+
+
+def _max_step() -> int:
+    """Furthest step the current state legitimately allows. Mirrors the
+    server-side route gates: each step needs the previous step's artifact
+    on disk — the UI never links further than the data supports."""
+    cin, fy = session.get("cin"), session.get("fy")
+    if not (cin and fy):
+        return 1
+    if not _financials_path(cin, fy):
+        return 2                                   # must upload first
+    if not os.path.exists(os.path.join(_filing_dir(cin, fy), "review.json")) \
+            and not _last_year_xml(cin, fy):
+        return 3                                   # must process first
+    if not os.path.exists(os.path.join(_filing_dir(cin, fy), "generated.xml")):
+        return 5
+    return 6
 
 # server-side upload whitelist (the form's accept= is advisory only)
 _ALLOWED_UPLOADS = {
@@ -69,17 +87,24 @@ def index():
 
 @bp.route("/start", methods=["POST"])
 def start():
+    import re
     cin = (request.form.get("cin") or "").strip().upper()
     name = (request.form.get("name") or "").strip()
     fy = (request.form.get("fy") or "").strip()
+    if fy == "custom":                     # "Add another year…" free entry
+        fy = (request.form.get("fy_custom") or "").strip()
     taxonomy = request.form.get("taxonomy", "C&I")
     errors = []
-    if len(cin) != 21:
-        errors.append("CIN must be exactly 21 characters.")
+    if not re.fullmatch(r"[A-Z0-9]{21}", cin):
+        errors.append("CIN must be exactly 21 letters/digits (e.g. U51909KA2021PTC153732).")
     if not name:
         errors.append("Company name is required.")
-    if not fy:
-        errors.append("Financial year is required (e.g. 2024-25).")
+    # strict: fy drives the reporting-period dates AND the filing folder path —
+    # accept only YYYY-YY with consecutive years (fail closed on typos)
+    m = re.fullmatch(r"(\d{4})-(\d{2})", fy)
+    if not m or int(m.group(2)) != (int(m.group(1)) + 1) % 100:
+        errors.append("Financial year must look like 2024-25 (April–March, "
+                      "consecutive years).")
     if errors:
         return render_template("step1_start.html", step=1, errors=errors,
                                form=request.form)
@@ -354,6 +379,8 @@ def generate():
     cin, fy = _require_filing()
     if not cin:
         return redirect(url_for("wizard.index"))
+    if not _financials_path(cin, fy):          # gate: nothing uploaded yet
+        return redirect(url_for("wizard.upload"))
     if request.method == "POST":
         db = current_app.taxonomy
         last_xml = _last_year_xml(cin, fy)
@@ -397,4 +424,6 @@ def final():
     cin, fy = _require_filing()
     if not cin:
         return redirect(url_for("wizard.index"))
+    if not os.path.exists(os.path.join(_filing_dir(cin, fy), "generated.xml")):
+        return redirect(url_for("wizard.generate"))   # gate: generate first
     return render_template("step6_final.html", step=6)

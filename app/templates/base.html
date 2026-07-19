@@ -42,6 +42,8 @@
     .steps li.active .step-n{background:rgba(255,255,255,.25);color:#fff}
     .steps li.done{background:var(--green-bg);color:var(--green)}
     .steps li.done .step-n{background:var(--green);color:#fff}
+    .steps li a{display:flex;align-items:center;gap:7px;color:inherit;text-decoration:none}
+    .steps li.locked{opacity:.45;cursor:not-allowed}
 
     /* ---- layout + typography ---- */
     main.wrap{padding-top:24px;padding-bottom:48px}
@@ -145,12 +147,18 @@
       {% endif %}
     </div>
     {% set labels = ['Start','Upload','Process','Review','Generate','File'] %}
+    {% set step_urls = [url_for('wizard.index'), url_for('wizard.upload'),
+                        url_for('wizard.process'), url_for('wizard.review'),
+                        url_for('wizard.generate'), url_for('wizard.final')] %}
     <ol class="steps" aria-label="Filing steps">
       {% for i in range(1,7) %}
-        <li class="{% if step==i %}active{% elif step and step>i %}done{% endif %}"
+        {% set reachable = max_step is defined and i <= max_step %}
+        <li class="{% if step==i %}active{% elif step and step>i %}done{% endif %}{% if not reachable %} locked{% endif %}"
             {% if step==i %}aria-current="step"{% endif %}>
+          {% if reachable and step != i %}<a href="{{ step_urls[i-1] }}">{% endif %}
           <span class="step-n">{% if step and step>i %}✓{% else %}{{ i }}{% endif %}</span>
           <span class="step-l">{{ labels[i-1] }}</span>
+          {% if reachable and step != i %}</a>{% endif %}
         </li>
       {% endfor %}
     </ol>

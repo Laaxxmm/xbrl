@@ -40,11 +40,18 @@
 
     <label for="fy">Financial year</label>
     {% set fy_val = (form.fy if form) or '2024-25' %}
-    <select id="fy" name="fy" required>
+    <select id="fy" name="fy" required onchange="toggleFyCustom(this)">
       {% for opt in ['2023-24','2024-25','2025-26','2026-27'] %}
         <option value="{{ opt }}" {% if fy_val == opt %}selected{% endif %}>{{ opt }}</option>
       {% endfor %}
+      <option value="custom" {% if fy_val == 'custom' %}selected{% endif %}>Add another year…</option>
     </select>
+    <input id="fy_custom" name="fy_custom" placeholder="e.g. 2022-23"
+           pattern="\d{4}-\d{2}" title="Format: 2022-23 (consecutive years)"
+           value="{{ (form.fy_custom if form) or '' }}"
+           style="display:{% if fy_val == 'custom' %}block{% else %}none{% endif %};margin-top:6px"
+           aria-label="Custom financial year">
+    <div class="hint">Filing an earlier or later year? Choose “Add another year…” and type it as YYYY-YY.</div>
 
     <label for="taxonomy">Taxonomy</label>
     <select id="taxonomy" name="taxonomy">
@@ -61,6 +68,13 @@
     if (!o.value) return;
     document.getElementById('cin').value = o.value;
     document.getElementById('name').value = o.getAttribute('data-name') || '';
+  }
+  function toggleFyCustom(sel){
+    var el = document.getElementById('fy_custom');
+    var on = sel.value === 'custom';
+    el.style.display = on ? 'block' : 'none';
+    el.required = on;
+    if (on) el.focus();
   }
 </script>
 {% endblock %}

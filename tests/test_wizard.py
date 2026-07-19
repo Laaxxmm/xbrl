@@ -200,3 +200,47 @@ def test_parse_instance_does_not_resolve_external_entities(tmp_path):
     except Exception:
         leaked = False                     # refusing to parse is safe too
     assert not leaked
+
+
+def test_start_rejects_invalid_fy_and_cin(tmp_path):
+    """FY drives reporting-period dates AND the filing folder path — only
+    YYYY-YY with consecutive years is accepted (fail closed on typos)."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    for bad_fy in ("2024", "24-25", "2024-26", "abcd-ef", "../2024-25"):
+        r = c.post("/start", data={"cin": CIN, "name": "X", "fy": bad_fy,
+                                   "taxonomy": "C&I"})
+        assert r.status_code == 200
+        assert "Financial year must look like" in r.get_data(as_text=True), bad_fy
+    r = c.post("/start", data={"cin": "u51909ka2021ptc15373!", "name": "X",
+                               "fy": "2024-25", "taxonomy": "C&I"})
+    assert "CIN must be exactly 21" in r.get_data(as_text=True)
+    # custom "add another year" entry works and is validated the same way
+    r = c.post("/start", data={"cin": CIN, "name": "X", "fy": "custom",
+                               "fy_custom": "2022-23", "taxonomy": "C&I"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/upload")
+    with c.session_transaction() as s:
+        assert s["fy"] == "2022-23"
+
+
+def test_steps_are_gated_until_artifacts_exist(tmp_path):
+    """Server-side gates: generate needs an uploaded workbook; final needs a
+    generated instance — deep links can't skip the flow."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+                           "taxonomy": "C&I"})
+    # nothing uploaded: generate and final both bounce back
+    r = c.get("/generate")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/upload")
+    r = c.get("/final")
+    assert r.status_code == 302 and "/generate" in r.headers["Location"]
+    # review bounces to process (no review.json yet)
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    r = c.get("/review")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/process")
+    # with financials on disk, generate is reachable (fail-closed validators
+    # still guard the output itself)
+    assert c.get("/generate").status_code == 200
