@@ -111,9 +111,46 @@ class InstanceBuilder:
             root.append(self._context_el(c))
         for u in units:
             root.append(self._unit_el(u))
+        footnoted = []
         for f in facts:
-            root.append(self._fact_el(f))
+            fact_el = self._fact_el(f)
+            if f.footnote is not None:
+                fid = f.fact_id or f"footnote_fact_{len(footnoted)}"
+                fact_el.set("id", fid)
+                footnoted.append((fid, f.footnote))
+            root.append(fact_el)
+        if footnoted:
+            root.append(self._footnote_link(footnoted))
         return root
+
+    def _footnote_link(self, footnoted) -> etree._Element:
+        """Rebuild the single link:footnoteLink (loc/footnote/footnoteArc) for
+        every fact carrying a footnote, using the golden's roles/arcrole."""
+        fl = etree.Element(clark("link", "footnoteLink"), {
+            clark("xlink", "type"): "extended",
+            clark("xlink", "role"): "http://www.xbrl.org/2003/role/link"})
+        arcs = []
+        for i, (fid, html) in enumerate(footnoted):
+            vlabel, flabel = f"value_{i}", f"footnote_{i}"
+            etree.SubElement(fl, clark("link", "loc"), {
+                clark("xlink", "type"): "locator",
+                clark("xlink", "href"): f"#{fid}",
+                clark("xlink", "label"): vlabel})
+            fn = etree.SubElement(fl, clark("link", "footnote"), {
+                clark("xlink", "type"): "resource",
+                clark("xlink", "label"): flabel,
+                clark("xlink", "role"): "http://www.xbrl.org/2003/role/footnote",
+                "{http://www.w3.org/XML/1998/namespace}lang": "en"})
+            fn.text = html                       # verbatim XHTML fragment
+            arcs.append((vlabel, flabel))
+        for vlabel, flabel in arcs:
+            etree.SubElement(fl, clark("link", "footnoteArc"), {
+                clark("xlink", "type"): "arc",
+                clark("xlink", "arcrole"):
+                    "http://www.xbrl.org/2003/arcrole/fact-footnote",
+                clark("xlink", "from"): vlabel,
+                clark("xlink", "to"): flabel})
+        return fl
 
     def _context_el(self, c: Context) -> etree._Element:
         ctx = etree.Element(clark("xbrli", "context"), {"id": c.id})

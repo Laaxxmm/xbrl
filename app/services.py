@@ -281,7 +281,7 @@ def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
 def generate_from_instance(xml_path: str, db) -> dict:
     """Round-trip path (also used to regenerate from last year's XML): parse a
     complete instance, re-emit through the DB-verified engine, and validate."""
-    cin, contexts, units, facts = parse_instance(xml_path)
+    cin, contexts, units, facts, _footnotes = parse_instance(xml_path)
     builder = InstanceBuilder(db)
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)

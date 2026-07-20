@@ -30,6 +30,8 @@ from lxml import etree
 XBRLI = "http://www.xbrl.org/2003/instance"
 XBRLDI = "http://xbrl.org/2006/xbrldi"
 XSI = "http://www.w3.org/2001/XMLSchema-instance"
+LINK = "http://www.xbrl.org/2003/linkbase"
+XLINK = "http://www.w3.org/1999/xlink"
 
 
 def _resolve_text_qname(qname_text: str, nsmap: dict) -> tuple:
@@ -120,12 +122,47 @@ class Fact:
         return hash((self.element, self.context, self.unit, self.value))
 
 
+def _inner_text(el) -> str:
+    """Element content (text + serialized children), whitespace-collapsed —
+    so an escaped-text footnote and a child-element one compare equal."""
+    parts = [el.text or ""]
+    for c in el:
+        parts.append(etree.tostring(c, encoding="unicode"))
+    return " ".join("".join(parts).split())
+
+
+def _footnote_facts(root, ctx_sigs: dict, fact_sig_by_id: dict) -> list:
+    """Each footnote as a synthetic Fact keyed by its TARGET fact's signature
+    (element + context) and normalized text, so comparison survives id
+    renaming. unit is the '__footnote__' marker to keep these out of the real
+    fact space."""
+    out = []
+    for fl in root.iter(f"{{{LINK}}}footnoteLink"):
+        loc_target = {loc.get(f"{{{XLINK}}}label"):
+                      loc.get(f"{{{XLINK}}}href", "").lstrip("#")
+                      for loc in fl.findall(f"{{{LINK}}}loc")}
+        fn_text = {fn.get(f"{{{XLINK}}}label"): _inner_text(fn)
+                   for fn in fl.findall(f"{{{LINK}}}footnote")}
+        for arc in fl.findall(f"{{{LINK}}}footnoteArc"):
+            fid = loc_target.get(arc.get(f"{{{XLINK}}}from"))
+            text = fn_text.get(arc.get(f"{{{XLINK}}}to"))
+            if fid is None or text is None:
+                continue
+            elem, ctx = fact_sig_by_id.get(
+                fid, (("__MISSING_FACT__", fid), ("__MISSING_FACT__", fid)))
+            out.append(Fact(element=elem, context=ctx, unit="__footnote__",
+                            value=("footnote", text)))
+    return out
+
+
 def fact_multiset(path: str) -> Counter:
-    """Every fact (element carrying a contextRef) as a multiset of Fact."""
+    """Every fact (element carrying a contextRef) as a multiset of Fact, plus a
+    synthetic Fact per footnote so a dropped/changed footnote shows as a diff."""
     root = etree.parse(path).getroot()
     ctx_sigs = _context_signatures(root)
     unit_sigs = _unit_signatures(root)
     facts = Counter()
+    fact_sig_by_id = {}
     for el in root.iter():
         if not isinstance(el.tag, str):
             continue
@@ -135,13 +172,18 @@ def fact_multiset(path: str) -> Counter:
         q = etree.QName(el)
         uref = el.get("unitRef")
         nil = el.get(f"{{{XSI}}}nil") == "true"
+        elem = (q.namespace, q.localname)
+        ctx = ctx_sigs.get(cref, ("__MISSING_CONTEXT__", cref))
         fact = Fact(
-            element=(q.namespace, q.localname),
-            context=ctx_sigs.get(cref, ("__MISSING_CONTEXT__", cref)),
+            element=elem, context=ctx,
             unit=unit_sigs.get(uref) if uref else None,
             value=None if nil else _norm_value(el.text),
         )
         facts[fact] += 1
+        if el.get("id") is not None:
+            fact_sig_by_id[el.get("id")] = (elem, ctx)
+    for fn in _footnote_facts(root, ctx_sigs, fact_sig_by_id):
+        facts[fn] += 1
     return facts
 
 

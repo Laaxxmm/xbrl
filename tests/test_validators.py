@@ -29,7 +29,7 @@ def golden():
 
 
 def _run(db, golden, mutate=None):
-    cin, contexts, units, facts = golden
+    cin, contexts, units, facts, *_ = golden
     facts = copy.deepcopy(facts)
     contexts = copy.deepcopy(contexts)
     if mutate:

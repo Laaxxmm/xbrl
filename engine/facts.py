@@ -71,3 +71,5 @@ class Fact:
     unit_id: Optional[str] = None
     decimals: Optional[Union[int, str]] = None
     is_nil: bool = False
+    fact_id: Optional[str] = None              # xml id= (footnote loc target)
+    footnote: Optional[str] = None             # verbatim XHTML fragment, if any
