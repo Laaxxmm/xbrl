@@ -363,6 +363,12 @@
       ]
     }
   ],
+  "footnote_notes": [
+    {
+      "element": "LongTermBorrowings",
+      "note_title": "Long-term borrowings"
+    }
+  ],
   "explicit_schedules": [
     {
       "id": "inventory_classes",

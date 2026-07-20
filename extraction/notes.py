@@ -347,10 +347,13 @@ def extract_ppe_schedule(xlsx_path: str) -> list:
 @dataclass
 class NoteLine:
     """One value-bearing line of a note (label + figure + source), for notes
-    whose dimensional classification the CS confirms (borrowings, payables…)."""
+    whose dimensional classification the CS confirms (borrowings, payables…).
+    py_value carries the prior-year figure when the note exposes a PY column
+    (used by the footnote tie-out); existing callers read label/value only."""
     label: str
     value: Decimal
     source: SourceRef
+    py_value: Optional[Decimal] = None
 
 
 def _extract_lines_from_sheet(ws, note_title_norm):
@@ -365,7 +368,7 @@ def _extract_lines_from_sheet(ws, note_title_norm):
             break
     if note_row is None:
         return None
-    cy_col, _ = _note_value_columns(ws, note_row)
+    cy_col, py_col = _note_value_columns(ws, note_row)
     if cy_col is None:
         return None
     lines = []
@@ -378,7 +381,8 @@ def _extract_lines_from_sheet(ws, note_title_norm):
             continue
         v, s = _value_near(ws, r, cy_col, lookahead=0)
         if v is not None and isinstance(raw, str):
-            lines.append(NoteLine(label=raw.strip(), value=v, source=s))
+            pv = _value_near(ws, r, py_col, lookahead=0)[0] if py_col else None
+            lines.append(NoteLine(label=raw.strip(), value=v, source=s, py_value=pv))
     return lines or None
 
 
@@ -399,7 +403,8 @@ def extract_note_lines(xlsx_path: str, note_title: str) -> list:
             if lines:
                 doc = os.path.basename(xlsx_path)
                 return [NoteLine(l.label, l.value,
-                                 SourceRef(doc, l.source.sheet, l.source.cell))
+                                 SourceRef(doc, l.source.sheet, l.source.cell),
+                                 py_value=l.py_value)
                         for l in lines]
     finally:
         wb.close()

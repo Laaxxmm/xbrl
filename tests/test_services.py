@@ -1,6 +1,7 @@
 """Tests for the wizard pipeline services (app/services.py) + app DB."""
 
 import os
+from decimal import Decimal
 
 import pytest
 
@@ -306,3 +307,43 @@ def test_bulk_confirm_section(tmp_path, db):
     assert mem.element_for("Revenue from operations") is None   # PL untouched
     assert len([e for e in appdb.audit_for(con, CIN, FY)
                 if e["action"] == "confirm"]) == 2
+
+
+# ---------------------------------------------------------------- footnotes
+def test_borrowings_footnote_attached_with_tie_out(db):
+    """Forward build attaches the Long-term borrowings sub-ledger breakup as an
+    XHTML footnote to the primary LongTermBorrowings fact, tie-out enforced:
+    the fact value == '000-rounded sum of the note lines, Total in the footnote
+    matches, and the instance carries the footnote link."""
+    from app.services import generate_from_confirmed
+    mem = ClientMemory(CIN, clients_root=os.path.join(REPO_ROOT, "data",
+                                                       "clients"), db=db)
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    ltb = [f for f in out["facts"]
+           if f.element == "LongTermBorrowings" and f.footnote]
+    assert ltb, "no LongTermBorrowings fact carries a footnote"
+    cy = next(f for f in ltb if f.context_id.endswith("_CY"))
+    assert cy.value == "648626000"
+    assert "Loan from Directors" in cy.footnote and "APEX" in cy.footnote
+    assert "64,86,26,000" in cy.footnote        # Total ties to the fact value
+    assert b"footnoteArc" in out["xml"]
+
+
+def test_borrowings_footnote_negative_tie_out(db, monkeypatch):
+    """If the breakup does NOT reconcile to the emitted fact, no footnote is
+    attached — a wrong breakup is never emitted."""
+    from app.services import generate_from_confirmed
+    from extraction.notes import extract_note_lines, NoteLine
+    real = extract_note_lines(XLSX, "Long-term borrowings")
+    assert real
+    tampered = [NoteLine(real[0].label, real[0].value + Decimal(1000000),
+                         real[0].source,
+                         py_value=(real[0].py_value or Decimal(0)) + Decimal(1000000))
+                ] + real[1:]
+    monkeypatch.setattr("extraction.notes.extract_note_lines",
+                        lambda xlsx, title: tampered)
+    mem = ClientMemory(CIN, clients_root=os.path.join(REPO_ROOT, "data",
+                                                       "clients"), db=db)
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert all(f.footnote is None for f in out["facts"]
+               if f.element == "LongTermBorrowings")

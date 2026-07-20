@@ -11,6 +11,8 @@ the matcher only proposes element NAMES for human confirmation.
 
 import os
 import json
+import html as _html
+import logging
 from dataclasses import dataclass, field, asdict
 from decimal import Decimal
 from typing import List, Optional
@@ -203,6 +205,78 @@ def load_classification_notes(db):
             if db.element(ax["qname"].split(":")[-1]) is None:
                 raise LookupError(f"classification axis absent: {ax['qname']}")
     return notes
+
+
+def load_footnote_notes(db):
+    """Sub-ledger-breakup footnote bindings (element + note_title) from
+    data/profile_fields.json — each element validated against taxonomy.db
+    (fail closed, Guardrail 2). No element name is hardcoded here."""
+    from engine.profile import DEFAULT_FIELDS
+    with open(DEFAULT_FIELDS, encoding="utf-8") as f:
+        notes = json.load(f).get("footnote_notes", [])
+    for n in notes:
+        if db.element(n["element"]) is None:
+            raise LookupError(f"footnote note element absent: {n['element']}")
+    return notes
+
+
+def _indian_commas(n) -> str:
+    """Indian digit grouping (last 3, then pairs): 648626000 -> '64,86,26,000'."""
+    n = int(n)
+    s = str(abs(n))
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        groups = []
+        while len(head) > 2:
+            groups.insert(0, head[-2:])
+            head = head[:-2]
+        groups.insert(0, head)
+        s = ",".join(groups) + "," + tail
+    return ("-" + s) if n < 0 else s
+
+
+def _footnote_html(note_title, end_date, rows, total) -> str:
+    """Clean XHTML breakup: title line + bordered Particulars/period table with
+    a row per note line ('000-rounded, '-' for zero) and a Total = fact value."""
+    out = [f"<div>{_html.escape(note_title)}</div>",
+           '<table class="bordered">',
+           f"<tr><th>Particulars</th><th>{end_date.strftime('%d %B %Y')}</th></tr>"]
+    for label, amt in rows:
+        cell = "-" if int(amt) == 0 else _indian_commas(amt)
+        out.append(f"<tr><td>{_html.escape(label)}</td><td>{cell}</td></tr>")
+    out.append(f"<tr><td>Total</td><td>{_indian_commas(total)}</td></tr></table>")
+    return "".join(out)
+
+
+def _attach_footnote_notes(facts, xlsx_path, rp, db):
+    """Attach each footnote_notes note's sub-ledger breakup as an XHTML footnote
+    to the primary fact whose emitted value equals the '000-rounded sum of the
+    note lines. The value match IS the tie-out gate — if nothing ties, no
+    footnote is attached (a wrong breakup is never emitted). CY always; PY only
+    when the note carries a PY column that ties to a PY primary fact."""
+    from extraction.notes import extract_note_lines
+    from engine.profile import _round_thousands
+    for binding in load_footnote_notes(db):
+        element, title = binding["element"], binding["note_title"]
+        lines = extract_note_lines(xlsx_path, title)
+        if not lines:
+            continue                       # no detail -> no footnote (status quo)
+        periods = [("_CY", rp.cy_end, lambda l: l.value)]
+        if any(l.py_value is not None for l in lines):
+            periods.append(("_PY", rp.py_end, lambda l: l.py_value))
+        for suffix, end_date, sel in periods:
+            total = _round_thousands(sum(
+                (v for v in (sel(l) for l in lines) if v is not None), Decimal(0)))
+            target = next((f for f in facts
+                           if f.element == element and f.footnote is None
+                           and f.context_id.endswith(suffix)
+                           and str(f.value) == str(total)), None)
+            if target is None:             # tie-out failed / no such primary fact
+                logging.warning("footnote skipped (no tie-out): %s%s total=%s",
+                                element, suffix, total)
+                continue
+            rows = [(l.label, _round_thousands(sel(l) or 0)) for l in lines]
+            target.footnote = _footnote_html(title, end_date, rows, total)
 
 
 def classify_lines(xlsx_path: str, db, memory) -> list:
@@ -527,11 +601,15 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                               context_id="I_PY" if instant else "D_PY",
                               value=_v(li.py_value), unit_id=unit_id,
                               decimals=decimals))
+    # sub-ledger breakup footnotes (tie-out gated) — attach to the primary fact
+    # whose emitted value ties to the '000-rounded note sum
+    _attach_footnote_notes(facts, xlsx_path, rp, db)
+
     builder = InstanceBuilder(db)
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     return {"cin": cin, "xml": xml, "report": report,
-            "fact_count": len(facts), "unmapped": unmapped}
+            "fact_count": len(facts), "unmapped": unmapped, "facts": facts}
 
 
 def preview_html(rows: List[ReviewRow]) -> str:
