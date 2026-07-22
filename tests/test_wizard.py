@@ -244,3 +244,45 @@ def test_steps_are_gated_until_artifacts_exist(tmp_path):
     # with financials on disk, generate is reachable (fail-closed validators
     # still guard the output itself)
     assert c.get("/generate").status_code == 200
+
+
+def test_xls_upload_converted_and_processed(tmp_path):
+    """Legacy .xls financials are converted to .xlsx at upload (values intact,
+    only .xlsx stored) and the pipeline processes them; a corrupt .xls gets a
+    plain-English error."""
+    import xlwt
+    src = tmp_path / "fin.xls"
+    wb = xlwt.Workbook()
+    ws = wb.add_sheet("Balance Sheet")
+    for r, (label, cy, py) in enumerate([
+            ("Particulars", "31 March 2025", "31 March 2024"),
+            ("(a) Share capital", 51000000, 51000000),
+            ("(b) Reserves and surplus", 41014809.59, 29154221)]):
+        ws.write(r, 0, label); ws.write(r, 1, cy); ws.write(r, 2, py)
+    wb.save(str(src))
+
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+                           "taxonomy": "C&I"})
+    with open(src, "rb") as fx:
+        r = c.post("/upload", content_type="multipart/form-data",
+                   data={"financials": (fx, "fin.xls")})
+    assert r.status_code == 302                       # accepted, moved on
+    updir = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY, "uploads")
+    files = os.listdir(updir)
+    assert any(f.endswith(".xlsx") for f in files)    # converted copy stored
+    assert not any(f.endswith(".xls") for f in files) # original removed
+    # values survived conversion exactly
+    import openpyxl
+    wb2 = openpyxl.load_workbook(os.path.join(
+        updir, next(f for f in files if f.endswith(".xlsx"))))
+    ws2 = wb2["Balance Sheet"]
+    assert ws2.cell(2, 2).value == 51000000
+    assert abs(ws2.cell(3, 2).value - 41014809.59) < 0.001
+    # corrupt .xls -> plain-English error, nothing stored
+    import io
+    r = c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (io.BytesIO(b"not an xls"), "bad.xls")})
+    assert "save as .xlsx" in r.get_data(as_text=True)
+    assert not any("bad" in f for f in os.listdir(updir))

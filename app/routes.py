@@ -151,6 +151,21 @@ def upload():
             fname = secure_filename(os.path.basename(f.filename)) or f"file{ext}"
             path = os.path.join(updir, f"{field}_{fname}")
             f.save(path)
+            if ext == ".xls":                    # legacy format: normalise once
+                from extraction.xls_convert import convert_xls_to_xlsx
+                xlsx_path = path[:-4] + ".xlsx"
+                try:
+                    convert_xls_to_xlsx(path, xlsx_path)
+                except Exception as exc:
+                    os.remove(path)
+                    current_app.logger.exception("xls conversion failed: %s", path)
+                    errors.append(f"'{f.filename}' looks like an old-format "
+                                  f".xls we couldn't read ({type(exc).__name__})."
+                                  " Open it in Excel and save as .xlsx, then "
+                                  "re-upload.")
+                    continue
+                os.remove(path)                  # keep only the converted copy
+                path = xlsx_path
             saved[field] = path
         if errors:
             return render_template("step2_upload.html", step=2, errors=errors,
@@ -174,9 +189,13 @@ def _uploaded(cin, fy):
 
 def _financials_path(cin, fy):
     updir = os.path.join(_filing_dir(cin, fy), "uploads")
-    for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
-        if f.startswith("financials_") and f.lower().endswith((".xlsx", ".xls")):
-            return os.path.join(updir, f)
+    files = sorted(os.listdir(updir)) if os.path.isdir(updir) else []
+    # .xlsx first: a legacy .xls left from before upload-time conversion must
+    # never shadow its converted copy (openpyxl cannot read .xls)
+    for want in (".xlsx", ".xls"):
+        for f in files:
+            if f.startswith("financials_") and f.lower().endswith(want):
+                return os.path.join(updir, f)
     return None
 
 
