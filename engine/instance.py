@@ -100,8 +100,10 @@ class InstanceBuilder:
         # validator (the MCA tool) try to fetch the schema URL directly,
         # bypassing its local taxonomy catalogue, and fail offline
         # ("schema_reference.4: Failed to read schema document ...").
-        nsmap = {None: NAMESPACES["xbrli"]}
-        nsmap.update({p: u for p, u in NAMESPACES.items()})
+        # no default namespace: xbrli-prefixed root/contexts/units, exactly the
+        # shape of MCA-accepted filings (<xbrli:xbrl>, <xbrli:context>, ...)
+        nsmap = dict(NAMESPACES)
+        nsmap.pop(None, None)
         root = etree.Element(clark("xbrli", "xbrl"), nsmap=nsmap)
         etree.SubElement(root, clark("link", "schemaRef"), {
             clark("xlink", "type"): "simple",
@@ -112,11 +114,13 @@ class InstanceBuilder:
         for u in units:
             root.append(self._unit_el(u))
         footnoted = []
-        for f in facts:
+        for n, f in enumerate(facts, start=1):
             fact_el = self._fact_el(f)
+            # every fact carries an id (accepted filings tag all facts; ids
+            # also let a footnote arc target any fact later)
+            fid = f.fact_id or f"F{n}"
+            fact_el.set("id", fid)
             if f.footnote is not None:
-                fid = f.fact_id or f"footnote_fact_{len(footnoted)}"
-                fact_el.set("id", fid)
                 footnoted.append((fid, f.footnote))
             root.append(fact_el)
         if footnoted:
@@ -186,16 +190,24 @@ class InstanceBuilder:
             dom = etree.SubElement(tm, clark(prefix, local))
             dom.text = str(d.value)
 
+    @staticmethod
+    def _measure(text: str) -> str:
+        """A measure QName resolves against in-scope namespaces. Source files
+        with a default xbrli namespace may carry bare measures ('shares');
+        our document declares no default namespace, so bare must become
+        explicit ('xbrli:shares') to keep the same meaning."""
+        return text if ":" in text else f"xbrli:{text}"
+
     def _unit_el(self, u: Unit) -> etree._Element:
         unit = etree.Element(clark("xbrli", "unit"), {"id": u.id})
         if u.is_compound():
             divide = etree.SubElement(unit, clark("xbrli", "divide"))
             num = etree.SubElement(divide, clark("xbrli", "unitNumerator"))
-            etree.SubElement(num, clark("xbrli", "measure")).text = u.numerator
+            etree.SubElement(num, clark("xbrli", "measure")).text = self._measure(u.numerator)
             den = etree.SubElement(divide, clark("xbrli", "unitDenominator"))
-            etree.SubElement(den, clark("xbrli", "measure")).text = u.denominator
+            etree.SubElement(den, clark("xbrli", "measure")).text = self._measure(u.denominator)
         else:
-            etree.SubElement(unit, clark("xbrli", "measure")).text = u.measure
+            etree.SubElement(unit, clark("xbrli", "measure")).text = self._measure(u.measure)
         return unit
 
     def _fact_el(self, f: Fact) -> etree._Element:
