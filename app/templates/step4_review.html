@@ -23,6 +23,43 @@
   <a class="link" href="{{ url_for('wizard.generate') }}">Generate →</a>
 </div>
 
+{% if tieout %}
+  {% if tieout.complete %}
+  <div class="card" style="border-left:4px solid var(--green)">
+    <strong>✓ Extraction check passed.</strong>
+    Every non-zero figure in the current/previous-year columns of
+    {% for s in tieout.sheets %}{{ s.sheet }} ({{ s.scanned_cols|join(', ') }}){% if not loop.last %}, {% endif %}{% endfor %}
+    was captured — nothing missed.
+    {% for s in tieout.sheets %}{% for ic in s.ignored_year_cols %}
+      <span class="hint">Column {{ ic.col }} on {{ s.sheet }} ({{ ic.year }}) is an
+      older-year comparative and is not filed.</span>
+    {% endfor %}{% endfor %}
+  </div>
+  {% else %}
+  <div class="card" style="border-left:4px solid var(--red)">
+    <strong>⚠ Extraction check found figures we did NOT capture.</strong>
+    Verify each cell below in your workbook — if it belongs in the statements,
+    fix the layout (or use the template) and re-process:
+    <ul style="margin:6px 0 0">
+    {% for s in tieout.sheets %}{% for m in s.missed %}
+      <li><span class="src">{{ s.sheet }}!{{ m.cell }}</span> holds {{ m.value }}</li>
+    {% endfor %}{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% if tieout.missing_sections %}
+  <div class="card" style="border-left:4px solid var(--amber)">
+    <strong>⚠ Statement not detected:</strong>
+    {% for s in tieout.missing_sections %}
+      {{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}{% if not loop.last %}, {% endif %}
+    {% endfor %} — the workbook sheet may use a layout we can't read yet
+    (no <em>Particulars</em> header). Its figures are NOT in this review.
+    Reformat that sheet like the others or use the
+    <a class="link" href="{{ url_for('wizard.template') }}">template</a>, then re-process.
+  </div>
+  {% endif %}
+{% endif %}
+
 {% if scale_hint %}
 <div class="card" style="border-left:4px solid var(--amber)">
   <strong>⚠ Check your figures' scale.</strong>

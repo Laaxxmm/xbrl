@@ -246,6 +246,15 @@ def process():
                        "and figure columns — or use our template."))
         with open(os.path.join(_filing_dir(cin, fy), "review.json"), "w") as fh:
             json.dump(services.rows_to_dicts(rows), fh)
+        # extraction tie-out gate: prove every CY/PY figure was captured
+        from extraction.tieout import tieout_report
+        try:
+            tieout = tieout_report(xlsx)
+        except Exception:
+            current_app.logger.exception("tieout failed for %s", xlsx)
+            tieout = None
+        with open(os.path.join(_filing_dir(cin, fy), "tieout.json"), "w") as fh:
+            json.dump(tieout, fh)
         con = _con()
         appdb.set_filing_status(con, cin, fy, "processed")
         con.close()
@@ -283,11 +292,17 @@ def review():
     n_confirmed = sum(1 for r in rows if r["confirmed_element"])
     n_reused = sum(1 for r in rows if r.get("from_memory"))
     has_api = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    tieout = None
+    tpath = os.path.join(_filing_dir(cin, fy), "tieout.json")
+    if os.path.exists(tpath):
+        with open(tpath) as fh:
+            tieout = json.load(fh)
     xlsx = _financials_path(cin, fy)
     scale_hint = services.detect_scale_hint(xlsx) if xlsx else None
     return render_template("step4_review.html", step=4, sections=titled,
                            total=len(rows), confirmed=n_confirmed,
-                           reused=n_reused, has_api=has_api, scale_hint=scale_hint)
+                           reused=n_reused, has_api=has_api,
+                           scale_hint=scale_hint, tieout=tieout)
 
 
 @bp.route("/notes", methods=["GET"])

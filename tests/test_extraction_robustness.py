@@ -97,3 +97,45 @@ def test_label_fallback_right_of_particulars_column():
     items = extract_sheet(ws, "t.xlsx", "BS")
     labels = {i.label for i in items if i.cy_value is not None}
     assert "Share Capital" in labels and "Reserves & Surplus" in labels
+
+
+def test_tieout_gate_golden_complete_and_detector_fires(tmp_path):
+    """Gate proves completeness on the golden (nothing missed, no missing
+    sections); with the captured-set emptied the detector flags every figure —
+    the seam that guarantees a future extraction regression cannot pass."""
+    import os
+    from extraction.tieout import tieout_report, _scan_sheet
+    from extraction.excel import _find_header_row, _value_columns, _year_columns
+    import openpyxl
+    REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    XLSX = os.path.join(REPO, "data", "clients", "U51909KA2021PTC153732",
+                        "filings", "2024-25", "source",
+                        "Syeds Modern rice mill Final FS FY 24-25 V7.xlsx")
+    rep = tieout_report(XLSX)
+    assert rep["complete"] is True
+    assert rep["missing_sections"] == []
+    assert {s["section"] for s in rep["sheets"]} == {"BS", "PL", "CFS"}
+    # detector actually fires: same sheet, empty captured set -> every figure flagged
+    wb = openpyxl.load_workbook(XLSX, data_only=True, read_only=True)
+    ws = next(w for w in wb.worksheets if w.title == "BS")
+    hr, lc = _find_header_row(ws)
+    cy, py = _value_columns(ws, hr, lc)
+    flagged = _scan_sheet(ws, "BS", set(), cy, py, hr, _year_columns(ws, hr))
+    wb.close()
+    assert len(flagged.missed) > 20
+
+
+def test_tieout_reports_missing_statement_sections(tmp_path):
+    """A workbook with only a Balance Sheet must report PL + CFS as not
+    detected — a blind spot is surfaced, never silent."""
+    import openpyxl
+    from extraction.tieout import tieout_report
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Balance Sheet"
+    ws["A2"] = "Particulars"
+    ws["B2"] = "Figures as at the end of 31/03/2025"
+    ws["C2"] = "Figures as at the end of 31/03/2024"
+    ws["A3"] = "Share Capital"; ws["B3"] = 51000000; ws["C3"] = 51000000
+    p = tmp_path / "bs_only.xlsx"; wb.save(str(p))
+    rep = tieout_report(str(p))
+    assert rep["missing_sections"] == ["CFS", "PL"]
+    assert rep["complete"] is True                    # what WAS found is complete
