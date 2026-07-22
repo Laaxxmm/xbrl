@@ -138,10 +138,27 @@ def extract_sheet(ws, document: str, section: str) -> list:
     cy_col, py_col = _value_columns(ws, header_row, label_col)
     note_col = _note_column(ws, header_row)
 
+    # label may sit right of the "Particulars" header column (indented layouts
+    # put section heads in one column and line items 1-2 columns further in),
+    # so fall back to the rightmost text cell left of the value columns
+    first_val_col = min(c for c in (cy_col, py_col) if c) if (cy_col or py_col) \
+        else ws.max_column + 1
+
+    def _row_label(r):
+        v = ws.cell(r, label_col).value
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+        for c in range(first_val_col - 1, 0, -1):
+            if c == label_col:
+                continue
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and v.strip():
+                return v.strip()
+        return ""
+
     items = []
     for r in range(header_row + 1, ws.max_row + 1):
-        label = ws.cell(r, label_col).value
-        label = label.strip() if isinstance(label, str) else ""
+        label = _row_label(r)
         cy = parse_decimal(ws.cell(r, cy_col).value) if cy_col else None
         py = parse_decimal(ws.cell(r, py_col).value) if py_col else None
         note = ws.cell(r, note_col).value if note_col else None

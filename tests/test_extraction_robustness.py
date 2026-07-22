@@ -79,3 +79,21 @@ def test_template_version_in_meta(tmp_path):
     p = tmp_path / "template.xlsx"
     build_template().save(p)
     assert template_version(str(p)) == TEMPLATE_VERSION
+
+
+def test_label_fallback_right_of_particulars_column():
+    """Indented layouts (real client: HPL) put 'Particulars' in one column and
+    the line-item labels 1-2 columns further right; the extractor must find
+    them (rightmost text left of the value columns), never emit unnamed rows."""
+    import openpyxl, io
+    from extraction.excel import extract_sheet
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "BS"
+    ws["B2"] = "Particulars"; ws["E2"] = "Notes"
+    ws["F2"] = "Figures as at the end of 31/03/2025"
+    ws["G2"] = "Figures as at the end of 31/03/2024"
+    ws["B3"] = "I"; ws["C3"] = "EQUITY AND LIABILITIES"          # section head
+    ws["D4"] = "Share Capital"; ws["F4"] = 51000000; ws["G4"] = 51000000
+    ws["D5"] = "Reserves & Surplus"; ws["F5"] = 41014809; ws["G5"] = 29154221
+    items = extract_sheet(ws, "t.xlsx", "BS")
+    labels = {i.label for i in items if i.cy_value is not None}
+    assert "Share Capital" in labels and "Reserves & Surplus" in labels
