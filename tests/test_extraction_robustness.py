@@ -125,6 +125,77 @@ def test_tieout_gate_golden_complete_and_detector_fires(tmp_path):
     assert len(flagged.missed) > 20
 
 
+# -------------------------------------------- duplicate sheets + scale picks
+def _multi_variant_wb(tmp_path, name="skynet.xlsx"):
+    """A workbook shaped like the real 'Skynet' one: the same statement twice
+    at different scales, plus a note sheet that matches the same aliases."""
+    import openpyxl
+    wb = openpyxl.Workbook(); wb.remove(wb.active)
+    for title, banner, cy_hdr, py_hdr, value in [
+            ("Balance Sheet In Lakh", "(Figure in Lakhs)", "31 March 2023",
+             "31 March 2022", 510),
+            ("Balance Sheet ", "In Thousands", "31 March 2025",
+             "31 March 2024", 51000),
+            ("Profit And Loss", "In Thousands", "31 March 2025",
+             "31 March 2024", 24486),
+            ("Note BS-Liab", None, "31 March 2025", "31 March 2024", 99)]:
+        ws = wb.create_sheet(title)
+        if banner:
+            ws.cell(1, 1, banner)
+        ws.cell(2, 1, "Particulars"); ws.cell(2, 2, cy_hdr); ws.cell(2, 3, py_hdr)
+        ws.cell(3, 1, "Share capital"); ws.cell(3, 2, value); ws.cell(3, 3, value)
+    p = tmp_path / name
+    wb.save(p)
+    return str(p)
+
+
+def test_section_sheet_candidates_lists_duplicate_variants(tmp_path):
+    """Both Balance Sheet variants are offered (first-match would hide one),
+    each with its declared scale and year headers; note sheets are not."""
+    from extraction.excel import section_sheet_candidates
+    cands = section_sheet_candidates(_multi_variant_wb(tmp_path))
+    assert [c["sheet"] for c in cands["BS"]] == ["Balance Sheet In Lakh",
+                                                  "Balance Sheet "]
+    assert [c["factor"] for c in cands["BS"]] == [100000, 1000]
+    assert cands["BS"][1]["years"] == [2025, 2024]
+    assert [c["sheet"] for c in cands["PL"]] == ["Profit And Loss"]
+    assert cands["CFS"] == []
+
+
+def test_overrides_pick_sheet_and_scale_to_rupees(tmp_path):
+    """The CS's pick wins over first-match, its scale converts to absolute
+    rupees, and a section marked absent is skipped entirely."""
+    p = _multi_variant_wb(tmp_path)
+    plain = extract_statements(p)
+    assert plain.meta["sections"]["BS"] == "Balance Sheet In Lakh"   # first-match
+    assert plain.find("BS", "share capital").cy_value == 510
+
+    res = extract_statements(p, {"BS": {"sheet": "Balance Sheet ", "scale": 1000},
+                                 "PL": {"sheet": "Profit And Loss", "scale": 1000},
+                                 "CFS": {"sheet": None, "scale": 1}})
+    assert res.meta["sections"] == {"BS": "Balance Sheet ", "PL": "Profit And Loss"}
+    sc = res.find("BS", "share capital")
+    assert sc.cy_value == 51000 * 1000 and sc.py_value == 51000 * 1000
+    assert sc.cy_source.sheet == "Balance Sheet " and sc.cy_source.cell == "B3"
+    # scale 1 leaves the figures exactly as written
+    assert extract_statements(p, {"BS": {"sheet": "Balance Sheet ", "scale": 1}}) \
+        .find("BS", "share capital").cy_value == 51000
+
+
+def test_tieout_reports_skipped_section_as_missing(tmp_path):
+    """A section the CS marked 'not in this workbook' shows up in
+    missing_sections — the gate still scans only the chosen sheets."""
+    from extraction.tieout import tieout_report
+    rep = tieout_report(_multi_variant_wb(tmp_path),
+                        {"BS": {"sheet": "Balance Sheet ", "scale": 1000},
+                         "PL": {"sheet": "Profit And Loss", "scale": 1},
+                         "CFS": {"sheet": None, "scale": 1}})
+    assert rep["missing_sections"] == ["CFS"]
+    assert {s["sheet"] for s in rep["sheets"]} == {"Balance Sheet ",
+                                                   "Profit And Loss"}
+    assert rep["complete"] is True
+
+
 def test_tieout_reports_missing_statement_sections(tmp_path):
     """A workbook with only a Balance Sheet must report PL + CFS as not
     detected — a blind spot is surfaced, never silent."""

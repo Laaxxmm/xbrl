@@ -246,6 +246,75 @@ def test_steps_are_gated_until_artifacts_exist(tmp_path):
     assert c.get("/generate").status_code == 200
 
 
+def test_duplicate_statement_sheets_route_through_sheet_picker(tmp_path):
+    """A workbook with the same statement at two scales can't be read by
+    first-match: upload lands on /sheets, the CS's pick + scale are saved, and
+    /process reads THAT sheet with every figure converted to absolute rupees.
+    (The golden's single-variant flow still goes straight to /process — the E2E
+    test above pins that.)"""
+    import json
+    from tests.test_extraction_robustness import _multi_variant_wb
+    src = _multi_variant_wb(tmp_path)
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Skynet", "fy": FY,
+                           "taxonomy": "C&I"})
+    with open(src, "rb") as fx:
+        r = c.post("/upload", content_type="multipart/form-data",
+                   data={"financials": (fx, "fs.xlsx")})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/sheets")
+
+    # both Balance Sheet variants offered, with their declared scale + years
+    html = c.get("/sheets").get_data(as_text=True)
+    assert "Balance Sheet In Lakh" in html and "2025/2024" in html
+    assert "Not present in this workbook" in html          # CFS only
+    assert "Note BS-Liab" not in html                      # note sheet, not a statement
+
+    r = c.post("/sheets", data={"sheet_BS": "Balance Sheet ", "scale_BS": "1000",
+                                "sheet_PL": "Profit And Loss", "scale_PL": "1000",
+                                "sheet_CFS": "", "scale_CFS": "1"})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/process")
+    cfg = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings",
+                                      FY, "sheet_config.json")))
+    assert cfg["BS"] == {"sheet": "Balance Sheet ", "scale": 1000}
+    assert cfg["CFS"]["sheet"] is None
+
+    r = c.post("/process")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/review")
+    review = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN,
+                                         "filings", FY, "review.json")))
+    sc = next(r for r in review if "share capital" in r["label"].lower())
+    assert sc["section"] == "BS"
+    assert float(sc["cy_value"]) == 51000 * 1000     # picked sheet, scaled
+    # the review screen says so, instead of the generic "check your scale"
+    html = c.get("/review").get_data(as_text=True)
+    assert "Figures converted to absolute rupees" in html
+    assert "Balance Sheet ×1000" in html
+    # CFS the CS marked absent is reported, never silently dropped
+    tieout = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN,
+                                         "filings", FY, "tieout.json")))
+    assert tieout["missing_sections"] == ["CFS"]
+
+
+def test_sheets_post_rejects_missing_required_statement(tmp_path):
+    """BS/PL are required: posting no Balance Sheet pick re-renders with an
+    error instead of silently filing without it."""
+    from tests.test_extraction_robustness import _multi_variant_wb
+    src = _multi_variant_wb(tmp_path)
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Skynet", "fy": FY,
+                           "taxonomy": "C&I"})
+    with open(src, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    r = c.post("/sheets", data={"sheet_BS": "", "sheet_PL": "Profit And Loss"})
+    assert r.status_code == 200
+    assert "Choose which sheet is the Balance Sheet" in r.get_data(as_text=True)
+    assert not os.path.exists(os.path.join(app.config["CLIENTS_ROOT"], CIN,
+                                           "filings", FY, "sheet_config.json"))
+
+
 def test_xls_upload_converted_and_processed(tmp_path):
     """Legacy .xls financials are converted to .xlsx at upload (values intact,
     only .xlsx stored) and the pipeline processes them; a corrupt .xls gets a

@@ -50,11 +50,13 @@ def _scan_sheet(ws, section, captured, cy_col, py_col, header_row, year_cols):
     return rep
 
 
-def tieout_report(xlsx_path: str) -> dict:
+def tieout_report(xlsx_path: str, overrides=None) -> dict:
     """{"complete": bool, "sheets": [SheetTieout-as-dict]} for the workbook's
     statement sheets. complete=True == every non-zero figure in every CY/PY
-    column of every detected statement sheet was extracted."""
-    result = extract_statements(xlsx_path)
+    column of every detected statement sheet was extracted. overrides (see
+    extract_statements) scopes the scan to the sheets the CS picked; a section
+    they marked absent shows up in missing_sections."""
+    result = extract_statements(xlsx_path, overrides)
     captured = set()
     for li in result.line_items:
         for src in (li.cy_source, li.py_source):

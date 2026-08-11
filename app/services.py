@@ -19,7 +19,8 @@ from typing import List, Optional
 
 from datetime import date
 
-from extraction.excel import extract_statements, detect_scale_hint  # noqa: F401
+from extraction.excel import (extract_statements, detect_scale_hint,  # noqa: F401
+                              section_sheet_candidates)
 from matcher.match import Matcher
 from matcher.classify import Classifier
 from matcher.memory import ClientMemory
@@ -155,11 +156,13 @@ def _src(ref) -> str:
     return ref.document
 
 
-def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[ReviewRow]:
+def process_filing(xlsx_path: str, db, memory=None, matcher=None,
+                   overrides=None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
-    item. Returns review rows ordered by statement."""
+    item. Returns review rows ordered by statement. overrides = the CS's
+    sheet/scale picks (see extraction.excel.extract_statements)."""
     matcher = matcher or make_matcher(db, memory)
-    result = extract_statements(xlsx_path)
+    result = extract_statements(xlsx_path, overrides)
     rows = []
     for li in result.with_values():
         has_label = bool(li.label and li.label.strip())
@@ -463,7 +466,7 @@ def reporting_period_from_fy(fy: str) -> ReportingPeriod:
 
 
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
-                            report_docx: dict = None) -> dict:
+                            report_docx: dict = None, overrides=None) -> dict:
     """Forward path: build an instance from the CONFIRMED (label -> element)
     mappings + extracted values, then validate. Only confirmed primary line
     items become facts (fail closed — Guardrail 7: unmapped items are not
@@ -572,7 +575,10 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         facts.extend(textblock_facts(report_docx, db))
 
     from engine.profile import _round_thousands
-    result = extract_statements(xlsx_path)
+    # ponytail: the CS's scale picks apply to the primary statements only;
+    # note-schedule sheets keep their own scale (per-note config if a workbook
+    # ever mixes them)
+    result = extract_statements(xlsx_path, overrides)
     for li in result.with_values():
         element = memory.element_for(li.label)
         if element is None:

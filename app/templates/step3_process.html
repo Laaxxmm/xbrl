@@ -52,6 +52,9 @@
                   b.textContent='Processing… this can take a minute';">
     <button class="btn" type="submit">Process documents →</button>
   </form>
+  <p class="hint" style="margin-top:10px">Reading the wrong sheet, or figures in
+  lakhs/thousands?
+  <a class="link" href="{{ url_for('wizard.sheets') }}">Choose sheets and scale</a>.</p>
   {% endif %}
 </div>
 {% endblock %}

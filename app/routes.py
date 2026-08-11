@@ -174,6 +174,8 @@ def upload():
             return render_template("step2_upload.html", step=2,
                                    errors=["Audited financials (Excel) are required."],
                                    uploaded=_uploaded(cin, fy))
+        if _needs_sheet_picker(_financials_path(cin, fy)):
+            return redirect(url_for("wizard.sheets"))
         return redirect(url_for("wizard.process"))
     return render_template("step2_upload.html", step=2, uploaded=_uploaded(cin, fy))
 
@@ -218,6 +220,90 @@ def _report_docx(cin, fy):
     return out
 
 
+# ---- Step 3a: which sheet is which statement, and at what scale -------
+# XBRL is filed in absolute rupees. A workbook that keeps the same statement
+# twice at different scales ("Balance Sheet In Lakh" + "Balance Sheet") can't be
+# read by first-match, so the CS picks the sheet and confirms its scale. The
+# detected scale is only ever a default in this form — never auto-applied.
+_SCALE_CHOICES = [(1, "Rupees (as-is)"), (1000, "'000 (Thousands)"),
+                  (100000, "Lakhs")]
+_SECTIONS = ("BS", "PL", "CFS")
+
+
+def _sheet_config(cin, fy):
+    path = os.path.join(_filing_dir(cin, fy), "sheet_config.json")
+    if not os.path.exists(path):
+        return None
+    with open(path) as fh:
+        return json.load(fh)
+
+
+def _needs_sheet_picker(xlsx) -> bool:
+    """Ask only when the workbook is genuinely ambiguous: a section with more
+    than one candidate sheet, or candidates that disagree about the scale.
+    A workbook with one sheet per statement all declaring the same scale goes
+    straight to processing exactly as before (no new friction, no multiply)."""
+    if not xlsx:
+        return False
+    try:
+        cands = services.section_sheet_candidates(xlsx)
+    except Exception:                      # unreadable: /process reports it plainly
+        current_app.logger.exception("sheet candidates failed for %s", xlsx)
+        return False
+    if any(len(v) > 1 for v in cands.values()):
+        return True
+    return len({c["factor"] for v in cands.values() for c in v}) > 1
+
+
+@bp.route("/sheets", methods=["GET", "POST"])
+def sheets():
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return redirect(url_for("wizard.upload"))
+    cands = services.section_sheet_candidates(xlsx)
+    if request.method == "POST":
+        config, errors = {}, []
+        for sec in _SECTIONS:
+            titles = {c["sheet"] for c in cands[sec]}
+            sheet = request.form.get("sheet_" + sec) or None
+            if sheet not in titles:            # only sheets that exist, ever
+                sheet = None
+            if sheet is None and sec != "CFS" and titles:
+                errors.append(f"Choose which sheet is the "
+                              f"{services.SECTION_TITLE[sec]}.")
+            try:
+                scale = int(request.form.get("scale_" + sec, 1))
+            except ValueError:
+                scale = 1
+            if scale not in {s for s, _ in _SCALE_CHOICES}:
+                scale = 1
+            config[sec] = {"sheet": sheet, "scale": scale}
+        if errors:
+            return render_template("step_sheets.html", step=3, errors=errors,
+                                   candidates=cands, scales=_SCALE_CHOICES,
+                                   titles=services.SECTION_TITLE,
+                                   sections=_SECTIONS, config=config)
+        with open(os.path.join(_filing_dir(cin, fy), "sheet_config.json"), "w") as fh:
+            json.dump(config, fh)
+        return redirect(url_for("wizard.process"))
+    saved = _sheet_config(cin, fy) or {}
+    config = {}
+    for sec in _SECTIONS:
+        # default: the candidate with the newest year headers (the statement
+        # for this filing, not an older working copy), at its declared scale
+        best = max(cands[sec], key=lambda c: max(c["years"] or [0]),
+                   default=None)
+        config[sec] = saved.get(sec) or {
+            "sheet": best["sheet"] if best else None,
+            "scale": (best or {}).get("factor") or 1}
+    return render_template("step_sheets.html", step=3, candidates=cands,
+                           scales=_SCALE_CHOICES, titles=services.SECTION_TITLE,
+                           sections=_SECTIONS, config=config)
+
+
 # ---- Step 3: auto-process ---------------------------------------------
 @bp.route("/process", methods=["GET", "POST"])
 def process():
@@ -225,11 +311,13 @@ def process():
     if not cin:
         return redirect(url_for("wizard.index"))
     xlsx = _financials_path(cin, fy)
+    overrides = _sheet_config(cin, fy)
     if request.method == "POST":
         if not xlsx:
             return redirect(url_for("wizard.upload"))
         try:
-            rows = services.process_filing(xlsx, current_app.taxonomy, _memory(cin))
+            rows = services.process_filing(xlsx, current_app.taxonomy,
+                                           _memory(cin), overrides=overrides)
         except Exception as exc:                     # malformed/unreadable workbook
             current_app.logger.exception("process_filing failed for %s", xlsx)
             return render_template(
@@ -249,7 +337,7 @@ def process():
         # extraction tie-out gate: prove every CY/PY figure was captured
         from extraction.tieout import tieout_report
         try:
-            tieout = tieout_report(xlsx)
+            tieout = tieout_report(xlsx, overrides)
         except Exception:
             current_app.logger.exception("tieout failed for %s", xlsx)
             tieout = None
@@ -299,10 +387,16 @@ def review():
             tieout = json.load(fh)
     xlsx = _financials_path(cin, fy)
     scale_hint = services.detect_scale_hint(xlsx) if xlsx else None
+    # what the CS confirmed on /sheets, when anything was actually converted
+    applied = [(services.SECTION_TITLE.get(s, s), c["scale"])
+               for s, c in sorted((_sheet_config(cin, fy) or {}).items(),
+                                  key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
+               if c.get("scale", 1) != 1]
     return render_template("step4_review.html", step=4, sections=titled,
                            total=len(rows), confirmed=n_confirmed,
                            reused=n_reused, has_api=has_api,
-                           scale_hint=scale_hint, tieout=tieout)
+                           scale_hint=scale_hint, applied_scales=applied,
+                           tieout=tieout)
 
 
 @bp.route("/notes", methods=["GET"])
@@ -424,7 +518,8 @@ def generate():
         else:
             out = services.generate_from_confirmed(
                 _financials_path(cin, fy), fy, cin, _memory(cin), db,
-                report_docx=_report_docx(cin, fy))
+                report_docx=_report_docx(cin, fy),
+                overrides=_sheet_config(cin, fy))
             mode = "forward from confirmed mappings"
         with open(os.path.join(_filing_dir(cin, fy), "generated.xml"), "wb") as fh:
             fh.write(out["xml"])

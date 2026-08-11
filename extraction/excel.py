@@ -175,19 +175,40 @@ def extract_sheet(ws, document: str, section: str) -> list:
     return items
 
 
-def extract_statements(xlsx_path: str) -> ExtractionResult:
-    """Extract BS/PL/CFS from a financial-statement workbook."""
+def extract_statements(xlsx_path: str, overrides=None) -> ExtractionResult:
+    """Extract BS/PL/CFS from a financial-statement workbook.
+
+    overrides = {"BS": {"sheet": <title|None>, "scale": 1|1000|100000}, ...} —
+    the sheet the CS picked for that section (None = section not in this
+    workbook, skip it) and the presentation scale its figures are in. Every
+    extracted CY/PY figure of that section is multiplied to absolute rupees;
+    source cells are untouched. Without overrides: today's behaviour — first
+    alias-matching sheet per section, scale 1 (never multiply unasked)."""
     import os
+    overrides = overrides or {}
     document = os.path.basename(xlsx_path)
     wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
     line_items, sections_found = [], {}
     try:
         for ws in wb.worksheets:
             section = _section_for_sheet(ws.title)
-            if section is None or section in sections_found:
+            if section is None:
+                continue
+            pick = overrides.get(section)
+            if pick is not None:
+                if ws.title != pick.get("sheet"):
+                    continue                           # CS picked another / none
+            elif section in sections_found:
                 continue                               # one sheet per section
             items = extract_sheet(ws, document, section)
             if items:
+                scale = int((pick or {}).get("scale") or 1)
+                if scale != 1:
+                    for li in items:
+                        if li.cy_value is not None:
+                            li.cy_value *= scale
+                        if li.py_value is not None:
+                            li.py_value *= scale
                 sections_found[section] = ws.title
                 line_items.extend(items)
     finally:
@@ -211,6 +232,20 @@ _SCALE_PHRASES = [
 ]
 
 
+def sheet_scale_hint(ws):
+    """Declared presentation scale in one sheet's top rows, or None."""
+    for r in range(1, 13):
+        for c in range(1, 11):
+            v = ws.cell(r, c).value
+            if not isinstance(v, str):
+                continue
+            low = v.lower()
+            for phrase, factor in _SCALE_PHRASES:
+                if phrase in low:
+                    return {"phrase": v.strip(), "factor": factor}
+    return None
+
+
 def detect_scale_hint(xlsx_path: str):
     """Scan statement headers for a declared presentation scale. Returns
     {"phrase": <as written>, "factor": <int>} when the figures are declared in
@@ -221,15 +256,40 @@ def detect_scale_hint(xlsx_path: str):
         for ws in wb.worksheets:
             if _section_for_sheet(ws.title) is None:
                 continue
-            for r in range(1, 13):
-                for c in range(1, 11):
-                    v = ws.cell(r, c).value
-                    if not isinstance(v, str):
-                        continue
-                    low = v.lower()
-                    for phrase, factor in _SCALE_PHRASES:
-                        if phrase in low:
-                            return {"phrase": v.strip(), "factor": factor}
+            hint = sheet_scale_hint(ws)
+            if hint:
+                return hint
     finally:
         wb.close()
     return None
+
+
+def section_sheet_candidates(xlsx_path: str) -> dict:
+    """Every sheet that could BE each statement, for the CS to choose from.
+
+    Same title detection as extraction, but it keeps ALL matches instead of the
+    first: real workbooks carry the same statement twice at different scales
+    ("Balance Sheet In Lakh" and "Balance Sheet"). Note-schedule sheets match
+    the same aliases ("Note PL") but are never a primary statement — they are
+    read by extraction/notes.py — so they are excluded here.
+
+    {"BS": [{"sheet", "factor", "phrase", "years"}, ...], "PL": [...], "CFS": [...]}
+    factor/phrase are the sheet's own declared scale (None when undeclared);
+    years are the 4-digit years in its column headers, newest first."""
+    out = {"BS": [], "PL": [], "CFS": []}
+    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    try:
+        for ws in wb.worksheets:
+            section = _section_for_sheet(ws.title)
+            if section is None or {"note", "notes"} & set(
+                    normalize_label(ws.title).split()):
+                continue
+            hint = sheet_scale_hint(ws) or {}
+            header_row, _ = _find_header_row(ws)
+            years = sorted({y for _, y in _year_columns(ws, header_row)},
+                           reverse=True) if header_row else []
+            out[section].append({"sheet": ws.title, "factor": hint.get("factor"),
+                                 "phrase": hint.get("phrase"), "years": years})
+    finally:
+        wb.close()
+    return out

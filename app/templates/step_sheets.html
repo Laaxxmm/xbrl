@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Choose sheets{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Which sheet is which statement?</h1>
+  <p class="lead">This workbook has more than one sheet that could be a statement,
+  or sheets that declare different scales. Pick the sheet we should read for each
+  statement and tell us what its figures are in — XBRL is filed in
+  <strong>absolute rupees</strong>, so we convert them for you. Your source file is
+  never changed.</p>
+
+  <details class="help" open>
+    <summary>What to do here</summary>
+    <ol>
+      <li>For each statement, choose the sheet for <strong>this</strong> financial year (the year headings are shown).</li>
+      <li>Set the scale the sheet's figures are in — we pre-select what the sheet declares, but you decide.</li>
+      <li>If the workbook has no usable cash-flow statement, choose <em>Not present in this workbook</em>.</li>
+    </ol>
+  </details>
+
+  {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
+
+  <form method="post" action="{{ url_for('wizard.sheets') }}">
+    {% set scale_labels = dict(scales) %}
+    {% for sec in sections %}
+      {% set cands = candidates[sec] %}
+      {% set picked = config[sec] %}
+      <div class="card" style="margin:0 0 14px;box-shadow:none">
+        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+          <strong style="font-size:15px">{{ titles[sec] }}</strong>
+          {% if sec == 'CFS' %}<span class="badge" style="background:#eef1f5;color:var(--muted)">Optional</span>
+          {% else %}<span class="badge amber">Required</span>{% endif %}
+        </div>
+        {% if cands %}
+          <label for="sheet_{{ sec }}">Sheet to read</label>
+          <select id="sheet_{{ sec }}" name="sheet_{{ sec }}">
+            {% for c in cands %}
+              <option value="{{ c.sheet }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
+                {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}
+              </option>
+            {% endfor %}
+            {% if sec == 'CFS' %}
+              <option value="" {% if not picked.sheet %}selected{% endif %}>Not present in this workbook</option>
+            {% endif %}
+          </select>
+          <label for="scale_{{ sec }}">Figures on that sheet are in</label>
+          <select id="scale_{{ sec }}" name="scale_{{ sec }}">
+            {% for value, label in scales %}
+              <option value="{{ value }}" {% if value == picked.scale %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <p class="hint">Anything other than “Rupees (as-is)” multiplies every
+          figure on this sheet up to full rupees before tagging.</p>
+        {% else %}
+          <p class="hint">No sheet in this workbook looks like the {{ titles[sec] }}.
+          {% if sec == 'CFS' %}It will be reported as not filed.
+          {% else %}Check your upload — the statement can't be tagged without it.{% endif %}</p>
+        {% endif %}
+      </div>
+    {% endfor %}
+
+    <p style="margin-top:6px"><button class="btn" type="submit">Continue →</button></p>
+  </form>
+</div>
+{% endblock %}

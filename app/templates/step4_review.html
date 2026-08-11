@@ -60,7 +60,14 @@
   {% endif %}
 {% endif %}
 
-{% if scale_hint %}
+{% if applied_scales %}
+<div class="card" style="border-left:4px solid var(--green)">
+  <strong>✓ Figures converted to absolute rupees:</strong>
+  {% for title, factor in applied_scales %}{{ title }} ×{{ '%i'|format(factor) }}{% if not loop.last %}, {% endif %}{% endfor %}.
+  The figures below — and the filing — are in full rupees; your workbook is unchanged.
+  <a class="link" href="{{ url_for('wizard.sheets') }}">Change sheets or scale</a>
+</div>
+{% elif scale_hint %}
 <div class="card" style="border-left:4px solid var(--amber)">
   <strong>⚠ Check your figures' scale.</strong>
   Your workbook header says <em>“{{ scale_hint.phrase }}”</em>. XBRL is filed in
