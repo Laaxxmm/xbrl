@@ -113,12 +113,27 @@ class Classifier:
             },
         }
 
+    # consecutive API failures before the run drops to the offline top-1
+    # matcher (same behaviour as no-key mode: retrieval #1, amber for review)
+    _BREAKER_LIMIT = 3
+
     def _invoke(self, prompt: str, n: int):
         """Returns a dict (schema-enforced tool output from the API) or a str
         (the offline decide_fn seam, parsed leniently)."""
         if self._decide_fn is not None:
             return self._decide_fn(prompt)
-        return self._invoke_api(prompt, n)
+        if getattr(self, "_api_dead", False):
+            return '{"choice": 0}'                 # circuit open: offline top-1
+        try:
+            out = self._invoke_api(prompt, n)
+        except Exception:
+            fails = getattr(self, "_api_fails", 0) + 1
+            self._api_fails = fails
+            if fails >= self._BREAKER_LIMIT:
+                self._api_dead = True              # stop burning 40s per label
+            raise
+        self._api_fails = 0
+        return out
 
     def _invoke_api(self, prompt: str, n: int) -> dict:
         if self._client is None:
