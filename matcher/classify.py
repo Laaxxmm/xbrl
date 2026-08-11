@@ -123,7 +123,10 @@ class Classifier:
     def _invoke_api(self, prompt: str, n: int) -> dict:
         if self._client is None:
             import anthropic  # lazy: module imports without the SDK installed
-            self._client = anthropic.Anthropic()
+            # bounded per-call: one hung/rate-limited call must stall a filing
+            # by seconds, not minutes — on failure the caller falls back to
+            # red/amber for the human (fail closed), so cutting off is safe
+            self._client = anthropic.Anthropic(timeout=20.0, max_retries=1)
         tool = self._choice_tool(n)
         msg = self._client.messages.create(
             model=self.model,
@@ -183,7 +186,12 @@ class Classifier:
         attempts = 0
         for _ in range(self.max_retries + 1):
             attempts += 1
-            out = self._invoke(prompt, n)
+            try:
+                out = self._invoke(prompt, n)
+            except Exception:                      # timeout/rate-limit/network:
+                out = ""                           # count as no decision (red
+                continue                           # for the human), never crash
+                                                   # the whole filing run
             if isinstance(out, dict):              # schema-enforced tool output
                 raw = json.dumps(out)
                 idx, ok = (self._validate_choice(out["choice"], n)
