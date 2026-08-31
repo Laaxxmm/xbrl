@@ -1,0 +1,25 @@
+[Unit]
+Description=XBRL CS Filing Tool (Gunicorn)
+After=network.target
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/home/z/my-project/xbrl
+EnvironmentFile=/home/z/my-project/xbrl/.env
+ExecStart=/home/z/my-project/xbrl/venv/bin/gunicorn \
+    -c /home/z/my-project/xbrl/gunicorn.conf.py \
+    'app:create_app()'
+Restart=on-failure
+RestartSec=5
+
+# File descriptor limits
+LimitNOFILE=65535
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

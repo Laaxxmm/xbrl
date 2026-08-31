@@ -53,15 +53,27 @@
 </head>
 <body>
   <header>
-    <div class="wrap" style="padding:0;max-width:1040px">
-      <strong>AOC-4 XBRL — Company Secretary Tool</strong>
-      {% set labels = ['Start','Upload','Process','Review','Generate','File'] %}
-      <ul class="steps">
-        {% for i in range(1,7) %}
-          <li class="{% if step==i %}active{% elif step>i %}done{% endif %}">
-            {{ i }}. {{ labels[i-1] }}</li>
-        {% endfor %}
-      </ul>
+    <div class="wrap" style="padding:0;max-width:1040px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <a href="{{ url_for('wizard.dashboard') }}" class="link" style="font-weight:700;font-size:inherit;color:inherit;text-decoration:none">AOC-4 XBRL — Company Secretary Tool</a>
+        {% if step is defined %}
+        {% set labels = ['Start','Upload','Extract','Process','Review','Generate','File'] %}
+        <ul class="steps">
+          {% for i in range(1,8) %}
+            <li class="{% if step==i %}active{% elif step>i %}done{% endif %}">
+              {{ i }}. {{ labels[i-1] }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+      </div>
+      {% if current_user and current_user.is_authenticated %}
+      <div style="font-size:13px;color:var(--muted);white-space:nowrap">
+        {{ current_user.firm_name }} · {{ current_user.username }}
+        <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;margin-left:10px">
+          <button type="submit" class="btn secondary" style="padding:4px 10px;font-size:12px">Sign out</button>
+        </form>
+      </div>
+      {% endif %}
     </div>
   </header>
   <main class="wrap">

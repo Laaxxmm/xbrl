@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Version History{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Version History</h1>
+  <p class="muted">{{ cin }} · {{ fy }}</p>
+  <a class="btn secondary" href="{{ url_for('wizard.review') }}">Back to review</a>
+</div>
+
+{% if current_exists %}
+<div class="card">
+  <h2>Current version</h2>
+  <p>generated.xml — the latest generated filing.</p>
+  <a class="btn" href="{{ url_for('wizard.download_version', version='current') }}">Download current</a>
+</div>
+{% endif %}
+
+{% if versions %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table>
+    <thead>
+      <tr>
+        <th>Version</th>
+        <th>Timestamp</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for v in versions %}
+      <tr>
+        <td>v{{ v.version }}</td>
+        <td style="font-size:12px;white-space:nowrap">{{ v.timestamp[:19] if v.timestamp else '—' }}</td>
+        <td>
+          <a class="link" href="{{ url_for('wizard.download_version', version=v.version) }}">Download</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card">
+  <p class="muted">No previous versions. Generate a new XML to create version history.</p>
+</div>
+{% endif %}
+{% endblock %}

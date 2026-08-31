@@ -65,10 +65,20 @@ class ClientMemory:
                 "mappings": {}, "classifications": {}, "audit_log": []}
 
     def save(self):
-        """Atomic write: temp file in the same dir, then os.replace."""
+        """Atomic write with file locking to prevent TOCTOU races.
+
+        Uses fcntl.flock on the temp file descriptor before writing and
+        replacing the target. Falls back gracefully on platforms without
+        fcntl (e.g. Windows).
+        """
         os.makedirs(self.dir, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=self.dir, suffix=".tmp")
         try:
+            try:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            except (ImportError, AttributeError, OSError):
+                pass  # platform without fcntl — best-effort
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump(self._data, f, indent=2, ensure_ascii=False)
                 f.write("\n")

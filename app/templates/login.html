@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% if register %}Register{% else %}Login{% endif %} — CS Tool</title>
+  <style>
+    :root{--bg:#f6f7f9;--card:#fff;--line:#e3e6ea;--ink:#1a2230;--muted:#6b7280;
+          --green:#1a7f37;--green-bg:#e7f5ec;--amber:#9a6700;--amber-bg:#fff5e0;
+          --red:#b42318;--red-bg:#fdecea;--accent:#2456c7;}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);
+         font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif}
+    .wrap{max-width:420px;margin:80px auto;padding:24px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:10px;
+          padding:28px 24px}
+    h1{font-size:20px;margin:0 0 4px}
+    .subtitle{color:var(--muted);font-size:13px;margin:0 0 20px}
+    label{display:block;font-weight:600;margin:14px 0 4px}
+    input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;font:inherit}
+    .btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:7px;
+         padding:9px 18px;font:600 14px inherit;cursor:pointer;text-decoration:none}
+    .btn.full{width:100%;text-align:center;margin-top:6px}
+    .err{color:var(--red);background:var(--red-bg);
+         border:1px solid #f3c0bb;border-radius:7px;padding:8px 12px;margin:6px 0}
+    .ok{color:var(--green);background:var(--green-bg);
+         border:1px solid #b4e2ca;border-radius:7px;padding:8px 12px;margin:6px 0}
+    .switch{margin-top:18px;text-align:center;font-size:13px;color:var(--muted)}
+    a{color:var(--accent);text-decoration:none;font-weight:600}
+    .brand{text-align:center;margin-bottom:20px}
+    .brand strong{font-size:16px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="brand"><strong>AOC-4 XBRL — Company Secretary Tool</strong></div>
+      <h1>{% if register %}Create account{% else %}Sign in{% endif %}</h1>
+      <p class="subtitle">{% if register %}Register your firm to start filing.{% else %}Enter your credentials to continue.{% endif %}</p>
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+          <div class="{% if cat == 'error' %}err{% else %}ok{% endif %}">{{ msg }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% if register %}
+      <form method="post" action="{{ url_for('auth.register') }}">
+        <label>Username</label>
+        <input name="username" required value="{{ (form.username if form) or '' }}" autocomplete="username">
+        <label>Email</label>
+        <input name="email" type="email" required value="{{ (form.email if form) or '' }}" autocomplete="email">
+        <label>Firm name</label>
+        <input name="firm_name" required value="{{ (form.firm_name if form) or '' }}">
+        <label>Password</label>
+        <input name="password" type="password" required autocomplete="new-password">
+        <label>Confirm password</label>
+        <input name="confirm_password" type="password" required autocomplete="new-password">
+        <button class="btn full" type="submit">Create account</button>
+      </form>
+      <div class="switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></div>
+      {% else %}
+      <form method="post" action="{{ url_for('auth.login') }}">
+        <label>Username</label>
+        <input name="username" required autocomplete="username" autofocus>
+        <label>Password</label>
+        <input name="password" type="password" required autocomplete="current-password">
+        <button class="btn full" type="submit">Sign in</button>
+      </form>
+      <div class="switch">New firm? <a href="{{ url_for('auth.register') }}">Create an account</a></div>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Review & confirm{% endblock %}
+{% block title %}Review &amp; confirm{% endblock %}
 {% block body %}
 
 <div class="toolbar">
-  <a class="link" href="{{ url_for('wizard.upload') }}">← Back</a>
+  <a class="link" href="{{ url_for('wizard.process') }}">← Back</a>
   <strong>Review &amp; confirm</strong>
   <span class="muted">{{ confirmed }} of {{ total }} confirmed</span>
   {% if reused %}<span class="badge green" title="Mappings carried from this client's last filing">↻ {{ reused }} reused</span>{% endif %}
@@ -16,10 +16,21 @@
   <a class="link" href="{{ url_for('wizard.generate') }}">Generate →</a>
 </div>
 
+{# Flash messages (C6) #}
+{% with messages = get_flashed_messages() %}
+{% if messages %}
+{% for msg in messages %}
+<div class="card" style="border-left:4px solid var(--green);padding:10px 20px">
+  <span style="color:var(--green);font-weight:600">✓</span> {{ msg }}
+</div>
+{% endfor %}
+{% endif %}
+{% endwith %}
+
 {% if scale_hint %}
 <div class="card" style="border-left:4px solid var(--amber)">
   <strong>⚠ Check your figures' scale.</strong>
-  Your workbook header says <em>“{{ scale_hint.phrase }}”</em>. XBRL is filed in
+  Your workbook header says <em>"{{ scale_hint.phrase }}"</em>. XBRL is filed in
   <strong>absolute rupees</strong>. Make sure the figures below are already in
   full rupees — if they are actually in {{ '%i'|format(scale_hint.factor) }}s,
   the filing would be off by that multiple. The values are filed exactly as shown.
@@ -34,6 +45,33 @@
   so proposals are the closest search result and most rows show as amber. With the
   key set, similar items are auto-resolved to green and you confirm far fewer.{% endif %}
   </p>
+</div>
+
+{# C6: Bulk-confirm all greens #}
+{% set green_unconfirmed = [] %}
+{% for r in sections|map('last')|sum(start=[]) %}
+  {% if r.confidence == 'green' and not r.confirmed_element and r.proposed_element %}
+    {% if green_unconfirmed.append(r) %}{% endif %}
+  {% endif %}
+{% endfor %}
+{% if green_unconfirmed %}
+<div class="card" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+  <form method="post" action="{{ url_for('wizard.confirm_greens') }}" style="margin:0">
+    <button class="btn secondary" type="submit">
+      ✓ Confirm all green items ({{ green_unconfirmed|length }})
+    </button>
+  </form>
+  <span class="muted">Auto-confirms every green-confidence row's proposed element.</span>
+</div>
+{% endif %}
+
+{# C2: Alpine.js expand/collapse toggle for green rows #}
+<div x-data class="card" style="padding:8px 20px;display:flex;align-items:center;gap:12px">
+  <button class="btn secondary" style="padding:4px 12px;font-size:12px"
+          @click="$store.review.greensExpanded = !$store.review.greensExpanded"
+          x-text="$store.review.greensExpanded ? 'Collapse all greens' : 'Show all greens'">
+   </button>
+  <span class="muted">Green rows are collapsed to save space. Expand to see full details.</span>
 </div>
 
 {% for title, scode, rows in sections %}
@@ -59,15 +97,44 @@
     <tbody>
     {% for r in rows %}
     {% set rid = "st-" ~ scode ~ "-" ~ loop.index %}
-    <tr class="{{ 'unlabelled' if r.is_unlabelled }}">
+    {% set is_green = r.confidence == 'green' %}
+    <tr class="{{ 'unlabelled' if r.is_unlabelled }}"
+        {# C2: always show red/amber fully; show green collapsed unless expanded or confirmed #}
+        x-data
+        x-show="{{ 'true' if not is_green else ('$store.review.greensExpanded || ' ~ ('true' if r.confirmed_element else 'false')) }}">
       <td>
         {{ r.label }}{% if r.from_memory %} <span class="badge green" title="Carried from this client's last filing">↻ reused</span>{% endif %}
-        <div class="src">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
+        {# C4: source cell tooltip #}
+        <div class="src" title="Source: {{ r.source }}{% if xlsx_name %} in {{ xlsx_name }}{% endif %}">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
         {% if r.hint %}<div class="hint">{{ r.hint }}</div>{% endif %}
+        {# C3: sanity flags (legacy) #}
+        {% if r.sanity_flags %}{% for f in r.sanity_flags %}<div class="flag">{{ f }}</div>{% endfor %}{% endif %}
+        {# C3: value sanity checks (new) #}
+        {% if sanity_by_label is defined %}
+          {% for sc in sanity_by_label.get(r.label, []) %}
+          <div class="flag" title="{{ sc.check_type }}">⚠ {{ sc.message }}</div>
+          {% endfor %}
+        {% endif %}
+        {# C7: last year's element for from_memory rows #}
+        {% if r.last_year_element %}
+        <div class="hint" style="color:var(--green)">Last year: {{ r.last_year_element }}</div>
+        {% endif %}
       </td>
-      <td class="num">{{ r.cy_value or '' }}</td>
-      <td class="num">{{ r.py_value or '' }}</td>
-      <td>
+      {# C2: hide value and element columns for collapsed green rows #}
+      <td class="num" x-show="{{ 'true' if not is_green else ('$store.review.greensExpanded || ' ~ ('true' if r.confirmed_element else 'false')) }}"
+          title="Source: {{ r.source }}{% if xlsx_name %} in {{ xlsx_name }}{% endif %}">
+        {{ r.cy_value or '' }}
+        {# C4: zoom icon (disabled, for future source Excel opening) #}
+        <button class="btn secondary" disabled style="padding:1px 4px;font-size:10px;margin-left:4px;vertical-align:middle;cursor:not-allowed;opacity:0.5"
+                title="Source: {{ r.source }}{% if xlsx_name %} in {{ xlsx_name }}{% endif %}">🔍</button>
+      </td>
+      <td class="num" x-show="{{ 'true' if not is_green else ('$store.review.greensExpanded || ' ~ ('true' if r.confirmed_element else 'false')) }}"
+          title="Source: {{ r.source }}{% if xlsx_name %} in {{ xlsx_name }}{% endif %}">
+        {{ r.py_value or '' }}
+        <button class="btn secondary" disabled style="padding:1px 4px;font-size:10px;margin-left:4px;vertical-align:middle;cursor:not-allowed;opacity:0.5"
+                title="Source: {{ r.source }}{% if xlsx_name %} in {{ xlsx_name }}{% endif %}">🔍</button>
+      </td>
+      <td x-show="{{ 'true' if not is_green else ('$store.review.greensExpanded || ' ~ ('true' if r.confirmed_element else 'false')) }}">
         {% if r.candidates %}
         <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
               hx-swap="innerHTML">
@@ -99,11 +166,24 @@
           <input type="hidden" name="confidence" value="{{ r.confidence }}">
           <div id="sr-{{ rid }}"></div>
         </details>
+        {# C7: mapping change indicator #}
+        {% if r.mapping_changed %}
+        <div style="margin-top:4px;padding:3px 8px;background:var(--amber-bg);border-radius:5px;font-size:11px">
+          Changed from <strong>{{ r.mapping_changed.old }}</strong>
+          to <strong>{{ r.mapping_changed.new }}</strong>
+        </div>
+        {% endif %}
       </td>
       <td><span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span></td>
       <td id="{{ rid }}">
         {% if r.confirmed_element %}
           <span class="badge green">✓ {{ r.confirmed_element }}</span>
+          {# C5: undo confirmation link #}
+          <form method="post" action="{{ url_for('wizard.unconfirm') }}" style="display:inline;margin-left:4px">
+            <input type="hidden" name="label" value="{{ r.label }}">
+            <button type="submit" class="btn secondary" style="padding:2px 6px;font-size:11px"
+                    title="Remove this confirmation">✕ remove</button>
+          </form>
         {% endif %}
       </td>
     </tr>
@@ -113,9 +193,68 @@
 </div>
 {% endfor %}
 
+{# C8: Pre-generation summary checklist #}
+<div x-data="{ check: null }"
+     x-init="
+  fetch('{{ url_for('wizard.pre_gen_check') }}')
+    .then(r => r.json())
+    .then(d => check = d)
+    .catch(() => {})"
+     class="card" style="border-left:4px solid var(--accent)">
+  <strong>Pre-generation checklist</strong>
+  <template x-if="check">
+    <div style="margin-top:8px">
+      <p style="margin:4px 0">
+        <template x-if="check.unconfirmed === 0">
+          <span><strong>✓</strong> <span x-text="check.confirmed + '/' + check.total"></span> items confirmed</span>
+        </template>
+        <template x-if="check.unconfirmed > 0">
+          <span><strong>⚠</strong> <span x-text="check.confirmed + '/' + check.total"></span> items confirmed, <span x-text="check.unconfirmed"></span> still need your decision</span>
+        </template>
+      </p>
+      <p style="margin:4px 0">
+        <template x-if="check.mandatory_missing.length === 0">
+          <span><strong>✓</strong> All mandatory elements covered</span>
+        </template>
+        <template x-if="check.mandatory_missing.length > 0">
+          <span><strong>⚠</strong> Mandatory elements missing: <span x-text="check.mandatory_missing.join(', ')"></span></span>
+        </template>
+      </p>
+      <p style="margin:4px 0">
+        <template x-if="check.calc_issues.length === 0">
+          <span><strong>✓</strong> No calculation rollup issues</span>
+        </template>
+        <template x-if="check.calc_issues.length > 0">
+          <span><strong>⚠</strong> Calc issues: <span x-text="check.calc_issues.join('; ')"></span></span>
+        </template>
+      </p>
+      <div style="margin-top:12px">
+        <a class="btn"
+           :style="!check.ready ? 'opacity:0.5;pointer-events:none' : ''"
+           :title="check.red_unconfirmed > 0 ? check.red_unconfirmed + ' red items still need confirmation' : ''"
+           href="{{ url_for('wizard.generate') }}">
+          Generate XBRL →
+        </a>
+        <span x-show="!check.ready && check.red_unconfirmed > 0" class="muted" style="margin-left:8px;font-size:12px">
+          Resolve all red items first
+        </span>
+      </div>
+    </div>
+  </template>
+</div>
+
 <div class="card">
-  <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
+  <a class="btn secondary" href="{{ url_for('wizard.process') }}">← Back to process</a>
   <a class="btn secondary" href="{{ url_for('wizard.classify') }}">Classify note schedules →</a>
   <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
 </div>
+
+{# C2: Alpine.js store for green row expansion state #}
+<script>
+document.addEventListener('alpine:init', () => {
+  Alpine.store('review', {
+    greensExpanded: false
+  });
+});
+</script>
 {% endblock %}

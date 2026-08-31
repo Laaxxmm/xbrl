@@ -17,3 +17,5 @@ data/clients/**/filings/**/generated.xml
 data/clients/
 data/golden/
 legacy/
+logs/
+data/backups/

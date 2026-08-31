@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Filing Dashboard{% endblock %}
+{% block body %}
+<div class="card">
+  <h1>Filing Dashboard</h1>
+  <p class="muted">All filings for your firm, most recent first.</p>
+  <a class="btn" href="{{ url_for('wizard.index') }}">Start new filing</a>
+</div>
+
+{% if filings %}
+<div class="card" style="padding:0;overflow:hidden">
+  <table>
+    <thead>
+      <tr>
+        <th>Company</th>
+        <th>CIN</th>
+        <th>FY</th>
+        <th>Status</th>
+        <th>Last updated</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in filings %}
+      <tr>
+        <td>{{ f.company_name or '—' }}</td>
+        <td style="font-size:12px;font-family:monospace">{{ f.cin }}</td>
+        <td>{{ f.fy }}</td>
+        <td>
+          {% if f.is_filed %}
+          <span class="badge green">Filed</span>
+          {% elif f.status == 'has_errors' %}
+          <span class="badge red">{{ f.status_label }}</span>
+          {% elif f.status == 'started' %}
+          <span class="badge amber">{{ f.status_label }}</span>
+          {% else %}
+          <span class="badge" style="background:#eef1f5;color:var(--ink)">{{ f.status_label }}</span>
+          {% endif %}
+          <span style="font-size:11px;color:var(--muted)">{{ f.step_label }}</span>
+        </td>
+        <td style="font-size:12px;white-space:nowrap">{{ f.created[:16] if f.created else '—' }}</td>
+        <td>
+          {% if f.is_filed %}
+            <a class="link" href="{{ url_for('wizard.versions') }}" style="margin-right:8px">Versions</a>
+          {% else %}
+            <a class="link" href="{{ url_for('wizard.index') }}" onclick="sessionStorage.setItem('resume_cin','{{ f.cin }}');sessionStorage.setItem('resume_fy','{{ f.fy }}')" style="margin-right:8px">Resume</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card">
+  <p class="muted">No filings yet. <a class="link" href="{{ url_for('wizard.index') }}">Start your first filing</a>.</p>
+</div>
+{% endif %}
+{% endblock %}

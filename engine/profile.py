@@ -329,22 +329,46 @@ def textblock_facts(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS,
 def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     """Build typed-dimension contexts + facts for the directors, KMP and
     auditor groups (one typed context per entity, indexed 1..N), from the
-    profile's `directors` / `auditors` lists. Returns (contexts, facts)."""
-    period = ("duration", rp.cy_start, rp.cy_end)
+    profile's `directors` / `auditors` lists. Returns (contexts, facts).
+    When a group mixes instant and duration elements, separate contexts are
+    generated per period type so the period-type guard passes. Monetary
+    values are rounded to the filing's '000."""
+    periods = {
+        "duration": ("duration", rp.cy_start, rp.cy_end),
+        "instant": ("instant", rp.cy_end),
+    }
     contexts, facts = [], []
     for g in load_dimensional_groups(fields_path, db):
-        axis_qname = db.element(g["axis"])["qname"]   # resolve prefix from DB
+        axis_qname = db.element(g["axis"])["qname"]
         entities = profile.get(g["source"], [])
         for i, entity in enumerate(entities, start=1):
-            ctx = generate_typed_dim_contexts(
-                db, axis_qname, "D_CY", period,
-                profile.get("cin", ""), values=[str(i)])[0]
-            entity_facts = [f for m in g["fields"]
-                            if (f := _fact_for(m, entity.get(m["field"]), db,
-                                               ctx.id)) is not None]
-            if entity_facts:
-                contexts.append(ctx)
-                facts.extend(entity_facts)
+            # Group fields by their element's period type
+            by_period = {}
+            for m in g["fields"]:
+                e = db.element(m["element"])
+                pt = e["period_type"]
+                by_period.setdefault(pt, []).append(m)
+            for pt, fields in by_period.items():
+                per = periods[pt]
+                suffix = "I_CY" if pt == "instant" else "D_CY"
+                ctx = generate_typed_dim_contexts(
+                    db, axis_qname, suffix, per,
+                    profile.get("cin", ""), values=[str(i)])[0]
+                entity_facts = []
+                for m in fields:
+                    val = entity.get(m["field"])
+                    if val is None or val == "":
+                        continue
+                    e = db.element(m["element"])
+                    unit_id, decimals = derive_unit(e["data_type"])
+                    if e["data_type"] == "monetaryItemType":
+                        val = _round_thousands(val)
+                    entity_facts.append(Fact(
+                        element=m["element"], context_id=ctx.id,
+                        value=str(val), unit_id=unit_id, decimals=decimals))
+                if entity_facts:
+                    contexts.append(ctx)
+                    facts.extend(entity_facts)
     return contexts, facts
 
 
@@ -568,4 +592,161 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
                         period=period_for[e["period_type"]],
                         dims=(ExplicitDim(axis=axis_q, member=me["qname"]),))
                 facts.append(f)
+    return list(contexts.values()), facts
+
+
+def eps_facts(profile: dict, db, xlsx_path: str = None) -> list:
+    """Earnings per share: basic and diluted. Values come from profile or
+    extraction from the workbook. Emits under D_CY (duration). If a value is
+    not available, the fact is emitted as nil."""
+    facts = []
+    vals = (profile or {}).get("eps", {})
+    basic = vals.get("basic")
+    diluted = vals.get("diluted")
+    # Extract from workbook if not in profile
+    if basic is None and xlsx_path:
+        from extraction.notes import extract_eps as _extract_eps
+        eps_note = _extract_eps(xlsx_path)
+        if eps_note:
+            basic = eps_note.basic
+            diluted = eps_note.diluted
+    for local_name, val in [("BasicEarningPerEquityShare", basic),
+                             ("DilutedEarningsPerEquityShare", diluted)]:
+        e = db.element(local_name)
+        if e is None:
+            continue
+        unit_id, decimals = derive_unit(e["data_type"])
+        if val is not None:
+            facts.append(Fact(element=local_name, context_id="D_CY",
+                              value=str(val), unit_id=unit_id, decimals=decimals))
+        else:
+            facts.append(Fact(element=local_name, context_id="D_CY",
+                              is_nil=True))
+    return facts
+
+
+def related_party_transaction_facts(profile: dict, db, rp,
+                                     fields_path: str = DEFAULT_FIELDS):
+    """Related-party transaction amounts: for each transaction in
+    profile['related_party_transactions'], emit the appropriate element
+    under CategoriesOfRelatedPartiesAxis (typed dimension with party name).
+    The element is chosen based on the transaction nature; if none matches,
+    it falls back to the generic purchase/sale/service elements.
+    Returns (contexts, facts)."""
+    from engine.contexts import TypedDim
+    txns = (profile or {}).get("related_party_transactions", [])
+    if not txns:
+        return [], []
+    # Element lookup from taxonomy DB: map nature keywords to elements
+    nature_map = [
+        ("purchase", "PurchasesOfGoodsRelatedPartyTransactions"),
+        ("sale", "RevenueFromSaleOfGoodsRelatedPartyTransactions"),
+        ("service receiv", "ServicesReceivedRelatedPartyTransactions"),
+        ("service rend", "RevenueFromRenderingOfServicesRelatedPartyTransactions"),
+        ("lease lessor", "LeasesAsLessorRelatedPartyTransactions"),
+        ("lease lessee", "LeasesAsLesseeRelatedPartyTransactions"),
+        ("advance given", "AdvancesGivenDuringYearRelatedPartyTransactions"),
+        ("advance taken", "AdvancesTakenDuringYearRelatedPartyTransactions"),
+        ("interest paid", "InterestPaidDuringYearRelatedPartyTransactions"),
+        ("interest received", "InterestReceivedDuringYearRelatedPartyTransactions"),
+    ]
+    # Validate the nature_map elements exist in DB
+    valid_map = []
+    for kw, el_name in nature_map:
+        if db.element(el_name) is not None:
+            valid_map.append((kw, el_name))
+    axis_local = "CategoriesOfRelatedPartiesAxis"
+    axis_e = db.element(axis_local)
+    if axis_e is None:
+        raise LookupError(f"axis {axis_local!r} not in taxonomy.db")
+    domain_local = axis_e.get("typed_domain_ref")
+    if not domain_local:
+        raise LookupError(f"axis {axis_local!r} has no typed_domain_ref")
+    domain = db.typed_domain(domain_local)
+    if domain is None:
+        raise LookupError(f"typed domain {domain_local!r} not in taxonomy.db")
+    period = ("duration", rp.cy_start, rp.cy_end)
+    unit_id, decimals = derive_unit("monetaryItemType")
+    contexts, facts = {}, []
+    for i, txn in enumerate(txns, start=1):
+        party_name = txn.get("party_name", "")
+        nature = (txn.get("nature") or "").lower()
+        amount_cy = txn.get("amount_cy")
+        amount_py = txn.get("amount_py")
+        if amount_cy is None and amount_py is None:
+            continue
+        # Find the best matching element for this transaction nature
+        el_name = "OtherRelatedPartyTransactionsExpense"
+        if db.element(el_name) is None:
+            el_name = None
+        for kw, candidate in valid_map:
+            if kw in nature:
+                el_name = candidate
+                break
+        if el_name is None:
+            continue
+        # Build typed context for this party
+        cid = f"RPT_{domain_local}_{axis_local}_{party_name.replace(' ', '')}_D_CY"
+        if cid not in contexts:
+            contexts[cid] = Context(
+                id=cid, entity_cin=profile.get("cin", ""),
+                period=period,
+                dims=(TypedDim(axis=axis_e["qname"], domain=domain["qname"],
+                                value=party_name),))
+        if amount_cy is not None:
+            v = _round_thousands(amount_cy)
+            facts.append(Fact(element=el_name, context_id=cid,
+                              value=str(v), unit_id=unit_id, decimals=decimals))
+    return list(contexts.values()), facts
+
+
+def movement_facts(profile: dict, db, rp, xlsx_path: str = None,
+                   fields_path: str = DEFAULT_FIELDS):
+    """Prior-year (I_PPY) movement comparatives for PPE, share capital,
+    reserves. Emits opening balance facts at I_PPY context when the data
+    is available in extracted notes. Controlled by
+    profile['emit_fy2_movements'] (defaults to false from profile_fields)."""
+    with open(fields_path, encoding="utf-8") as f:
+        flags = json.load(f).get("flags", {})
+    if not flags.get("emit_fy2_movements", False):
+        return [], []
+    period = ("instant", rp.ppy_end)
+    unit_id, decimals = derive_unit("monetaryItemType")
+    contexts, facts = {}, []
+    ppy_ctx = None
+
+    def _emit(cid, element, value, dims=()):
+        nonlocal ppy_ctx
+        if cid not in contexts:
+            contexts[cid] = Context(
+                id=cid, entity_cin=profile.get("cin", ""),
+                period=period, dims=dims)
+        facts.append(Fact(element=element, context_id=cid,
+                          value=str(value), unit_id=unit_id, decimals=decimals))
+
+    # PPE opening balances (prior-prior year-end)
+    if xlsx_path:
+        from extraction.notes import extract_ppe_schedule
+        from engine.namespaces import split_qname
+        CLASS = "in-gaap:ClassesOfTangibleAssetsAxis"
+        SUB = "in-gaap:SubClassesOfTangibleAssetsAxis"
+        OWNED = "in-gaap:OwnedAssetsMember"
+        for a in extract_ppe_schedule(xlsx_path):
+            if a.gross_opening is None:
+                continue
+            label = a.label
+            member_name = ppe_class_member(label, db)
+            if not member_name:
+                continue
+            me = db.element(member_name)
+            if me is None:
+                continue
+            ml = split_qname(me["qname"])[1]
+            g = _round_thousands(a.gross_opening)
+            acc = _round_thousands(a.accumulated_opening or 0)
+            owned_dims = (ExplicitDim(CLASS, me["qname"]),
+                          ExplicitDim(SUB, OWNED))
+            _emit(f"{ml}_Owned_Gross_I_PPY", "TangibleAssets", g, owned_dims)
+            _emit(f"{ml}_Owned_Acc_I_PPY", "TangibleAssets", acc, owned_dims)
+            _emit(f"{ml}_Owned_I_PPY", "TangibleAssets", g - acc, owned_dims)
     return list(contexts.values()), facts

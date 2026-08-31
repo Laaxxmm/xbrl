@@ -13,6 +13,19 @@
         permanent validator rule here so it can never recur silently.</li>
     <li>On a clean pass, proceed to upload on the MCA portal.</li>
   </ol>
-  <p><a class="btn secondary" href="{{ url_for('wizard.download') }}">Download XML again</a></p>
+  <p>
+    <a class="btn secondary" href="{{ url_for('wizard.download') }}">Download XML again</a>
+    <a class="btn secondary" href="{{ url_for('wizard.versions') }}" style="margin-left:8px">Version history</a>
+  </p>
+</div>
+
+<div class="card">
+  <h2>Archive this filing</h2>
+  <p class="muted">Once archived, no further changes can be made to this filing.
+  The generated XML will remain downloadable.</p>
+  <form method="post" action="{{ url_for('wizard.archive') }}"
+        onsubmit="return confirm('Archive this filing? This action cannot be undone.')">
+    <button type="submit" class="btn" style="background:var(--green)">Archive filing</button>
+  </form>
 </div>
 {% endblock %}

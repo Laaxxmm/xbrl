@@ -406,6 +406,45 @@ def extract_note_lines(xlsx_path: str, note_title: str) -> list:
     return []
 
 
+# ---- Re-exports from notes_pnl.py for D3/D5 compatibility ----------------
+# P&L note extractors live in extraction/notes_pnl.py but are re-exported
+# here so engine/profile.py and app/services.py can import from one place.
+
+def extract_cost_of_materials(xlsx_path: str):
+    """P&L note: cost of materials consumed breakdown. Returns
+    CostOfMaterialsNote or None."""
+    from extraction.notes_pnl import extract_cost_of_materials as _fn
+    return _fn(xlsx_path)
+
+
+def extract_employee_benefits(xlsx_path: str):
+    """P&L note: employee benefit expense breakdown. Returns
+    EmployeeBenefitExpenseNote or None."""
+    from extraction.notes_pnl import extract_employee_benefit_expense as _fn
+    return _fn(xlsx_path)
+
+
+def extract_other_expenses_note(xlsx_path: str):
+    """P&L note: other expenses breakdown. Returns
+    OtherExpensesNote or None."""
+    from extraction.notes_pnl import extract_other_expenses as _fn
+    return _fn(xlsx_path)
+
+
+def extract_finance_costs_note(xlsx_path: str):
+    """P&L note: finance costs breakdown. Returns
+    FinanceCostsNote or None."""
+    from extraction.notes_pnl import extract_finance_costs as _fn
+    return _fn(xlsx_path)
+
+
+def extract_eps(xlsx_path: str):
+    """P&L note: earnings per share (basic + diluted). Returns EPSNote
+    or None."""
+    from extraction.notes_pnl import extract_eps as _fn
+    return _fn(xlsx_path)
+
+
 # ---------------------------------------------------------------- shared
 def _scan(xlsx_path, extractor):
     """Run a per-sheet extractor over the workbook; return the first hit with

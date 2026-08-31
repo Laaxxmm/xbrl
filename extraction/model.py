@@ -60,6 +60,8 @@ class LineItem:
     py_source: Optional[SourceRef] = None
     note_ref: Optional[str] = None
     row: Optional[int] = None
+    is_structural: bool = False              # B4: subtotal/section header row
+    confidence: str = "high"                 # B6: high | medium | low
 
     @property
     def norm_label(self) -> str:

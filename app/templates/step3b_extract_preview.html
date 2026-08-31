@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Extraction preview{% endblock %}
+{% block body %}
+
+<div class="card">
+  <h1>Extraction preview</h1>
+  <p class="muted">Review what was extracted from your workbook <strong>before</strong> taxonomy
+  mapping begins. Fix any wrong values here — overrides are saved.</p>
+  <div style="display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 0">
+    <strong>{{ total_items }} items extracted from {{ sheets_count }} sheet{{ 's' if sheets_count != 1 }}</strong>
+    {% if attention_count %}
+    <span class="badge amber">{{ attention_count }} item{{ 's' if attention_count != 1 }} need attention</span>
+    {% else %}
+    <span class="badge green">All items extracted cleanly</span>
+    {% endif %}
+  </div>
+</div>
+
+{% if scale_hint %}
+<div class="card" style="border-left:4px solid var(--amber)">
+  <strong>⚠ Scale warning.</strong>
+  Your workbook header says <em>"{{ scale_hint.phrase }}"</em>. XBRL is filed in
+  <strong>absolute rupees</strong>. If the figures below are in
+  {{ '%i'|format(scale_hint.factor) }}s, they will be filed off by that multiple.
+</div>
+{% endif %}
+
+{% for title, scode, rows in sections %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  <table>
+    <thead>
+    <tr>
+      <th style="width:8%">Source</th>
+      <th style="width:34%">Label</th>
+      <th class="num" style="width:14%">Current yr</th>
+      <th class="num" style="width:14%">Prev yr</th>
+      <th style="width:8%">Type</th>
+      <th style="width:10%">Confidence</th>
+      <th style="width:12%">Issues</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for r in rows %}
+    <tr class="{% if r.confidence_level == 'red' %}" style="background:var(--red-bg)
+        {% elif r.confidence_level == 'amber' %}" style="background:var(--amber-bg)
+        {% endif %}">
+      <td class="src">{{ r.cy_source or r.py_source or '' }}</td>
+      <td>{{ r.label or '<em>unnamed</em>' }}{% if r._overridden %} <span class="badge amber">edited</span>{% endif %}</td>
+      <td class="num">
+        {% if r.cy_value is not none %}
+        <span class="inline-edit"
+              contenteditable="true"
+              data-key="{{ r.sheet }}:{{ r.row_num }}:cy_value"
+              title="Click to edit">{{ r.cy_value }}</span>
+        {% endif %}
+      </td>
+      <td class="num">
+        {% if r.py_value is not none %}
+        <span class="inline-edit"
+              contenteditable="true"
+              data-key="{{ r.sheet }}:{{ r.row_num }}:py_value"
+              title="Click to edit">{{ r.py_value }}</span>
+        {% endif %}
+      </td>
+      <td class="muted" style="font-size:11px">{{ r.row_type }}</td>
+      <td><span class="badge {{ r.confidence_level }}">{{ r.confidence_level|capitalize }}</span></td>
+      <td style="font-size:11px;color:var(--muted)">
+        {% if r.confidence_issues %}
+        {{ r.confidence_issues|join('; ') }}
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endfor %}
+
+<div class="card">
+  <form method="post" action="{{ url_for('wizard.extract_preview') }}" id="preview-form">
+    <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Re-upload</a>
+    <button class="btn" type="submit">Looks correct → Continue to mapping</button>
+  </form>
+</div>
+
+<script>
+(function(){
+  // Save inline edits on blur and collect them for the form POST
+  const overrides = {};
+  document.querySelectorAll('.inline-edit').forEach(el => {
+    el.addEventListener('blur', function(){
+      const key = this.dataset.key;
+      const val = this.textContent.trim();
+      overrides[key] = val;
+      // add hidden inputs so they POST with the form
+      let hidden = document.querySelector('input[name="ov_' + key + '"]');
+      if (!hidden) {
+        hidden = document.createElement('input');
+        hidden.type = 'hidden';
+        hidden.name = 'ov_' + key;
+        document.getElementById('preview-form').appendChild(hidden);
+      }
+      hidden.value = val;
+    });
+    // prevent Enter from creating a div inside editable span
+    el.addEventListener('keydown', function(e){
+      if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -219,6 +219,14 @@
           "element": "DescriptionOfNatureOfTransactionsWithRelatedParty"
         },
         {
+          "field": "cy_amount",
+          "element": "AmountsReceivableRelatedPartyTransactions"
+        },
+        {
+          "field": "py_amount",
+          "element": "AmountsPayableRelatedPartyTransactions"
+        },
+        {
           "field": "RemunerationForKeyManagerialPersonnel",
           "element": "RemunerationForKeyManagerialPersonnel"
         },
@@ -344,9 +352,9 @@
   ],
   "classification_notes": [
     {
-      "id": "borrowings",
+      "id": "borrowings_long_term",
       "note_title": "Long-term borrowings",
-      "element": "Borrowings",
+      "element": "LongTermBorrowings",
       "axes": [
         {
           "qname": "in-gaap:ClassificationBasedOnTimePeriodAxis",
@@ -361,6 +369,70 @@
           "label": "Security"
         }
       ]
+    },
+    {
+      "id": "borrowings_short_term",
+      "note_title": "Short-term borrowings",
+      "element": "ShortTermBorrowings",
+      "axes": [
+        {
+          "qname": "in-gaap:ClassificationBasedOnTimePeriodAxis",
+          "label": "Term"
+        },
+        {
+          "qname": "in-gaap:ClassificationOfBorrowingsAxis",
+          "label": "Type of borrowing"
+        },
+        {
+          "qname": "in-gaap:SubclassificationOfBorrowingsAxis",
+          "label": "Security"
+        }
+      ]
+    },
+    {
+      "id": "trade_payables_aging",
+      "note_title": "Trade payables",
+      "element": "TradePayables",
+      "axes": []
+    },
+    {
+      "id": "ppe_classifications",
+      "note_title": "Tangible assets",
+      "element": "TangibleAssets",
+      "axes": [
+        {
+          "qname": "in-gaap:ClassesOfTangibleAssetsAxis",
+          "label": "Asset class"
+        }
+      ]
+    },
+    {
+      "id": "employee_benefit_expense",
+      "note_title": "Employee benefit expense",
+      "element": "EmployeeBenefitExpense",
+      "axes": [
+        {
+          "qname": "in-gaap:DefinedBenefitPlansAxis",
+          "label": "Plan type"
+        }
+      ]
+    },
+    {
+      "id": "cost_of_materials_consumed",
+      "note_title": "Cost of materials consumed",
+      "element": "CostOfMaterialsConsumed",
+      "axes": [
+        {
+          "qname": "in-gaap:CategoriesOfRawMaterialsConsumedAxis",
+          "label": "Material category"
+        }
+      ]
+    },
+    {
+      "id": "other_expenses",
+      "note_title": "Other expenses",
+      "element": "OtherExpenses",
+      "axes": []
     }
   ],
   "explicit_schedules": [
@@ -785,5 +857,8 @@
       "TradeReceivablesDueByOtherOfficers",
       "TradeReceivablesDueByFirmsOrCompaniesInWhichAnyDirectorIsPartnerOrDirector"
     ]
+  },
+  "flags": {
+    "emit_fy2_movements": false
   }
 }

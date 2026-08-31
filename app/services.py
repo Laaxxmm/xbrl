@@ -18,6 +18,7 @@ from typing import List, Optional
 from datetime import date
 
 from extraction.excel import extract_statements, detect_scale_hint  # noqa: F401
+from extraction.excel_v2 import extract_with_report  # noqa: F401
 from matcher.match import Matcher
 from matcher.classify import Classifier
 from matcher.memory import ClientMemory
@@ -99,11 +100,24 @@ def _src(ref) -> str:
     return ref.document
 
 
-def process_filing(xlsx_path: str, db, memory=None, matcher=None) -> List[ReviewRow]:
+def process_filing(xlsx_path: str, db, memory=None, matcher=None,
+                 corrections: dict = None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
-    item. Returns review rows ordered by statement."""
+    item. Returns review rows ordered by statement.
+    B7: accepts optional corrections dict to override extracted values."""
     matcher = matcher or make_matcher(db, memory)
     result = extract_statements(xlsx_path)
+    # B7: Apply corrections (keyed by "sheet:row_num:cy_value" / "...py_value")
+    if corrections:
+        for li in result.line_items:
+            if li.row is None:
+                continue
+            cy_key = f"{li.section}:{li.row}:cy_value"
+            py_key = f"{li.section}:{li.row}:py_value"
+            if cy_key in corrections:
+                li.cy_value = parse_decimal(corrections[cy_key])
+            if py_key in corrections:
+                li.py_value = parse_decimal(corrections[py_key])
     rows = []
     for li in result.with_values():
         has_label = bool(li.label and li.label.strip())
@@ -224,6 +238,24 @@ def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
     return rec
 
 
+def save_review_state(filing_dir: str, rows: list):
+    """Atomically write review.json with the current state of review rows.
+    Uses the same os.replace pattern as ClientMemory for crash safety."""
+    import tempfile
+    path = os.path.join(filing_dir, "review.json")
+    os.makedirs(filing_dir, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=filing_dir, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(rows, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def generate_from_instance(xml_path: str, db) -> dict:
     """Round-trip path (also used to regenerate from last year's XML): parse a
     complete instance, re-emit through the DB-verified engine, and validate."""
@@ -302,6 +334,17 @@ def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
                          "source": _src(a.source), "member": ppe_class_member(a.label, db)})
         sections.append({"title": "Property, plant & equipment (by class)",
                          "member_axis": "asset class", "rows": rows})
+    from extraction.notes_pnl import (extract_other_expenses,
+                                       extract_employee_benefit_expense,
+                                       extract_cost_of_materials)
+    for title, fn in [("Other expenses", extract_other_expenses),
+                       ("Employee benefit expense", extract_employee_benefit_expense),
+                       ("Cost of materials consumed", extract_cost_of_materials)]:
+        n = _try(lambda f=fn: f(xlsx_path))
+        if n and n.lines:
+            sections.append({"title": title, "member_axis": "",
+                "rows": [{"label": l.label, "value": str(l.value),
+                          "source": _src(l.source)} for l in n.lines]})
     return sections
 
 
@@ -438,6 +481,21 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         contexts.extend(gctx)
         facts.extend(gfacts)
 
+    # D4: related-party transaction amounts
+    from engine.profile import (related_party_transaction_facts, eps_facts,
+                                 movement_facts)
+    gctx, gfacts = related_party_transaction_facts(profile, db, rp)
+    contexts.extend(gctx)
+    facts.extend(gfacts)
+
+    # D5: EPS facts
+    facts.extend(eps_facts(profile, db, xlsx_path))
+
+    # D8: movement facts (I_PPY, only when flag is true)
+    gctx, gfacts = movement_facts(profile, db, rp, xlsx_path)
+    contexts.extend(gctx)
+    facts.extend(gfacts)
+
     # narrative disclosures from the auditor/director report DOCX
     if report_docx:
         from engine.profile import textblock_facts
@@ -502,3 +560,213 @@ def preview_html(rows: List[ReviewRow]) -> str:
         parts.append("</table>")
     parts.append("</body></html>")
     return "".join(parts)
+
+
+def extract_for_preview(xlsx_path: str) -> dict:
+    """Run extract_with_report() and return the full extraction report for
+    the preview screen (B7). Also loads any previously saved overrides."""
+    report = extract_with_report(xlsx_path)
+    # load previously saved overrides (if any)
+    override_path = xlsx_path + ".overrides.json"
+    overrides = {}
+    if os.path.exists(override_path):
+        with open(override_path, encoding="utf-8") as f:
+            overrides = json.load(f)
+    report["overrides"] = overrides
+    return report
+
+
+def apply_overrides(report_rows: list, overrides: dict) -> list:
+    """Apply CS overrides (keyed by "sheet:row_num") to report rows.
+    Returns the updated rows list."""
+    for row in report_rows:
+        key = f"{row['sheet']}:{row['row_num']}"
+        if key in overrides:
+            ov = overrides[key]
+            if "cy_value" in ov:
+                row["cy_value"] = ov["cy_value"]
+            if "py_value" in ov:
+                row["py_value"] = ov["py_value"]
+            row["_overridden"] = True
+    return report_rows
+
+
+# ---- C1: risk-prioritized review ordering -------------------------------
+def sort_review_rows(rows: list) -> list:
+    """Order rows for review: RED first, then AMBER, then GREEN.
+    Within each group: sort by section (BS < PL < CFS), unlabelled last.
+    Greens from_memory go to the very bottom."""
+    CONF_ORDER = {"red": 0, "amber": 1, "green": 2}
+
+    def _key(r):
+        conf = CONF_ORDER.get(r.get("confidence", "amber"), 1)
+        # from_memory greens go to the very bottom (after all other greens)
+        if conf == 2 and r.get("from_memory"):
+            conf = 3
+        sec = SECTION_ORDER.get(r.get("section", ""), 99)
+        unlabelled = 1 if r.get("is_unlabelled") else 0
+        return (conf, sec, unlabelled)
+
+    return sorted(rows, key=_key)
+
+
+def value_sanity_checks(rows: list) -> list:
+    """C3: Value sanity checks. Returns a list of
+    {label, check_type, message} dicts for flagged rows.
+    Works on row dicts (as stored in review.json)."""
+    ZERO_ON_UNUSUAL_KEYWORDS = [
+        'revenue', 'share capital', 'equity', 'borrowing',
+        'trade payable', 'trade receivable', 'cash', 'tax',
+    ]
+    checks = []
+    for r in rows:
+        label_lower = (r.get("label") or "").lower()
+        cy_val = r.get("cy_value")
+        py_val = r.get("py_value")
+        cy = _to_float(cy_val)
+        py = _to_float(py_val)
+
+        # ZERO_ON_UNUSUAL: flag if value is 0 AND label matches keywords
+        if cy == 0 and any(kw in label_lower for kw in ZERO_ON_UNUSUAL_KEYWORDS):
+            checks.append({
+                "label": r["label"],
+                "check_type": "ZERO_ON_UNUSUAL",
+                "message": f"Value is zero for '{r['label']}' — confirm this is correct",
+            })
+
+        # NEGATIVE_ON_POSITIVE_BALANCE: flag if cy < 0 AND balance is 'debit'
+        # (negative on a debit-balance item is suspicious)
+        if cy is not None and cy < 0:
+            proposed = r.get("proposed_element") or r.get("confirmed_element")
+            # We check if we can determine balance from the row's candidates
+            # Since we don't have the db here, we check candidates if available
+            for c in (r.get("candidates") or []):
+                if c.get("element") == proposed and c.get("balance") == "debit":
+                    checks.append({
+                        "label": r["label"],
+                        "check_type": "NEGATIVE_ON_POSITIVE_BALANCE",
+                        "message": f"Negative value on a debit-balance item — double-check sign",
+                    })
+                    break
+
+        # YOY_SWING: abs(cy/py - 1) > 10 (i.e. >1000% change)
+        if (cy is not None and py is not None
+                and py != 0 and cy != 0):
+            ratio = abs(cy / py - 1)
+            if ratio > 10:
+                multiplier = abs(cy / py)
+                checks.append({
+                    "label": r["label"],
+                    "check_type": "YOY_SWING",
+                    "message": (f"₹{py:,.0f} last year, ₹{cy:,.0f} this year — "
+                                f"{multiplier:.1f}x change, confirm this is correct"),
+                })
+
+        # MAGNITUDE_ODDITY: check if cy_value has >3 significant digits
+        # different from the section norm
+        # Group values by section and compute the median order of magnitude
+    # Do magnitude check as a second pass
+    by_section = {}
+    for r in rows:
+        sec = r.get("section", "")
+        cy = _to_float(r.get("cy_value"))
+        if cy is not None and cy != 0:
+            by_section.setdefault(sec, []).append(abs(cy))
+    section_norms = {}
+    for sec, vals in by_section.items():
+        if not vals:
+            continue
+        # Use median order of magnitude as the section norm
+        orders = [int(_sig_figs(v)) for v in vals]
+        orders.sort()
+        section_norms[sec] = orders[len(orders) // 2]
+
+    for r in rows:
+        cy = _to_float(r.get("cy_value"))
+        if cy is None or cy == 0:
+            continue
+        sec = r.get("section", "")
+        norm = section_norms.get(sec)
+        if norm is None:
+            continue
+        my_order = _sig_figs(cy)
+        if abs(my_order - norm) > 3:
+            checks.append({
+                "label": r["label"],
+                "check_type": "MAGNITUDE_ODDITY",
+                "message": (f"₹{cy:,.0f} is {'much larger' if my_order > norm else 'much smaller'} "
+                            f"than other items in this section — check scale"),
+            })
+
+    return checks
+
+
+def _sig_figs(value):
+    """Return the number of digits in the integer part (order of magnitude)."""
+    if value == 0:
+        return 0
+    import math
+    return math.floor(math.log10(abs(value))) + 1
+
+
+def _to_float(val):
+    """Try to convert a value to float. Returns None if not possible."""
+    if val is None:
+        return None
+    try:
+        return float(val)
+    except (ValueError, TypeError):
+        return None
+
+
+def sanity_checks(rows: list) -> list:
+    """C3: Value sanity checks. Appends flags to each row dict."""
+    RARELY_ZERO = {
+        "revenuefromoperations", "revenue", "totalrevenue", "sharecapital",
+        "equitysharecapital", "totalassets", "totalassetslesstotalliabilities",
+    }
+    RARELY_NEGATIVE = {
+        "revenuefromoperations", "revenue", "totalrevenue",
+        "sharecapital", "equitysharecapital", "grossblock",
+        "propertyplantandequipment", "inventories",
+    }
+    flags = []
+    for r in rows:
+        row_flags = []
+        label_norm = (r.get("label") or "").lower().replace(" ", "").replace("_", "")
+        cy = r.get("cy_value")
+        py = r.get("py_value")
+        cy_num = None
+        py_num = None
+        try:
+            cy_num = float(cy) if cy is not None else None
+        except (ValueError, TypeError):
+            pass
+        try:
+            py_num = float(py) if py is not None else None
+        except (ValueError, TypeError):
+            pass
+
+        # Check for unusually zero values
+        if cy_num == 0 or py_num == 0:
+            proposed_norm = (r.get("proposed_element") or "").lower().replace(":", "")
+            if proposed_norm in RARELY_ZERO:
+                row_flags.append("⚠ Unusually zero")
+
+        # Check for large CY vs PY swing >10x
+        if (cy_num is not None and py_num is not None
+                and py_num != 0 and cy_num != 0):
+            ratio = abs(cy_num / py_num)
+            if ratio > 10:
+                row_flags.append(
+                    f"⚠ Large year-over-year change (₹{py_num:,.0f} → ₹{cy_num:,.0f})")
+
+        # Check for negative values on items rarely negative
+        if (cy_num is not None and cy_num < 0) or (py_num is not None and py_num < 0):
+            proposed_norm = (r.get("proposed_element") or "").lower().replace(":", "")
+            if proposed_norm in RARELY_NEGATIVE:
+                row_flags.append("⚠ Unusually negative")
+
+        r["sanity_flags"] = row_flags
+        flags.extend(row_flags)
+    return rows

@@ -1,7 +1,7 @@
 {
-  "version": "1.0",
+  "version": "2.0",
   "taxonomy": "C&I Taxonomy 2016",
-  "source": "mandatory_always seeded from legacy/xbrl_generator/mappings/mandatory_elements.json, then corrected to real taxonomy names (CorporateIdentificationNumber -> CorporateIdentityNumber, WhetherCompanyIsListed -> WhetherCompanyIsListedCompany) and calibrated to elements that resolve in taxonomy.db AND are present in the MCA-accepted golden filing. Every element is re-validated against taxonomy.db at load (fail closed).",
+  "source": "Phase E: expanded mandatory_always to full AOC-4 set. Original 20 elements retained. Added: auditor sign-off (NameOfAuditorSigningReport, AuditorsQualificationsReservationsOrAdverseRemarksInAuditorsReport), board/director sign-off (DateOfSigningBoardReport, NameOfCompanySecretary), KMP (NameOfChiefFinancialOfficer), financial statement line items (RevenueFromOperations, FinanceCosts, OtherExpenses, EarningsOnOtherIncome, EmployeeBenefitExpense), balance sheet detail (CashAndCashEquivalents, OtherCurrentAssets, OtherCurrentLiabilities, DeferredTaxAssets, DeferredTaxLiabilities, OtherLongTermLiabilities), cash flow statement (CashFlowsFromUsedInOperatingActivities, CashFlowsFromUsedInInvestingActivities, CashFlowsFromUsedInFinancingActivities), and EPS (DilutedEarningsPerEquityShare). Every element verified to exist in taxonomy.db at load (fail closed).",
   "mandatory_always": [
     "CorporateIdentityNumber",
     "NameOfCompany",
@@ -22,7 +22,27 @@
     "Expenses",
     "ProfitBeforeTax",
     "TaxExpense",
-    "ProfitLossForPeriod"
+    "ProfitLossForPeriod",
+    "NameOfAuditorSigningReport",
+    "AuditorsQualificationsReservationsOrAdverseRemarksInAuditorsReport",
+    "DateOfSigningBoardReport",
+    "NameOfCompanySecretary",
+    "NameOfChiefFinancialOfficer",
+    "RevenueFromOperations",
+    "FinanceCosts",
+    "OtherExpenses",
+    "EarningsOnOtherIncome",
+    "EmployeeBenefitExpense",
+    "CashAndCashEquivalents",
+    "OtherCurrentAssets",
+    "OtherCurrentLiabilities",
+    "DeferredTaxAssets",
+    "DeferredTaxLiabilities",
+    "OtherLongTermLiabilities",
+    "CashFlowsFromUsedInOperatingActivities",
+    "CashFlowsFromUsedInInvestingActivities",
+    "CashFlowsFromUsedInFinancingActivities",
+    "DilutedEarningsPerEquityShare"
   ],
   "balance_identities": [
     {
