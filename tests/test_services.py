@@ -368,3 +368,52 @@ def test_offline_decisions_are_never_credited_to_the_ai(db):
     from matcher.classify import OFFLINE_MODEL
     m = make_matcher(db).match("Share capital")
     assert m.provenance.get("model") == OFFLINE_MODEL
+
+
+def test_element_fits_row_is_type_and_period_safe(db):
+    """An amount may only be confirmed under an amount element of the
+    statement's period type (BS balances instant, P&L flows duration)."""
+    from app.services import element_fits_row
+    assert element_fits_row(db, "ShareCapital", "BS") is None
+    assert element_fits_row(db, "RevenueFromOperations", "PL") is None
+    assert element_fits_row(db, "DateOfBoardMeetingWhenFinalAccountsWereApproved", "BS")
+    assert element_fits_row(db, "RevenueFromOperations", "BS")      # flow on BS
+    assert element_fits_row(db, "ShareCapital", "PL")               # balance on P&L
+    assert element_fits_row(db, "CashAndCashEquivalents", "CFS") is None
+
+
+def test_duplicate_printed_labels_get_distinct_review_keys(db):
+    """The two balance-sheet 'TOTAL' rows must be confirmable separately (one
+    is Equity & liabilities, the other Assets)."""
+    from app.services import review_labels
+    from extraction.excel import extract_statements
+    items = extract_statements(XLSX).with_values()
+    labels = review_labels(items)
+    totals = [l for li, l in zip(items, labels)
+              if li.section == "BS" and li.label.strip().upper() == "TOTAL"]
+    assert len(totals) == 2 and len(set(totals)) == 2
+    assert len(labels) == len(set((li.section, l) for li, l in zip(items, labels)))
+
+
+def test_classified_lines_in_one_bucket_are_summed(db):
+    """Two lines confirmed into the same classification file as ONE fact equal
+    to their sum (golden: two bank ODs -> 592,553,000), never two facts."""
+    from engine.profile import classified_facts
+    from app.services import reporting_period_from_fy
+    m = {"in-gaap:ClassificationBasedOnTimePeriodAxis": "in-gaap:LongTermMember",
+         "in-gaap:ClassificationOfBorrowingsAxis": "in-gaap:LoansRepayableOnDemandFromBanksMember",
+         "in-gaap:SubclassificationOfBorrowingsAxis": "in-gaap:SecuredBorrowingsMember"}
+    cls = [{"element": "Borrowings", "value": Decimal("365070788.66"), "members": m},
+           {"element": "Borrowings", "value": Decimal("227482344"), "members": m}]
+    _, facts = classified_facts(cls, db, reporting_period_from_fy(FY), CIN)
+    assert [f.value for f in facts] == ["592553000"]
+
+
+def test_bulk_confirm_skips_elements_that_cannot_hold_the_row(tmp_path, db):
+    from app.services import bulk_confirm_section
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    rows = [{"section": "BS", "label": "Share capital", "proposed_element": "ShareCapital"},
+            {"section": "BS", "label": "Revenue", "proposed_element": "RevenueFromOperations"}]
+    assert bulk_confirm_section(mem, rows, "BS", confirmed_by="t") == 1
+    assert mem.element_for("Share capital") == "ShareCapital"
+    assert mem.element_for("Revenue") is None

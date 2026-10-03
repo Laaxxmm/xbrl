@@ -262,6 +262,29 @@ binds field->element, DB-validated; values from per-client profile.json):
 generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
 + in-ca). Forward-build coverage 306 -> 416 facts without any confirmation.
 
+### Readiness-audit blockers (3 Oct 2026, branch fix/local-blockers)
+- [x] Generate is always forward; the prior-year XML is reference only and is
+      never re-emitted as this year's filing. XML written only when clean;
+      a stale generated.xml is removed when the build has errors.
+- [x] Re-upload keeps one file per slot and clears workbook-derived artifacts.
+- [x] Confirmed unnamed totals reach the filing (one label key for review and
+      generate); repeated printed labels ("TOTAL" x2) get distinct keys.
+- [x] Offline top-1 decisions are never credited to the AI model.
+- [x] DUPLICATE_CONFLICT validator: same element + context + unit with two
+      values is an ERROR (0 on golden + HPL; 36 caught in Syeds forward).
+- [x] Classified lines in one bucket are summed into one fact.
+- [x] Type/period guard on confirm, bulk confirm and search: an amount can
+      only go to a numeric element of the statement's period type.
+- [ ] RED: '000 rounding of independent children breaks calc rollups in the
+      forward build (16-18 CALC_ROLLUP on golden forward). Needs a design
+      decision: tolerate drift of n x 500 per rollup, or derive totals.
+- [ ] RED: Syeds mappings.json holds ~15 bad confirmations — reset/curate
+      needs Lakshmanan's approval.
+- [ ] Company-details screen (profile.json is file-only today).
+- [ ] Header rows / wrapped labels emitted as facts (e.g. NoncurrentAssets=0).
+- [ ] Bulk confirm: green-only policy; number formatting; review-screen speed.
+- [ ] Local security quick wins: SameSite/Host check, chmod 600 .env.
+
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the
       /classify confirm screen so the CS owns the judgment.

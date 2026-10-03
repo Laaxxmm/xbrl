@@ -354,12 +354,16 @@ def classified_facts(classifications: list, db, rp, cin: str = ""):
     Each classification: {element, value, members: {axis_qname: member_qname}}.
     The fact lands in one context carrying an explicit member for every axis
     (e.g. a borrowing under time × classification × secured/unsecured).
-    Monetary values are rounded to the filing's '000. Returns (contexts, facts).
+    Lines confirmed into the SAME classification (element + member set) are
+    one bucket: their values are summed into a single fact — e.g. two bank OD
+    accounts both long-term / repayable-on-demand / secured file as their
+    total, exactly as the accepted golden does. Monetary values are rounded to
+    the filing's '000 after summing. Returns (contexts, facts).
     """
     base_for = {"instant": "I_CY", "duration": "D_CY"}
     period_for = {"instant": ("instant", rp.cy_end),
                   "duration": ("duration", rp.cy_start, rp.cy_end)}
-    contexts, facts = {}, []
+    contexts, buckets = {}, {}
     for c in classifications:
         e = db.element(c["element"])
         if e is None:
@@ -372,11 +376,17 @@ def classified_facts(classifications: list, db, rp, cin: str = ""):
                          for ax, mem in members.items())
             contexts[cid] = Context(id=cid, entity_cin=cin,
                                     period=period_for[e["period_type"]], dims=dims)
-        val = c["value"]
+        key = (c["element"], cid)
+        val, prev = c["value"], buckets.get(key, (e, None))[1]
+        if prev is not None:
+            val = prev if val is None else Decimal(str(prev)) + Decimal(str(val))
+        buckets[key] = (e, val)
+    facts = []
+    for (element, cid), (e, val) in buckets.items():
         if val is not None and e["data_type"] == "monetaryItemType":
             val = _round_thousands(val)
         unit_id, decimals = derive_unit(e["data_type"])
-        facts.append(Fact(element=c["element"], context_id=cid,
+        facts.append(Fact(element=element, context_id=cid,
                           value=str(val), unit_id=unit_id, decimals=decimals))
     return list(contexts.values()), facts
 

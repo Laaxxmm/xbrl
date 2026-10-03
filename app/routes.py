@@ -437,7 +437,10 @@ def search():
     if not cin:
         abort(403)
     q = request.args.get("q", "")
-    results = services.search_elements(current_app.taxonomy, q, limit=8)
+    rid = request.args.get("rid", "")            # "st-<section>-<n>"
+    section = rid.split("-")[1] if rid.startswith("st-") else None
+    results = services.search_elements(current_app.taxonomy, q, limit=8,
+                                       section=section)
     return render_template("partials/search_results.html", results=results,
                            label=request.args.get("label", ""),
                            rid=request.args.get("rid", ""),
@@ -453,6 +456,12 @@ def confirm():
     element = request.form.get("element", "")
     if not element or current_app.taxonomy.element(element) is None:
         abort(400, "element must resolve in the taxonomy")
+    row = next((r for r in (_load_rows(cin, fy) or []) if r["label"] == label), None)
+    misfit = services.element_fits_row(current_app.taxonomy, element,
+                                       row["section"] if row else None)
+    if misfit:                                   # 200 so HTMX shows the reason
+        return render_template("partials/confirm_badge.html",
+                               label=label, element=element, error=misfit)
     confidence = request.form.get("confidence")
     con = _con()
     services.confirm_mapping(

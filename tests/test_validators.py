@@ -145,3 +145,19 @@ def test_all_ten_rules_distinct():
              "UNIT_MISSING", "UNIT_UNEXPECTED", "CALC_ROLLUP", "BS_EQUATION",
              "YOY_ANOMALY", "SIGN_UNUSUAL", "EXTREME_VALUE"}
     assert len(codes) == 10
+
+
+def test_conflicting_duplicate_facts_are_an_error(db):
+    """Same element + same (s-equal) context + different values = the filing
+    states two answers; equal duplicates stay legal."""
+    from engine.facts import Fact
+    from engine.contexts import generate_base_contexts
+    from app.services import reporting_period_from_fy
+    from validators import validate_all
+    ctxs = generate_base_contexts(reporting_period_from_fy("2024-25"), cin="X")
+    a = Fact("ShareCapital", "I_CY", value="1000", unit_id="INR", decimals="-1")
+    b = Fact("ShareCapital", "I_CY", value="2000", unit_id="INR", decimals="-1")
+    codes = [f.code for f in validate_all([a, b], ctxs, db).errors]
+    assert "DUPLICATE_CONFLICT" in codes
+    codes = [f.code for f in validate_all([a, a], ctxs, db).errors]
+    assert "DUPLICATE_CONFLICT" not in codes

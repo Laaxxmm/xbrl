@@ -10,6 +10,7 @@ taxonomy.db.
 
 from engine.facts import is_numeric
 from validators.model import Finding, Severity
+from validators.util import to_decimal
 
 
 def validate_structural(fs, db, rules) -> list:
@@ -59,5 +60,25 @@ def validate_structural(fs, db, rules) -> list:
         if m not in fs.present:
             add("MANDATORY_MISSING", Severity.ERROR,
                 f"Mandatory element missing from the filing: {m}", element=m)
+
+    # 6) inconsistent duplicates: the same element in the same (s-equal)
+    #    context and unit with DIFFERENT values — the filing would state two
+    #    answers to one question. Equal duplicates are legal XBRL.
+    seen = {}
+    for f in fs.facts:
+        if f.is_nil:
+            continue
+        ctx = fs.contexts.get(f.context_id)
+        if ctx is None:
+            continue                      # already reported as CONTEXT_UNDEFINED
+        key = (f.element, ctx.signature(), f.unit_id)
+        num = to_decimal(f.value)
+        val = num if num is not None else str(f.value or "").strip()
+        first = seen.setdefault(key, (val, f.context_id))
+        if first[0] != val:
+            add("DUPLICATE_CONFLICT", Severity.ERROR,
+                f"{f.element} has two different values for the same period "
+                f"({first[0]} vs {val})", element=f.element,
+                context_id=f.context_id)
 
     return findings

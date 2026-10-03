@@ -80,6 +80,11 @@ def test_loop_d_end_to_end(tmp_path):
                                  "confidence": "green"})
     assert r.status_code == 200 and "ShareCapital" in r.get_data(as_text=True)
 
+    # an amount can never be confirmed under a date element (type guard)
+    r = c.post("/confirm", data={"label": sc_label, "confidence": "green",
+                                 "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved"})
+    assert r.status_code == 200 and "Not saved" in r.get_data(as_text=True)
+
     # persisted to mapping memory
     mem = ClientMemory(CIN, clients_root=clients_root, db=app.taxonomy)
     assert mem.element_for(sc_label) == "ShareCapital"

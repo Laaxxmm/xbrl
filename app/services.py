@@ -26,7 +26,7 @@ from matcher.classify import Classifier, OFFLINE_MODEL
 from matcher.memory import ClientMemory
 from engine.load import parse_instance
 from engine.instance import InstanceBuilder
-from engine.facts import Fact, standard_units, derive_unit
+from engine.facts import Fact, standard_units, derive_unit, is_numeric
 from engine.contexts import ReportingPeriod, generate_base_contexts
 from validators import validate_all
 
@@ -160,13 +160,24 @@ def _src(ref) -> str:
 
 
 def review_label(li) -> str:
-    """The label a line item is shown, confirmed and remembered under. Rows
-    without a printed label (subtotals) get a positional stand-in. Review and
-    generation MUST share this, or a confirmed subtotal never reaches the
-    filing."""
+    """A line item's base review label: its printed label, or a positional
+    stand-in for rows without one (subtotals)."""
     if li.label and li.label.strip():
         return li.label.strip()
     return f"(unnamed total · {li.section} row {li.row})"
+
+
+def review_labels(items) -> list:
+    """The labels line items are shown, confirmed and remembered under —
+    aligned with `items`. A printed label repeated within one statement (the
+    two 'TOTAL' rows of a balance sheet) gets its row appended, else both rows
+    share one confirmation and e.g. Assets can never be filed. Review and
+    generation MUST both use this, or confirmations miss their rows."""
+    from collections import Counter
+    base = [review_label(li) for li in items]
+    seen = Counter((li.section, b) for li, b in zip(items, base))
+    return [f"{b} · {li.section} row {li.row}" if seen[(li.section, b)] > 1 else b
+            for li, b in zip(items, base)]
 
 
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
@@ -177,9 +188,10 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     matcher = matcher or make_matcher(db, memory)
     result = extract_statements(xlsx_path, overrides)
     rows = []
-    for li in result.with_values():
+    items = result.with_values()
+    for li, lab in zip(items, review_labels(items)):
         has_label = bool(li.label and li.label.strip())
-        m = matcher.match(li.label) if has_label else None
+        m = matcher.match(li.label, memory_label=lab) if has_label else None
         status = m.classify.status if (m and m.classify) else "no_candidates"
         level = m.confidence.level if m else "red"
         reasons = m.confidence.reasons if m else []
@@ -190,7 +202,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
         if from_memory and not cands and has_label:
             cands = matcher.retriever.retrieve(li.label, limit=8)
         rows.append(ReviewRow(
-            label=review_label(li),
+            label=lab,
             section=li.section,
             cy_value=li.cy_value, py_value=li.py_value,
             source=_src(li.cy_source or li.py_source),
@@ -334,16 +346,40 @@ def confirm_classification(memory, label, element, members, *, confirmed_by,
     return rec
 
 
+# a statement row's figure is a balance (BS) or a flow (P&L); the cash-flow
+# statement legitimately mixes both (opening/closing cash are balances)
+_STATEMENT_PERIOD = {"BS": "instant", "PL": "duration"}
+
+
+def element_fits_row(db, element: str, section: str = None):
+    """None when `element` can carry a primary-statement row's figure, else a
+    plain-English reason. Confirming is a trust boundary: an amount must never
+    be filed under a text/date element or the wrong period type."""
+    e = db.element(element) if element else None
+    if e is None:
+        return "That element isn't in the C&I taxonomy."
+    if not is_numeric(e["data_type"]):
+        return (f"{element} holds text or a date, not an amount — "
+                "pick an amount element.")
+    want = _STATEMENT_PERIOD.get(section)
+    if want and e["period_type"] != want:
+        kind = "Balance-sheet" if section == "BS" else "P&L"
+        return (f"{element} is a {e['period_type']} element; {kind} figures "
+                f"need a {want} one.")
+    return None
+
+
 def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,
                          app_con=None, cin=None, fy=None) -> int:
     """Confirm every proposed mapping in a statement section in one action
-    (saves the CS clicking each row). Skips rows with no proposed element."""
+    (saves the CS clicking each row). Skips rows with no proposed element or
+    one that can't carry the row's figure (wrong type/period)."""
     n = 0
     for r in rows:
         if r.get("section") != section:
             continue
         element = r.get("confirmed_element") or r.get("proposed_element")
-        if not element or memory.db.element(element) is None:
+        if not element or element_fits_row(memory.db, element, section):
             continue
         confirm_mapping(memory, r["label"], element, confirmed_by=confirmed_by,
                         source="matcher", confidence=r.get("confidence"),
@@ -450,18 +486,19 @@ def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
     return sections
 
 
-def search_elements(db, query: str, limit: int = 8) -> List[dict]:
+def search_elements(db, query: str, limit: int = 8, section: str = None) -> List[dict]:
     """Constrained free-text search over taxonomy.db so the CS can find the
     right element when the proposed dropdown is wrong (a red row would
-    otherwise be a dead end). Every result is a real element; the confirm
-    route re-validates the chosen name against the DB (Guardrail 3 — the human
-    picks from the taxonomy, no name is ever free-generated)."""
+    otherwise be a dead end). Every result is a real element that can carry
+    the row's figure (amount type, statement's period); the confirm route
+    re-validates (Guardrail 3 — the human picks from the taxonomy, no name is
+    ever free-generated)."""
     if not query or len(query.strip()) < 2:
         return []
     out, seen = [], set()
-    for r in db.search(query.strip(), limit=limit * 3):
+    for r in db.search(query.strip(), limit=limit * 6):
         name = (r.get("element_name") or "").split(" ", 1)[0]
-        if not name or name in seen or db.element(name) is None:
+        if not name or name in seen or element_fits_row(db, name, section):
             continue
         seen.add(name)
         out.append({"element": name, "label": r.get("standard_label") or name})
@@ -593,8 +630,9 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # note-schedule sheets keep their own scale (per-note config if a workbook
     # ever mixes them)
     result = extract_statements(xlsx_path, overrides)
-    for li in result.with_values():
-        element = memory.element_for(review_label(li))
+    items = result.with_values()
+    for li, lab in zip(items, review_labels(items)):
+        element = memory.element_for(lab)
         if element is None:
             if li.label and li.label.strip():   # unnamed subtotals aren't gaps
                 unmapped += 1
