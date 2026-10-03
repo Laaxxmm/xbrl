@@ -407,6 +407,15 @@ Audit re-run #3 fixes (3 Oct): R2-1 derived sub-totals filed, R2-2 near-
 duplicate captions, R2-4 speed, R2-5 value-bound derived totals, old
 caption-only mappings are proposals only, R3-1/2/3 signs (zero rows,
 income tax paid, net tax credits), EPS 2dp, honest banners.
+Audit re-run #4 on 9a9a1b1 (3 Oct): all three clients clean + signed from
+unmodified workbooks — Syeds 140/141, HPL 113/114, Skynet 127/129 filed
+values match. GO for supervised testing (all three types). Fixed after it
+(35d55e3, suite 362 passed, 1 skipped): R4-1 /process + /generate redirect
+to /sheets until a valid sheet choice exists; R4-2 an undecided cash-flow
+block follows its statement's style (Syeds PY income tax paid now
++3,921,000); R4-3 no SIGN_UNVERIFIED on totals, and paid-or-refund lines left
+negative are warned, not silent; R4-4 combine prompt shows A + B = total.
+Next step: the open notes items above.
 Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
 rounding (HPL files actual rupees); rotate the exposed GitHub token and
 Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).
