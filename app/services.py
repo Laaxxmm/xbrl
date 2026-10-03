@@ -80,6 +80,13 @@ FRIENDLY_ERRORS = {
         "fix": "Correct it where it was entered (Company details, the "
                "disclosures, or the line's element on Review), then generate "
                "again."},
+    "NIL_UNKNOWN": {
+        "what": "Some note disclosures (e.g. quoted/unquoted investments, "
+                "receivables over six months) weren't filed because the "
+                "statements don't show whether they are nil.",
+        "fix": "Confirm all balance-sheet lines on Review. If the company has "
+               "investments, their breakdown comes from the investments "
+               "note."},
     "MAPPING_MISFIT": {
         "what": "A confirmed statement line is mapped to an element that can't "
                 "hold its amount (text/date, or the wrong period type), so it "
@@ -631,8 +638,6 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     from engine.profile import (disclosure_facts, nilable_monetary_facts,
                                  note_textblock_facts)
     facts.extend(disclosure_facts(profile, db))
-    # mandatory nil-able monetary disclosures (e.g. investments note)
-    facts.extend(nilable_monetary_facts(profile, db))
     # note explanatory textblocks (accounting policies, EPS, tax, …)
     facts.extend(note_textblock_facts(profile, db))
     for gen in (dimensional_facts, explicit_schedule_facts, shareholder_facts,
@@ -686,6 +691,15 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                               context_id="I_PY" if instant else "D_PY",
                               value=_v(li.py_value), unit_id=unit_id,
                               decimals=decimals))
+    # nil-able disclosures (investments note, aged receivables): filed only
+    # when the statements or the CS make them known — after the primaries
+    filed = {(f.element, f.context_id): f.value for f in facts}
+    bs_complete = not any(li.section == "BS" and li.label.strip()
+                          and memory.element_for(lab) is None
+                          for li, lab in zip(items, review_labels(items)))
+    nil_facts, nil_unknown = nilable_monetary_facts(profile, db, filed, bs_complete)
+    facts.extend(nil_facts)
+
     # sub-ledger breakup footnotes (tie-out gated) — attach to the primary fact
     # whose emitted value ties to the '000-rounded note sum
     _attach_footnote_notes(facts, xlsx_path, rp, db)
@@ -694,6 +708,12 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
+    if nil_unknown:
+        report.add("NIL_UNKNOWN", Severity.WARNING,
+                   "Not filed — not known from the statements: "
+                   + ", ".join(nil_unknown) + ". Confirm every balance-sheet "
+                   "line (a company with none of these then files 0), or the "
+                   "note's breakdown when the total isn't 0.")
     for lab, section, element, why in misfits:   # fail closed, never dropped
         report.add("MAPPING_MISFIT", Severity.ERROR,
                    f"'{lab}' ({SECTION_TITLE.get(section, section)}) is confirmed "

@@ -635,35 +635,43 @@
     },
     {
       "element": "AggregateAmountOfQuotedNoncurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "NoncurrentInvestments"
     },
     {
       "element": "MarketValueOfQuotedNoncurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "NoncurrentInvestments"
     },
     {
       "element": "AggregateAmountOfUnquotedNoncurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "NoncurrentInvestments"
     },
     {
       "element": "AggregateProvisionForDiminutionInValueOfNoncurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "NoncurrentInvestments"
     },
     {
       "element": "AggregateAmountOfQuotedCurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "CurrentInvestments"
     },
     {
       "element": "MarketValueOfQuotedCurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "CurrentInvestments"
     },
     {
       "element": "AggregateAmountOfUnquotedCurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "CurrentInvestments"
     },
     {
       "element": "AggregateProvisionForDiminutionInValueOfCurrentInvestments",
-      "note": "investments"
+      "note": "investments",
+      "nil_with": "CurrentInvestments"
     },
     {
       "element": "TradePayablesLongTerm",
@@ -671,7 +679,8 @@
     },
     {
       "element": "AggregateAmountOfTradeReceivablesOutstandingForPeriodExceedingSixMonths",
-      "note": "trade"
+      "note": "trade",
+      "nil_with": "TradeReceivables"
     }
   ],
   "shareholder_schedule": {
@@ -829,5 +838,6 @@
       "title": "Statutory auditor",
       "singular": "auditor"
     }
-  ]
+  ],
+  "nilable_monetary_note": "A nil-able element is filed only when KNOWN: the CS's answer in profile.nil_values (0 = confirmed nil); else, for a breakdown, 0 when its 'nil_with' total is filed as 0 for both years; else, for a total (no nil_with), 0 when every balance-sheet line is confirmed and none carries it. Otherwise it is omitted and the CS is warned."
 }

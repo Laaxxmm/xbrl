@@ -205,16 +205,37 @@ def test_shareholder_facts_reconcile(db):
 
 
 def test_nilable_monetary_facts_investments(db):
-    """Mandatory nil-able disclosures (investments note) emit CY+PY at 0 when
-    the company has none; a provided value is honoured and '000-rounded."""
+    """Nil-able disclosures are filed only when KNOWN (audit: a 0 was filed
+    for a client holding 3,975,380 of investments)."""
     from engine.profile import nilable_monetary_facts
-    by = {(f.element, f.context_id): f.value for f in nilable_monetary_facts({}, db)}
-    assert by[("NoncurrentInvestments", "I_CY")] == "0"
-    assert by[("NoncurrentInvestments", "I_PY")] == "0"
-    assert ("AggregateAmountOfQuotedNoncurrentInvestments", "I_CY") in by
-    f2 = nilable_monetary_facts({"nil_values": {"NoncurrentInvestments": 1234567}}, db)
-    by2 = {(f.element, f.context_id): f.value for f in f2}
-    assert by2[("NoncurrentInvestments", "I_CY")] == "1235000"   # rounded to '000
+
+    def by(facts):
+        return {(f.element, f.context_id): f.value for f in facts}
+    facts, unknown = nilable_monetary_facts({}, db)          # nothing known
+    assert facts == [] and "NoncurrentInvestments" in unknown
+
+    # every BS line confirmed, none is investments -> the company has none
+    facts, unknown = nilable_monetary_facts({}, db, filed={}, bs_complete=True)
+    assert by(facts)[("NoncurrentInvestments", "I_CY")] == "0"
+    assert by(facts)[("AggregateAmountOfQuotedNoncurrentInvestments", "I_PY")] == "0"
+    assert unknown == []
+
+    # investments filed by the statements: left to them, breakdown unknown
+    filed = {("NoncurrentInvestments", "I_CY"): "3975000",
+             ("NoncurrentInvestments", "I_PY"): "18804000"}
+    facts, unknown = nilable_monetary_facts({}, db, filed=filed, bs_complete=True)
+    assert ("NoncurrentInvestments", "I_CY") not in by(facts)
+    assert "AggregateAmountOfQuotedNoncurrentInvestments" in unknown
+    assert by(facts)[("AggregateAmountOfQuotedCurrentInvestments", "I_CY")] == "0"
+
+    # a total the statements file as 0 for both years makes its breakdown 0
+    zero = {("NoncurrentInvestments", "I_CY"): "0", ("NoncurrentInvestments", "I_PY"): "0"}
+    facts, _ = nilable_monetary_facts({}, db, filed=zero)
+    assert by(facts)[("MarketValueOfQuotedNoncurrentInvestments", "I_CY")] == "0"
+
+    # the CS's explicit answer is honoured and '000-rounded
+    facts, _ = nilable_monetary_facts({"nil_values": {"NoncurrentInvestments": 1234567}}, db)
+    assert by(facts)[("NoncurrentInvestments", "I_CY")] == "1235000"
 
 
 def test_disclosure_facts_sourced_from_profile_not_defaulted(db):

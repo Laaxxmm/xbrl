@@ -96,10 +96,12 @@ def disclosure_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> li
 
 def load_nilable_bindings(path: str, db) -> list:
     """Load the nil-able monetary disclosure bindings, failing closed if any
-    element is absent from taxonomy.db."""
+    element (or the total it is nil with) is absent from taxonomy.db."""
     with open(path, encoding="utf-8") as f:
         items = json.load(f).get("nilable_monetary", [])
-    bad = sorted(m["element"] for m in items if db.element(m["element"]) is None)
+    names = {m["element"] for m in items} | {m["nil_with"] for m in items
+                                            if m.get("nil_with")}
+    bad = sorted(n for n in names if db.element(n) is None)
     if bad:
         raise LookupError(
             f"profile_fields.json names nilable elements absent from "
@@ -107,25 +109,58 @@ def load_nilable_bindings(path: str, db) -> list:
     return items
 
 
-def nilable_monetary_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> list:
-    """Mandatory nil-able monetary disclosures (e.g. the investments note) that
-    a complete filing must carry even when the company has none. Each emits its
-    natural-period current- and prior-year facts, defaulting to 0 unless the
-    client provides a value in profile['nil_values'][element] (in which case it
-    is rounded to the filing's '000). Values are CS-overridable, not silently
-    invented — Syed has no investments, so these are genuinely nil."""
+def nilable_monetary_facts(profile: dict, db, filed: dict = None,
+                           bs_complete: bool = False,
+                           fields_path: str = DEFAULT_FIELDS):
+    """Nil-able monetary disclosures (investments note, aged receivables…),
+    filed only when KNOWN — never a default 0 for a company that may hold
+    them (the audit found NoncurrentInvestments=0 filed for a client holding
+    3,975,380). An element is filed from, in order:
+      - the statements: already filed there (filed = {(element, ctx): value}
+        of the confirmed primary facts) -> left to them;
+      - the CS's answer in profile['nil_values'][element] (0 = confirmed nil);
+      - a breakdown (binding has nil_with = its total): 0 when that total is
+        filed as 0 for both years; unknown when the total is non-zero;
+      - a total (no nil_with): 0 when every balance-sheet line is confirmed
+        (bs_complete) and none carries it — the company has none.
+    Returns (facts, unknown) — unknown lists elements left out for want of
+    an answer, for the CS to see."""
+    from decimal import Decimal
     base = {"instant": ["I_CY", "I_PY"], "duration": ["D_CY", "D_PY"]}
+    filed = filed or {}
     vals = (profile or {}).get("nil_values", {})
     unit_id, decimals = derive_unit("monetaryItemType")
-    facts = []
+
+    def zero_both_years(element):
+        ctxs = base[db.element(element)["period_type"]]
+        got = [filed.get((element, c)) for c in ctxs]
+        return all(v is not None and Decimal(str(v)) == 0 for v in got)
+
+    facts, unknown = [], []
     for m in load_nilable_bindings(fields_path, db):
-        pt = db.element(m["element"])["period_type"]
-        raw = vals.get(m["element"], 0)
-        v = _round_thousands(raw) if raw else 0
-        for ctx in base[pt]:
-            facts.append(Fact(element=m["element"], context_id=ctx,
+        el = m["element"]
+        ctxs = base[db.element(el)["period_type"]]
+        if any((el, c) in filed for c in ctxs):
+            continue                                   # the statements file it
+        if el in vals:
+            v = _round_thousands(vals[el]) if vals[el] else 0
+        elif m.get("nil_with"):
+            total = m["nil_with"]
+            if zero_both_years(total) or (bs_complete and not any(
+                    (total, c) in filed for c in base[db.element(total)["period_type"]])):
+                v = 0
+            else:
+                unknown.append(el)
+                continue
+        elif bs_complete:
+            v = 0
+        else:
+            unknown.append(el)
+            continue
+        for ctx in ctxs:
+            facts.append(Fact(element=el, context_id=ctx,
                               value=str(v), unit_id=unit_id, decimals=decimals))
-    return facts
+    return facts, unknown
 
 
 def trade_receivables_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
