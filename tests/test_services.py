@@ -497,3 +497,43 @@ def test_statement_lines_get_numeric_candidates_and_period_checks(db):
                   cy_value=Decimal(10), row=1)        # a flow on a balance sheet
     res, level, _ = propose_for_line(m, db, bs)
     assert db.element(res.element)["period_type"] == "duration" and level == "red"
+
+
+def _instance(tmp_path, db, fy, facts, name):
+    from engine.instance import InstanceBuilder
+    from engine.contexts import generate_base_contexts
+    from engine.facts import standard_units
+    from app.services import reporting_period_from_fy
+    ctxs = generate_base_contexts(reporting_period_from_fy(fy), CIN)
+    xml = InstanceBuilder(db).to_bytes(CIN, ctxs, standard_units(), facts)
+    p = tmp_path / name; p.write_bytes(xml)
+    return str(p), ctxs, xml
+
+
+def test_prior_year_figures_cross_checked_against_last_years_filing(tmp_path, db):
+    from engine.facts import Fact
+    from app.services import prior_year_findings, reporting_period_from_fy
+    rp = reporting_period_from_fy(FY)                        # 2024-25
+    last, _, _ = _instance(tmp_path, db, "2023-24", [
+        Fact("ShareCapital", "I_CY", "51000000", "INR", "-1"),
+        Fact("RevenueFromOperations", "D_CY", "2455500123", "INR", "-1")], "ly.xml")
+    _, ctxs, _ = _instance(tmp_path, db, FY, [], "this.xml")
+    same = [Fact("ShareCapital", "I_PY", "51000000", "INR", "-1"),
+            Fact("RevenueFromOperations", "D_PY", "2455500000", "INR", "-1")]  # '000
+    assert prior_year_findings(same, ctxs, rp, last) == []
+    moved = [Fact("ShareCapital", "I_PY", "5100000", "INR", "-1")]
+    codes = [f.code for f in prior_year_findings(moved, ctxs, rp, last)]
+    assert codes == ["PY_DIFFERS"]
+    wrong_year, _, _ = _instance(tmp_path, db, FY, same, "same_year.xml")
+    assert [f.code for f in prior_year_findings(same, ctxs, rp, wrong_year)] == \
+        ["LAST_YEAR_PERIOD"]
+
+
+def test_written_xml_must_read_back_as_built(tmp_path, db):
+    from engine.facts import Fact
+    from app.services import fidelity_findings
+    facts = [Fact("ShareCapital", "I_CY", "51000000", "INR", "-1")]
+    _, _, xml = _instance(tmp_path, db, FY, facts, "x.xml")
+    assert fidelity_findings(xml, facts) == []
+    extra = facts + [Fact("Reserves", "I_CY", "1", "INR", "-1")]
+    assert [f.code for f in fidelity_findings(xml, extra)] == ["XML_FIDELITY"]

@@ -116,6 +116,7 @@ class ClientMemory:
         }
         record = {"label": label, "element": element, "provenance": provenance}
         self._data["mappings"][key] = record
+        self._data.get("excluded", {}).pop(key, None)    # a mapping supersedes it
         self._data["audit_log"].append(
             {"action": "confirm", "key": key, "label": label,
              "element": element, "provenance": provenance})
@@ -123,13 +124,42 @@ class ClientMemory:
             self.save()
         return record
 
+    def exclude(self, label: str, *, confirmed_by: str, reason: str = "",
+                timestamp: str = None, save: bool = True) -> dict:
+        """Record a CS decision that a statement line is NOT filed (a working
+        column's total, a duplicate subtotal…). Kept apart from mappings so it
+        can never be read as one; audited; confirming the line later clears
+        it. Generation treats an excluded line as resolved, an unconfirmed
+        one as a blocker."""
+        key = normalize_label(label)
+        if not key:
+            raise ValueError(f"label normalizes to empty: {label!r}")
+        if not confirmed_by:
+            raise ValueError("an exclusion needs the CS's name (confirmed_by)")
+        rec = {"label": label, "reason": reason,
+               "provenance": {"source": "manual", "confirmed_by": confirmed_by,
+                              "timestamp": timestamp or _utc_now_iso()}}
+        self._data.setdefault("excluded", {})[key] = rec
+        self._data["mappings"].pop(key, None)
+        self._data["audit_log"].append({"action": "exclude", "key": key,
+                                        "label": label, "reason": reason,
+                                        "provenance": rec["provenance"]})
+        if save:
+            self.save()
+        return rec
+
+    def is_excluded(self, label: str) -> bool:
+        return normalize_label(label) in self._data.get("excluded", {})
+
     def remove(self, label: str, *, confirmed_by: str = None,
                timestamp: str = None, save: bool = True) -> bool:
         """Forget a mapping (e.g. CS corrected it). Recorded in the audit log."""
         key = normalize_label(label)
         rec = self._data["mappings"].pop(key, None)
         if rec is None:
-            return False
+            if self._data.get("excluded", {}).pop(key, None) is None:
+                return False
+            rec = {"element": None}                       # un-exclude
         self._data["audit_log"].append(
             {"action": "remove", "key": key, "label": label,
              "element": rec["element"],

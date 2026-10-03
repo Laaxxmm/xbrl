@@ -56,6 +56,13 @@ def create_app(config=None):
             if src and urlsplit(src).netloc != request.host:
                 abort(403)
 
+    # client data at rest is owner-only: every file this process creates
+    # (uploads, review rows, XML, app.db), and the existing client folder
+    os.umask(0o077)
+    for path, mode in ((app.config["CLIENTS_ROOT"], 0o700), (app.config["APP_DB"], 0o600)):
+        if os.path.exists(path):
+            os.chmod(path, mode)
+
     # one read-only taxonomy connection shared across worker threads
     app.taxonomy = TaxonomyDB(app.config["TAXONOMY_DB"], check_same_thread=False)
     con = appdb.connect(app.config["APP_DB"])

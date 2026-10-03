@@ -118,7 +118,9 @@
         <option value="all">All rows</option>
         <option value="red">Needs decision (red)</option>
         <option value="amber">Check (amber)</option>
+        <option value="open">Still to resolve (blocks generation)</option>
         <option value="confirmed">Confirmed</option>
+        <option value="excluded">Not filed</option>
       </select>
     </div>
   </div>
@@ -156,7 +158,7 @@
     <tbody>
     {% for r in rows %}
     {% set rid = "st-" ~ scode ~ "-" ~ loop.index %}
-    {% set state = 'confirmed' if r.confirmed_element else r.confidence %}
+    {% set state = 'confirmed' if r.confirmed_element else ('excluded' if r.excluded else r.confidence) %}
     <tr class="{{ 'unlabelled' if r.is_unlabelled }}" data-state="{{ state }}">
       <td>
         {{ r.label }}{% if r.from_memory %} <span class="badge green" title="Carried from this client's last filing">↻ reused</span>{% endif %}
@@ -197,12 +199,23 @@
           <input type="hidden" name="confidence" value="{{ r.confidence }}">
           <div id="sr-{{ rid }}"></div>
         </details>
+        <details>
+          <summary class="link">Don't file this line</summary>
+          <form hx-post="{{ url_for('wizard.exclude') }}" hx-target="#{{ rid }}" hx-swap="innerHTML">
+            <input type="hidden" name="label" value="{{ r.label }}">
+            <input name="reason" maxlength="200" placeholder="Why? e.g. working total, duplicate of row above"
+                   aria-label="Reason this line is not filed" style="margin-top:4px">
+            <button class="btn secondary" type="submit" style="margin-top:6px">Mark as not filed</button>
+          </form>
+        </details>
       </td>
       <td>
         <span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span>
         <div id="{{ rid }}" style="margin-top:6px">
           {% if r.confirmed_element %}
             <span class="badge green">✓ {{ r.confirmed_element }}</span>
+          {% elif r.excluded %}
+            <span class="badge" style="background:#eef1f5;color:var(--muted)">⊘ Not filed</span>
           {% endif %}
         </div>
       </td>
@@ -222,7 +235,9 @@
 <script>
   function filterRows(v){
     document.querySelectorAll('tr[data-state]').forEach(function(tr){
-      tr.style.display = (v === 'all' || tr.dataset.state === v) ? '' : 'none';
+      var st = tr.dataset.state,
+          open = st !== 'confirmed' && st !== 'excluded';
+      tr.style.display = (v === 'all' || st === v || (v === 'open' && open)) ? '' : 'none';
     });
   }
 </script>

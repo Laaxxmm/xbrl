@@ -41,11 +41,11 @@ def _max_step() -> int:
         return 3                                   # must process first
     if not os.path.exists(os.path.join(_filing_dir(cin, fy), "generated.xml")):
         return 5
-    return 6
+    return 6 if _signed_off(cin, fy) else 5
 
 # per-filing artifacts computed from the uploaded workbook
 _DERIVED_FROM_WORKBOOK = ("sheet_config.json", "review.json", "tieout.json",
-                          "generated.xml")
+                          "generated.xml", "signoff.json")
 
 # server-side upload whitelist (the form's accept= is advisory only)
 _ALLOWED_UPLOADS = {
@@ -425,6 +425,7 @@ def review():
     for r in rows:
         rec = mem.lookup(r["label"])
         r["confirmed_element"] = rec["element"] if rec else None
+        r["excluded"] = mem.is_excluded(r["label"])
         sections.setdefault(r["section"], []).append(r)
     ordered = sorted(sections.items(),
                      key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
@@ -511,6 +512,28 @@ def confirm():
                            label=label, element=element)
 
 
+@bp.route("/exclude", methods=["POST"])
+def exclude():
+    """The CS's deliberate 'this line is not filed' (a working total, a
+    duplicate) — audited, and the only way past the unconfirmed-lines block
+    other than confirming the line."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    label = request.form.get("label", "")
+    if not any(r["label"] == label for r in (_load_rows(cin, fy) or [])):
+        abort(400, "unknown line")
+    reason = (request.form.get("reason") or "").strip()[:200]
+    who = session.get("name", "CS")
+    _memory(cin).exclude(label, confirmed_by=who, reason=reason)
+    con = _con()
+    appdb.log_audit(con, cin, fy, "exclude", label=label, source="manual",
+                    confirmed_by=who)
+    con.close()
+    return render_template("partials/confirm_badge.html", label=label,
+                           excluded=True)
+
+
 @bp.route("/confirm-section", methods=["POST"])
 def confirm_section():
     cin, fy = _require_filing()
@@ -578,7 +601,8 @@ def generate():
         out = services.generate_from_confirmed(
             _financials_path(cin, fy), fy, cin, _memory(cin), db,
             report_docx=_report_docx(cin, fy),
-            overrides=_sheet_config(cin, fy))
+            overrides=_sheet_config(cin, fy),
+            last_year_xml=_last_year_xml(cin, fy))
         mode = "forward from confirmed mappings"
         clean = out["report"].is_clean
         xml_path = os.path.join(_filing_dir(cin, fy), "generated.xml")
@@ -587,16 +611,66 @@ def generate():
                 fh.write(out["xml"])
         elif os.path.exists(xml_path):
             os.remove(xml_path)          # fail closed: no stale downloadable XML
+        digest = _sha256(out["xml"]) if clean else None
         con = _con()
-        appdb.log_audit(con, cin, fy, "generate", element=mode)
+        appdb.log_audit(con, cin, fy, "generate", element=mode,
+                        prompt_hash=digest)       # fingerprint of the XML built
         appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors")
         con.close()
         return render_template("step5_generate.html", step=5, generated=True,
                                mode=mode, report=out["report"],
                                fact_count=out["fact_count"],
                                unmapped=out.get("unmapped", 0),
+                               digest=digest, signed=_signed_off(cin, fy),
                                friendly=services.FRIENDLY_ERRORS)
     return render_template("step5_generate.html", step=5, generated=False)
+
+
+def _sha256(data: bytes) -> str:
+    import hashlib
+    return hashlib.sha256(data).hexdigest()
+
+
+def _signed_off(cin, fy):
+    """The named CS sign-off recorded for EXACTLY the XML on disk (a
+    regenerated, different file needs a new sign-off), or None."""
+    d = _filing_dir(cin, fy)
+    xml, so = os.path.join(d, "generated.xml"), os.path.join(d, "signoff.json")
+    if not (os.path.exists(xml) and os.path.exists(so)):
+        return None
+    with open(so) as fh:
+        rec = json.load(fh)
+    with open(xml, "rb") as fh:
+        return rec if rec.get("sha256") == _sha256(fh.read()) else None
+
+
+@bp.route("/signoff", methods=["POST"])
+def signoff():
+    """Second-pair-of-eyes gate: a named CS attests to the exact XML before
+    it can be downloaded or taken to the MCA tool. Audited with its hash."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    xml = os.path.join(_filing_dir(cin, fy), "generated.xml")
+    if not os.path.exists(xml):
+        return redirect(url_for("wizard.generate"))
+    reviewer = " ".join((request.form.get("reviewer") or "").split())[:80]
+    if len(reviewer) < 3 or request.form.get("attest") != "yes":
+        return render_template("step5_generate.html", step=5, generated=False,
+                               signoff_error="Enter your name and tick the "
+                               "declaration to sign off.", pending_signoff=True)
+    with open(xml, "rb") as fh:
+        digest = _sha256(fh.read())
+    from datetime import datetime, timezone
+    rec = {"reviewer": reviewer, "sha256": digest,
+           "timestamp": datetime.now(timezone.utc).isoformat()}
+    with open(os.path.join(_filing_dir(cin, fy), "signoff.json"), "w") as fh:
+        json.dump(rec, fh)
+    con = _con()
+    appdb.log_audit(con, cin, fy, "signoff", confirmed_by=reviewer,
+                    prompt_hash=digest)
+    con.close()
+    return redirect(url_for("wizard.final"))
 
 
 @bp.route("/download")
@@ -605,8 +679,8 @@ def download():
     if not cin:
         return redirect(url_for("wizard.index"))
     path = os.path.join(_filing_dir(cin, fy), "generated.xml")
-    if not os.path.exists(path):
-        return redirect(url_for("wizard.generate"))
+    if not os.path.exists(path) or not _signed_off(cin, fy):
+        return redirect(url_for("wizard.generate"))   # clean AND signed off
     return send_file(path, as_attachment=True,
                      download_name=f"{cin}_{fy}.xml", mimetype="application/xml")
 
@@ -617,6 +691,6 @@ def final():
     cin, fy = _require_filing()
     if not cin:
         return redirect(url_for("wizard.index"))
-    if not os.path.exists(os.path.join(_filing_dir(cin, fy), "generated.xml")):
-        return redirect(url_for("wizard.generate"))   # gate: generate first
-    return render_template("step6_final.html", step=6)
+    if not _signed_off(cin, fy):
+        return redirect(url_for("wizard.generate"))   # gate: generated + signed
+    return render_template("step6_final.html", step=6, signoff=_signed_off(cin, fy))

@@ -87,6 +87,28 @@ FRIENDLY_ERRORS = {
         "fix": "Confirm all balance-sheet lines on Review. If the company has "
                "investments, their breakdown comes from the investments "
                "note."},
+    "PY_DIFFERS": {
+        "what": "A prior-year figure differs from the same figure in last "
+                "year's filing.",
+        "fix": "Fine if the comparative was restated; otherwise check the "
+               "line's element and the workbook's prior-year column."},
+    "PY_MOSTLY_DIFFERS": {
+        "what": "Most prior-year figures differ from last year's filing.",
+        "fix": "Usually the wrong workbook, sheet or scale — re-check them "
+               "on the sheet-picker and Upload steps."},
+    "LAST_YEAR_PERIOD": {
+        "what": "The uploaded last-year XML isn't the previous year's filing.",
+        "fix": "Upload the filing for the previous year to get the prior-year "
+               "cross-check."},
+    "XML_FIDELITY": {
+        "what": "The XML written to disk doesn't read back exactly as built.",
+        "fix": "Nothing is filed. This is a tool fault — report it."},
+    "UNCONFIRMED_LINES": {
+        "what": "Statement lines carrying figures haven't been confirmed, so "
+                "the filing would silently leave them out.",
+        "fix": "On Review, confirm each line's element — or, if a line must "
+               "not be filed (a working total, a duplicate), mark it "
+               "“Not filed”."},
     "MAPPING_MISFIT": {
         "what": "A confirmed statement line is mapped to an element that can't "
                 "hold its amount (text/date, or the wrong period type), so it "
@@ -577,8 +599,88 @@ def reporting_period_from_fy(fy: str) -> ReportingPeriod:
     return ReportingPeriod(cy_start, cy_end, py_start, py_end, ppy_end)
 
 
+def _period_of(ctx):
+    return ctx.period if ctx.period[0] == "instant" else tuple(ctx.period)
+
+
+def prior_year_findings(facts, contexts, rp, last_year_xml):
+    """Cross-check this filing's PRIOR-year figures against last year's
+    filing (when uploaded): its current year is our prior year. Differences
+    are warnings — comparatives can be restated — but most of them differing
+    points at a wrong workbook, scale or sheet. A last-year file for some
+    other year is reported, never silently compared."""
+    from validators.model import Finding, Severity
+    from engine.profile import _round_thousands
+    from validators.util import to_decimal
+    _, lctx, _, lfacts, _ = parse_instance(last_year_xml)
+    nondim = {c.id: c for c in lctx if not c.dims}
+    ends = [c.period[-1] for c in nondim.values()]
+    if not ends:
+        return []
+    if max(ends) != rp.py_end:
+        return [Finding("LAST_YEAR_PERIOD", Severity.WARNING,
+                        f"The uploaded last-year XML covers the year ending "
+                        f"{max(ends)}, not {rp.py_end} — prior-year figures were "
+                        f"not checked against it. Upload the filing for the "
+                        f"year ending {rp.py_end}.")]
+    theirs = {}
+    for f in lfacts:
+        c = nondim.get(f.context_id)
+        v = to_decimal(f.value) if c is not None and not f.is_nil else None
+        if v is not None:
+            theirs[(f.element, _period_of(c))] = v
+    ours = {c.id: c for c in contexts if not c.dims}
+    out, compared = [], 0
+    for f in facts:
+        c = ours.get(f.context_id)
+        if c is None or f.context_id not in ("I_PY", "D_PY"):
+            continue
+        mine, prev = to_decimal(f.value), theirs.get((f.element, _period_of(c)))
+        if mine is None or prev is None:
+            continue
+        compared += 1
+        if mine != prev and mine != _round_thousands(prev):
+            out.append(Finding("PY_DIFFERS", Severity.WARNING,
+                               f"{f.element}: prior year {mine:,} here, "
+                               f"{prev:,} in last year's filing",
+                               element=f.element, context_id=f.context_id))
+    if compared >= 5 and len(out) > compared / 2:
+        out.insert(0, Finding("PY_MOSTLY_DIFFERS", Severity.WARNING,
+                              f"{len(out)} of {compared} prior-year figures differ "
+                              f"from last year's filing — check the workbook, "
+                              f"the sheet picked and its scale."))
+    return out
+
+
+def fidelity_findings(xml: bytes, facts) -> list:
+    """Read the instance just written back in and demand every fact equals
+    what the engine meant to write — what is filed is what was checked."""
+    import io
+    from validators.model import Finding, Severity
+    from validators.util import to_decimal
+    _, _, _, back, _ = parse_instance(io.BytesIO(xml))
+    def key(f):
+        v = to_decimal(f.value)
+        return (f.element, f.context_id,
+                v if v is not None else " ".join(str(f.value or "").split()))
+    want = set(map(key, (f for f in facts if not f.is_nil)))   # equal duplicates
+    got = set(map(key, (f for f in back if not f.is_nil)))     # are legal XBRL
+    if want == got:
+        return []
+    missing = sorted(want - got, key=repr)[:3]
+    return [Finding("XML_FIDELITY", Severity.ERROR,
+                    f"The written XML does not read back as built "
+                    f"({len(want)} facts meant, {len(got)} read back; e.g. "
+                    f"{missing}). Nothing was filed — report this.")]
+
+
+def _has_figure(li) -> bool:
+    return any(v not in (None, 0) for v in (li.cy_value, li.py_value))
+
+
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
-                            report_docx: dict = None, overrides=None) -> dict:
+                            report_docx: dict = None, overrides=None,
+                            last_year_xml: str = None) -> dict:
     """Forward path: build an instance from the CONFIRMED (label -> element)
     mappings + extracted values, then validate. Only confirmed primary line
     items become facts (fail closed — Guardrail 7: unmapped items are not
@@ -690,11 +792,16 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # ever mixes them)
     items = statement_items(xlsx_path, db, overrides)
     misfits = []
+    pending = {}                     # section -> labels of unresolved lines
     for li, lab in zip(items, review_labels(items)):
         element = memory.element_for(lab)
         if element is None:
-            if li.label and li.label.strip():   # unnamed subtotals aren't gaps
-                unmapped += 1
+            if li.label and li.label.strip() and not memory.is_excluded(lab):
+                unmapped += 1                   # unnamed subtotals aren't gaps
+                # fail closed: a line carrying a figure must be confirmed or
+                # deliberately excluded — never silently left out
+                if _has_figure(li) and not memory.is_excluded(lab):
+                    pending.setdefault(li.section, []).append(lab)
             continue
         e = db.element(element)
         if e is None:
@@ -740,6 +847,21 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
+    report.extend(fidelity_findings(xml, facts))
+    if last_year_xml:
+        try:
+            report.extend(prior_year_findings(facts, contexts, rp, last_year_xml))
+        except Exception:                       # unreadable upload: say so
+            report.add("LAST_YEAR_PERIOD", Severity.WARNING,
+                       "The uploaded last-year XML could not be read — prior-"
+                       "year figures were not checked against it.")
+    for section, labs in pending.items():
+        shown = ", ".join(f"'{x}'" for x in labs[:6])
+        more = f" and {len(labs) - 6} more" if len(labs) > 6 else ""
+        report.add("UNCONFIRMED_LINES", Severity.ERROR,
+                   f"{SECTION_TITLE.get(section, section)}: {len(labs)} line"
+                   f"{'s' if len(labs) != 1 else ''} with figures not confirmed — "
+                   f"{shown}{more}.")
     if nil_unknown:
         report.add("NIL_UNKNOWN", Severity.WARNING,
                    "Not filed — not known from the statements: "

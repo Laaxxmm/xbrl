@@ -345,6 +345,22 @@ Ordered build list for sample-client readiness:
       Same 108 lines: sonnet-4-6 87, opus-4-6 88 (1.8x slower), opus-5-5 82
       (16 no-tool replies -> red); every model's greens 100% right.
 - [ ] MCA V5.1 run on one generated XML (ThinkPad) — also settles rounding.
+- [x] Guardrails v2 (3 Oct):
+      • UNCONFIRMED_LINES (ERROR): every statement line with a non-zero
+        figure must be confirmed or deliberately "Not filed" (audited
+        exclusion, kept apart from mappings; confirming clears it).
+      • XML_FIDELITY (ERROR): the written XML is read back and must equal
+        the facts built.
+      • Prior-year cross-check vs last year's filing: PY_DIFFERS /
+        PY_MOSTLY_DIFFERS warnings; LAST_YEAR_PERIOD when the uploaded file
+        is for another year.
+      • Named CS sign-off of the exact XML (SHA-256) before download / final;
+        a different file needs a new sign-off; audited with the hash.
+      • Client data owner-only at rest (umask 077; clients dir 0700,
+        app.db 0600).
+- [ ] Next guardrail candidates: wire the plumbed confidence signals
+      (debit/credit side, sibling rollup, prior-year agreement); re-run the
+      real-client E2E audit on current code.
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the

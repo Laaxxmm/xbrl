@@ -3,6 +3,8 @@
 {% block body %}
 <div class="card">
   <h1>Final steps — MCA Validation Tool V5.1</h1>
+  {% if signoff %}<p class="hint">Signed off by <strong>{{ signoff.reviewer }}</strong> ·
+    {{ signoff.timestamp[:16] }} UTC · <span class="src">{{ signoff.sha256[:16] }}…</span></p>{% endif %}
   <p class="lead">The generated XML is ready. These last steps run on the MCA
   portal and the Windows validation tool, so they can't be automated here — work
   through them in order.</p>

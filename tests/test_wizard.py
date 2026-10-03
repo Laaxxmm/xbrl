@@ -546,3 +546,83 @@ def test_local_app_refuses_foreign_hosts_and_cross_site_posts(tmp_path):
                   headers={"Origin": "http://localhost"}).status_code == 302
     cookie = app.config["SESSION_COOKIE_SAMESITE"]
     assert cookie == "Lax"
+
+
+def test_client_data_is_owner_only(tmp_path):
+    import stat
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    root = app.config["CLIENTS_ROOT"]
+    app2 = _make_app(tmp_path)                               # restart tightens
+    assert stat.S_IMODE(os.stat(root).st_mode) == 0o700
+    up = os.path.join(root, CIN, "filings", FY, "uploads")
+    for f in os.listdir(up):
+        assert stat.S_IMODE(os.stat(os.path.join(up, f)).st_mode) & 0o077 == 0, f
+    assert stat.S_IMODE(os.stat(app2.config["APP_DB"]).st_mode) == 0o600
+
+
+def test_unconfirmed_lines_block_generation_until_confirmed_or_excluded(tmp_path, db):
+    """Guardrail 7: a statement line carrying a figure is confirmed or
+    deliberately excluded (audited) — never silently left out."""
+    from app.services import generate_from_confirmed, statement_items, review_labels
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    blocked = [f for f in out["report"].errors if f.code == "UNCONFIRMED_LINES"]
+    assert {f.message.split(":")[0] for f in blocked} >= {"Balance Sheet"}
+    items = statement_items(XLSX, db)
+    labs = [l for li, l in zip(items, review_labels(items))
+            if li.section == "BS" and li.label.strip()
+            and any(v not in (None, 0) for v in (li.cy_value, li.py_value))]
+    with pytest.raises(ValueError):
+        mem.exclude(labs[0], confirmed_by="")                # exclusion needs a name
+    for lab in labs:
+        mem.exclude(lab, confirmed_by="CS One", reason="test")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert not any(f.message.startswith("Balance Sheet") for f in out["report"].errors
+                   if f.code == "UNCONFIRMED_LINES")
+    assert mem.is_excluded(labs[0]) and mem.element_for(labs[0]) is None
+    mem.confirm(labs[0], "ShareCapital", confirmed_by="CS One")   # confirming clears it
+    assert not mem.is_excluded(labs[0])
+    assert any(e["action"] == "exclude" for e in mem._data["audit_log"])
+
+
+def test_exclude_route_and_signoff_gate(tmp_path):
+    """Review's 'Mark as not filed' is audited; download/final need a named
+    sign-off of exactly the XML on disk."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    c.post("/process")
+    review = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings",
+                                         FY, "review.json")))
+    lab = next(r["label"] for r in review if r["label"].strip())
+    r = c.post("/exclude", data={"label": lab, "reason": "duplicate"})
+    assert r.status_code == 200 and "Not filed" in r.get_data(as_text=True)
+    assert c.post("/exclude", data={"label": "no such line"}).status_code == 400
+    assert "Not filed" in c.get("/review").get_data(as_text=True)
+
+    # a clean XML on disk is still locked until a named sign-off
+    d = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY)
+    with open(os.path.join(d, "generated.xml"), "wb") as fh:
+        fh.write(b"<xbrl/>")
+    assert c.get("/download").headers["Location"].endswith("/generate")
+    assert c.get("/final").headers["Location"].endswith("/generate")
+    r = c.post("/signoff", data={"reviewer": "A", "attest": "yes"})
+    assert "Enter your name" in r.get_data(as_text=True)
+    r = c.post("/signoff", data={"reviewer": "Asha Rao", "attest": "yes"})
+    assert r.headers["Location"].endswith("/final")
+    assert c.get("/download").status_code == 200
+    with open(os.path.join(d, "generated.xml"), "wb") as fh:  # a different file
+        fh.write(b"<xbrl>changed</xbrl>")
+    assert c.get("/download").headers["Location"].endswith("/generate")
+    con = appdb.connect(app.config["APP_DB"])
+    acts = {e["action"] for e in appdb.audit_for(con, CIN, FY)}
+    con.close()
+    assert {"exclude", "signoff"} <= acts

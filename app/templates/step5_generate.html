@@ -3,7 +3,10 @@
 {% block body %}
 <div class="card">
   <h1>Validate &amp; generate</h1>
-  {% if not generated %}
+  {% if pending_signoff %}
+  <div class="err" role="alert">{{ signoff_error }}</div>
+  <p><a class="btn" href="{{ url_for('wizard.generate') }}">Back to generate</a></p>
+  {% elif not generated %}
   <p class="lead">We run internal pre-checks — the balance equation, mandatory
   elements, calculation rollups and anomaly flags — then build the instance
   document. Generation is blocked while any error remains (fail closed).</p>
@@ -26,11 +29,27 @@
   <p class="muted">Generated ({{ mode }}) — {{ fact_count }} facts. Validation:
     <strong>{{ report.summary() }}</strong>.</p>
   {% if report.is_clean %}
-    <p><span class="badge green">No errors</span> Ready for the MCA validation tool.</p>
-    <div class="actions">
-      <a class="btn" href="{{ url_for('wizard.download') }}">Download XML</a>
-      <a class="btn secondary" href="{{ url_for('wizard.final') }}">Final gate →</a>
-    </div>
+    <p><span class="badge green">No errors</span> One step before the MCA validation tool:
+      a named sign-off of this exact file.</p>
+    {% if signed %}
+      <p class="hint">Signed off by <strong>{{ signed.reviewer }}</strong> ({{ signed.timestamp[:16] }} UTC).</p>
+      <div class="actions">
+        <a class="btn" href="{{ url_for('wizard.download') }}">Download XML</a>
+        <a class="btn secondary" href="{{ url_for('wizard.final') }}">Final gate →</a>
+      </div>
+    {% else %}
+      <form method="post" action="{{ url_for('wizard.signoff') }}" class="card" style="box-shadow:none;margin:8px 0">
+        <label for="reviewer">Reviewing CS — your full name</label>
+        <input id="reviewer" name="reviewer" minlength="3" maxlength="80" required autocomplete="name">
+        <label style="font-weight:400;display:flex;gap:8px;align-items:flex-start">
+          <input type="checkbox" name="attest" value="yes" required style="width:auto;margin-top:3px">
+          I have checked the confirmed mappings and the figures against the signed financial
+          statements, and I sign off this XML for filing.</label>
+        <p class="hint">File fingerprint (SHA-256): <span class="src">{{ digest }}</span> — the sign-off is
+          recorded against exactly this file; regenerating a different file needs a new sign-off.</p>
+        <button class="btn" type="submit">Sign off and continue →</button>
+      </form>
+    {% endif %}
   {% else %}
     <p><span class="badge red">{{ report.errors|length }} errors must be fixed</span>
       No XML is produced until every error is fixed.</p>

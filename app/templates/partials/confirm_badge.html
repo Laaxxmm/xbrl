@@ -1,1 +1,1 @@
-{% if error %}<span class="badge red" role="alert">✗ Not saved — {{ error }}</span>{% else %}<span class="badge green">✓ {{ element }}</span>{% endif %}
+{% if error %}<span class="badge red" role="alert">✗ Not saved — {{ error }}</span>{% elif excluded %}<span class="badge" style="background:#eef1f5;color:var(--muted)">⊘ Not filed</span>{% else %}<span class="badge green">✓ {{ element }}</span>{% endif %}
