@@ -38,10 +38,13 @@
   {% else %}
   <div class="card" style="border-left:4px solid var(--red)">
     <strong>⚠ Extraction check found figures we did NOT capture.</strong>
-    Verify each cell below in your workbook — if it belongs in the statements,
-    fix the layout (or use the template) and re-process:
+    Generation stays blocked until this is resolved — fix the layout (or use the
+    template) and upload the workbook again:
     <ul style="margin:6px 0 0">
-    {% for s in tieout.sheets %}{% for m in s.missed %}
+    {% for s in tieout.sheets %}{% if s.uncached %}
+      <li><span class="src">{{ s.sheet }}</span>: {{ s.uncached|length }} formula cells have no
+        saved result (e.g. {{ s.uncached[:3]|join(', ') }}) — open the workbook in Excel and Save.</li>
+    {% endif %}{% for m in s.missed %}
       <li><span class="src">{{ s.sheet }}!{{ m.cell }}</span> holds {{ m.value }}</li>
     {% endfor %}{% endfor %}
     </ul>

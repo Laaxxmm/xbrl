@@ -448,3 +448,53 @@ def test_real_hpl_statements_match_its_accepted_filing():
         v = [int(li.cy_value.quantize(Decimal(1), ROUND_HALF_UP))
              for li in res.line_items if li.section == sec and li.cy_value]
         assert v and sum(x in filed for x in v) / len(v) >= floor, sec
+
+
+# ------------------------------------------ no silent "complete" (audit #2)
+def _t_format_bs(tmp_path):
+    """Old Schedule VI 'T' balance sheet: liabilities left, assets right,
+    both blocks dated 2025 / 2024."""
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Balance Sheet"
+    for c, h in enumerate(("Particulars", "31.03.2025", "31.03.2024", None,
+                           "Particulars", "31.03.2025", "31.03.2024"), 1):
+        ws.cell(1, c, h)
+    for r, (l, a, b, l2, a2, b2) in enumerate([
+            ("Share capital", 100000, 100000, "Fixed assets", 150000, 120000),
+            ("Reserves", 50000, 20000, "Inventories", 30000, 40000),
+            ("Trade payables", 30000, 40000, None, None, None)], start=2):
+        for c, v in enumerate((l, a, b, None, l2, a2, b2), 1):
+            if v is not None:
+                ws.cell(r, c, v)
+    p = tmp_path / "t_format.xlsx"; wb.save(p)
+    return str(p)
+
+
+def test_side_by_side_balance_sheet_is_never_reported_complete(tmp_path):
+    """The comparative is the newest OLDER year — a second '2025' column is
+    another block, not the prior year — and that block's figures count as
+    missed (they used to be ignored as 'older comparatives': silent loss of
+    the whole assets side)."""
+    from extraction.tieout import tieout_report
+    p = _t_format_bs(tmp_path)
+    sc = extract_statements(p).find("BS", "share capital")
+    assert sc.cy_source.cell == "B2" and sc.py_source.cell == "C2"
+    rep = tieout_report(p)
+    assert not rep["complete"]
+    missed = {m["cell"] for m in rep["sheets"][0]["missed"]}
+    assert {"F2", "G2", "F3", "G3"} <= missed
+
+
+def test_formulas_without_saved_results_are_not_read_as_empty(tmp_path):
+    """A workbook written by a tool that doesn't calculate stores formulas
+    with no result; read as values they look empty. The gate names them."""
+    import openpyxl
+    from extraction.tieout import tieout_report
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Balance Sheet"
+    ws["A1"] = "Particulars"; ws["B1"] = "31 March 2025"; ws["C1"] = "31 March 2024"
+    ws["A2"] = "Share capital"; ws["B2"] = "=100000"; ws["C2"] = "=100000"
+    ws["A3"] = "Reserves"; ws["B3"] = "=50000"; ws["C3"] = "=20000"
+    p = tmp_path / "uncached.xlsx"; wb.save(p)          # openpyxl saves no results
+    rep = tieout_report(str(p))
+    assert not rep["complete"]
+    assert {"B2", "C2", "B3", "C3"} <= set(rep["sheets"][0]["uncached"])

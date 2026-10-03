@@ -56,6 +56,7 @@ class Sheet:
 
 class Book:
     def __init__(self, path):
+        self._path, self._uncached = path, {}
         self._wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
         self._lock = threading.Lock()
         self.sheetnames = list(self._wb.sheetnames)
@@ -73,6 +74,22 @@ class Book:
                     if c.value is not None and getattr(c, "row", None):
                         grid[(c.row, c.column)] = _Cell(c.value, c.number_format)
         return grid
+
+    def uncached_formulas(self, title) -> set:
+        """(row, col) of formula cells with NO saved result — workbooks
+        written by tools that don't calculate (some exports, scripts). Read
+        with data_only they look empty, so their figures would vanish."""
+        if title not in self._uncached:
+            grid = self[title]._load()
+            wb = openpyxl.load_workbook(self._path, read_only=True, data_only=False)
+            try:
+                self._uncached[title] = {
+                    (c.row, c.column) for row in wb[title].iter_rows() for c in row
+                    if isinstance(c.value, str) and c.value.startswith("=")
+                    and getattr(c, "row", None) and (c.row, c.column) not in grid}
+            finally:
+                wb.close()
+        return self._uncached[title]
 
     def close(self):
         """No-op: the book stays cached for the next request on this file."""

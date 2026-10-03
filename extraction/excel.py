@@ -101,7 +101,12 @@ def _value_columns(ws, header_row, label_col):
     year_cols = _year_columns(ws, header_row)
     if year_cols:
         year_cols.sort(key=lambda x: x[1], reverse=True)
-        return year_cols[0][0], (year_cols[1][0] if len(year_cols) > 1 else None)
+        cy, cy_year = year_cols[0]
+        # the prior year is the newest year OLDER than the current one — a
+        # second column dated the same year is another block (a "T" balance
+        # sheet's assets side), never the comparative
+        py = next((c for c, y in year_cols if y < cy_year), None)
+        return cy, py
 
     cy = py = None
     for c in range(label_col + 1, ws.max_column + 1):

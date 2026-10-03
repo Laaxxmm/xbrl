@@ -610,3 +610,21 @@ def test_stale_caption_only_misfit_is_never_replayed(tmp_path, db):
     assert mem.element_for(lab, "BS") is None
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     assert any(f.code == "UNCONFIRMED_LINES" and lab in f.message for f in out["report"].errors)
+
+
+def test_incomplete_extraction_blocks_generation(tmp_path, db):
+    """A figure the extractor never read can't be confirmed, so the filing
+    would silently miss it: generation is blocked (TIEOUT_INCOMPLETE)."""
+    import openpyxl
+    from app.services import generate_from_confirmed
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Balance Sheet"
+    for c, h in enumerate(("Particulars", "31.03.2025", "31.03.2024", None,
+                           "Particulars", "31.03.2025", "31.03.2024"), 1):
+        ws.cell(1, c, h)
+    ws["A2"] = "Share capital"; ws["B2"] = 100000; ws["C2"] = 100000
+    ws["E2"] = "Fixed assets"; ws["F2"] = 100000; ws["G2"] = 100000
+    p = tmp_path / "t.xlsx"; wb.save(p)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    errs = [f for f in out["report"].errors if f.code == "TIEOUT_INCOMPLETE"]
+    assert errs and "F2" in errs[0].message

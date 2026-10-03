@@ -36,6 +36,7 @@ class SheetTieout:
     missed: list = field(default_factory=list)      # [{cell, value}]
     ignored_year_cols: list = field(default_factory=list)  # [{col, year}]
     extra_cols: list = field(default_factory=list)  # [{col, count, kind}]
+    uncached: list = field(default_factory=list)    # formula cells, no result
 
 
 def _numbers(ws, header_row, c, last_row):
@@ -74,7 +75,13 @@ def _scan_sheet(ws, section, captured, header_row, label_col):
     cols = statement_columns(ws, header_row, label_col)
     year_cols = _year_columns(ws, header_row)
     filed = {cols["cy"], cols["py"]} - {None}
-    older = {c: y for c, y in year_cols if c not in filed}
+    filed_years = [y for c, y in year_cols if c in filed]
+    # only a column dated BEFORE the years we file is an older comparative;
+    # one dated with a filed year that we didn't read is a second block of
+    # the statement (a "T" balance sheet's assets side) — its figures count
+    older = {c: y for c, y in year_cols
+             if c not in filed and filed_years and y < min(filed_years)}
+    same_year = {c for c, y in year_cols if c not in filed and c not in older}
     body = filed | ({cols["cy_inner"], cols["py_inner"]} - {None})
     last = max(body) if body else label_col
     rep = SheetTieout(sheet=ws.title, section=section, scanned_cols=[],
@@ -86,7 +93,7 @@ def _scan_sheet(ws, section, captured, header_row, label_col):
         nums = _numbers(ws, header_row, c, cols["last_row"])
         if not nums or not _is_amounts(nums):
             continue
-        if c > last:
+        if c > last and c not in same_year:
             rep.extra_cols.append({"col": get_column_letter(c), "count": len(nums),
                                    "kind": "difference" if _is_difference(ws, cols, nums)
                                    else "unlabelled"})
@@ -125,16 +132,20 @@ def tieout_report(xlsx_path: str, overrides=None) -> dict:
             header_row, label_col = _find_header_row(ws)
             if header_row is None:
                 continue
-            sheets.append(_scan_sheet(ws, section, captured, header_row, label_col))
+            rep = _scan_sheet(ws, section, captured, header_row, label_col)
+            last = statement_columns(ws, header_row, label_col)["last_row"]
+            rep.uncached = sorted(f"{get_column_letter(c)}{r}"
+                                  for r, c in wb.uncached_formulas(title) if r <= last)
+            sheets.append(rep)
     finally:
         wb.close()
 
     found = set(result.meta.get("sections", {}))
     missing = sorted({"BS", "PL", "CFS"} - found)
-    return {"complete": all(not s.missed for s in sheets),
+    return {"complete": all(not s.missed and not s.uncached for s in sheets),
             "missing_sections": missing,
             "sheets": [{"sheet": s.sheet, "section": s.section,
                         "scanned_cols": s.scanned_cols, "missed": s.missed,
                         "ignored_year_cols": s.ignored_year_cols,
-                        "extra_cols": s.extra_cols}
+                        "extra_cols": s.extra_cols, "uncached": s.uncached}
                        for s in sheets]}

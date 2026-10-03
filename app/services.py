@@ -104,6 +104,13 @@ FRIENDLY_ERRORS = {
     "XML_FIDELITY": {
         "what": "The XML written to disk doesn't read back exactly as built.",
         "fix": "Nothing is filed. This is a tool fault — report it."},
+    "TIEOUT_INCOMPLETE": {
+        "what": "Figures in the statements were not read (an unusual layout, "
+                "e.g. a side-by-side balance sheet, or formulas saved without "
+                "their results), so the filing would silently miss them.",
+        "fix": "Follow the message: re-save the workbook in Excel, or lay the "
+               "statement out one column per year (or use the template), "
+               "then upload again."},
     "UNCONFIRMED_LINES": {
         "what": "Statement lines carrying figures haven't been confirmed, so "
                 "the filing would silently leave them out.",
@@ -994,6 +1001,21 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             report.add("LAST_YEAR_PERIOD", Severity.WARNING,
                        "The uploaded last-year XML could not be read — prior-"
                        "year figures were not checked against it.")
+    # the completeness gate blocks: a figure in the statements that was never
+    # read can't be confirmed, so it would be silently absent from the filing
+    from extraction.tieout import tieout_report
+    for sh in tieout_report(xlsx_path, overrides)["sheets"]:
+        if sh["uncached"]:
+            report.add("TIEOUT_INCOMPLETE", Severity.ERROR,
+                       f"{sh['sheet']}: {len(sh['uncached'])} formula cells have no "
+                       f"saved result (e.g. {', '.join(sh['uncached'][:3])}), so they "
+                       f"read as empty. Open the workbook in Excel, Save, and "
+                       f"upload it again.")
+        if sh["missed"]:
+            cells = ", ".join(f"{m['cell']} ({m['value']})" for m in sh["missed"][:5])
+            report.add("TIEOUT_INCOMPLETE", Severity.ERROR,
+                       f"{sh['sheet']}: {len(sh['missed'])} figures in the statement "
+                       f"were not read — {cells}.")
     for section, labs in pending.items():
         shown = ", ".join(f"'{x}'" for x in labs[:6])
         more = f" and {len(labs) - 6} more" if len(labs) > 6 else ""
