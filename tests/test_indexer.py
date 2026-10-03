@@ -53,14 +53,32 @@ CANNED_SEARCHES = [
 
 
 @pytest.fixture(scope="session")
-def stats():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    return index_taxonomy(TAXONOMY_DIR, DB_PATH)
+def built_path(tmp_path_factory):
+    """A fresh build into a temp file — never over the shipped
+    data/taxonomy.db, which the running app and other processes hold open
+    (an in-place rebuild under them failed with 'disk I/O error')."""
+    return str(tmp_path_factory.mktemp("index") / "taxonomy.db")
 
 
 @pytest.fixture(scope="session")
-def db(stats):
-    return TaxonomyDB(DB_PATH)
+def stats(built_path):
+    return index_taxonomy(TAXONOMY_DIR, built_path)
+
+
+@pytest.fixture(scope="session")
+def db(stats, built_path):
+    return TaxonomyDB(built_path)
+
+
+def test_shipped_db_matches_a_fresh_build(db):
+    """data/taxonomy.db (what the app reads) is not stale against the
+    indexer + taxonomy: every table has the same rows as a fresh build."""
+    shipped = TaxonomyDB(DB_PATH)
+    for t in ("elements", "labels", "presentation", "calculation", "dimensions",
+              "elrs", "typed_domains", "type_facets"):
+        q = f"SELECT * FROM {t}"
+        assert sorted(map(tuple, shipped.con.execute(q))) == \
+            sorted(map(tuple, db.con.execute(q))), t
 
 
 # ---------------------------------------------------------------- counts
