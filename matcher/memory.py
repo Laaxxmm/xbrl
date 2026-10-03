@@ -133,8 +133,10 @@ class ClientMemory:
                 confidence: str = None, model: str = None,
                 prompt_hash: str = None, confirmed_by: str = None,
                 timestamp: str = None, save: bool = True,
-                section: str = None) -> dict:
-        """Record a confirmed mapping with full provenance."""
+                section: str = None, combine: bool = False) -> dict:
+        """Record a confirmed mapping with full provenance. combine: the CS
+        chose to file this line ADDED to another line of the same statement
+        already confirmed under the same element (one fact, the sum)."""
         key = self._key(label, section)
         if not key:
             raise ValueError(f"label normalizes to empty: {label!r}")
@@ -155,6 +157,8 @@ class ClientMemory:
         record = {"label": label, "element": element, "provenance": provenance}
         if section:
             record["section"] = section
+        if combine:
+            record["combine"] = True
         self._data["mappings"][key] = record
         self._data.get("excluded", {}).pop(key, None)    # a mapping supersedes it
         self._data["audit_log"].append(

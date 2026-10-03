@@ -324,6 +324,11 @@ def sheets():
             sheet = request.form.get("sheet_" + sec) or None
             if sheet not in titles:            # only sheets that exist, ever
                 sheet = None
+            years = next((c["years"] for c in cands[sec] if c["sheet"] == sheet), [])
+            if sheet and years and int(fy[:4]) + 1 not in years:
+                errors.append(f"“{sheet}” is dated {'/'.join(map(str, years))}, not this "
+                              f"filing's year (FY {fy}) — its figures would be filed as "
+                              f"this year's. Upload this year's workbook.")
             if sheet is None and sec != "CFS" and titles:
                 errors.append(f"Choose which sheet is the "
                               f"{services.SECTION_TITLE[sec]}.")
@@ -591,12 +596,21 @@ def confirm():
     if misfit:                                   # 200 so HTMX shows the reason
         return render_template("partials/confirm_badge.html",
                                label=label, element=element, error=misfit)
+    mem = _memory(cin)
+    combine = request.form.get("combine") == "1"
+    others = [r["label"] for r in (_load_rows(cin, fy) or [])
+              if r["section"] == row["section"] and r["label"] != label
+              and mem.element_for(r["label"], r["section"]) == element]
+    if others and not combine:                   # ask: add to it, or re-pick
+        return render_template("partials/confirm_badge.html", label=label,
+                               element=element, section=row["section"],
+                               already=others[0])
     con = _con()
     services.confirm_mapping(
-        _memory(cin), label, element,
+        mem, label, element,
         confirmed_by=_cs(), source="manual",
         confidence=row.get("confidence"),        # the computed one, never posted
-        app_con=con, cin=cin, fy=fy, section=row["section"])
+        app_con=con, cin=cin, fy=fy, section=row["section"], combine=combine)
     con.close()
     # HTMX swaps the row's status cell
     return render_template("partials/confirm_badge.html",

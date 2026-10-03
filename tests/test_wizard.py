@@ -726,3 +726,46 @@ def test_disclosures_page_saves_answers_and_coverage_shows_gaps(tmp_path):
     gen = c.post("/generate").get_data(as_text=True)
     assert "What this filing contains" in gen and "CARO clauses" in gen
     assert "1 of 18" in gen                                   # one clause answered
+
+
+def test_review_offers_to_add_a_line_to_an_element_already_used(tmp_path):
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    c.post("/process")
+    review = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings",
+                                         FY, "review.json")))
+    a, b = [r for r in review if r["section"] == "BS" and r["label"].strip()][:2]
+    el = "ShareCapital"
+    assert "✓" in c.post("/confirm", data={"label": a["label"], "section": "BS",
+                                           "element": el}).get_data(as_text=True)
+    ask = c.post("/confirm", data={"label": b["label"], "section": "BS",
+                                   "element": el}).get_data(as_text=True)
+    assert "already filed" in ask and 'name="combine" value="1"' in ask
+    mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
+    assert mem.element_for(b["label"], "BS") is None                # not saved yet
+    c.post("/confirm", data={"label": b["label"], "section": "BS", "element": el,
+                             "combine": "1"})
+    mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
+    assert mem.lookup(b["label"], "BS")["combine"] is True
+
+
+def test_a_sheet_for_another_year_cannot_be_forced(tmp_path):
+    """Audit #2 NEW-7: forcing HPL's FY 2023-24 sheets into FY 2024-25 filed
+    last year's figures as this year's with only a warning."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": FY,
+                           "taxonomy": "C&I"})
+    p = _one_sheet_wb(tmp_path, "old.xlsx", "", (2024, 2023), value=51000000)
+    with open(p, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    r = c.post("/sheets", data={"sheet_BS": "Balance Sheet", "sheet_PL": "Profit and Loss",
+                                "scale_BS": "1", "scale_PL": "1", "sheet_CFS": ""})
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200 and "not this filing" in body

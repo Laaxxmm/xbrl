@@ -1,1 +1,6 @@
-{% if error %}<span class="badge red" role="alert">✗ Not saved — {{ error }}</span>{% elif excluded %}<span class="badge" style="background:#eef1f5;color:var(--muted)">⊘ Not filed</span>{% else %}<span class="badge green">✓ {{ element }}</span>{% endif %}
+{% if error %}<span class="badge red" role="alert">✗ Not saved — {{ error }}</span>{% elif excluded %}<span class="badge" style="background:#eef1f5;color:var(--muted)">⊘ Not filed</span>{% elif already %}<div role="alert" class="hint" style="color:var(--ink)"><strong>{{ element }}</strong> is already filed for “{{ already }}”.
+<form hx-post="{{ url_for('wizard.confirm') }}" hx-target="closest div" hx-swap="outerHTML" style="margin:4px 0 0">
+  <input type="hidden" name="label" value="{{ label }}"><input type="hidden" name="section" value="{{ section }}">
+  <input type="hidden" name="element" value="{{ element }}"><input type="hidden" name="combine" value="1">
+  <button class="btn secondary" type="submit">Add this line to it</button>
+</form> — or pick a different element.</div>{% else %}<span class="badge green">✓ {{ element }}</span>{% endif %}

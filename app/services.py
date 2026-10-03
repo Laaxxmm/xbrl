@@ -105,6 +105,10 @@ FRIENDLY_ERRORS = {
     "XML_FIDELITY": {
         "what": "The XML written to disk doesn't read back exactly as built.",
         "fix": "Nothing is filed. This is a tool fault — report it."},
+    "LINES_COMBINED": {
+        "what": "Several statement lines are filed as one element, added "
+                "together — as you chose on Review.",
+        "fix": "Nothing to do if that is how the accepted filing reports them."},
     "SIGN_UNVERIFIED": {
         "what": "A negative cash-flow line is filed under an element the "
                 "taxonomy doesn't include in any sum, so its sign can't be "
@@ -649,11 +653,11 @@ def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
                     confirmed_by: str, source: str = "manual",
                     confidence: str = None, model: str = None,
                     prompt_hash: str = None, app_con=None, cin=None, fy=None,
-                    section: str = None):
+                    section: str = None, combine: bool = False):
     """Persist a confirmed mapping (memory) and record it in the audit log."""
     rec = memory.confirm(label, element, source=source, confidence=confidence,
                          model=model, prompt_hash=prompt_hash,
-                         confirmed_by=confirmed_by, section=section)
+                         confirmed_by=confirmed_by, section=section, combine=combine)
     if app_con is not None:
         from app import db as appdb
         appdb.log_audit(app_con, cin, fy, "confirm", label=label,
@@ -1169,6 +1173,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     signs = presentation_signs(items, [e if e and not element_fits_row(db, e, li.section)
                                        else None for e, li in zip(confirmed, items)], db)
     line_counts = {}                 # statement -> [filed, lines to file]
+    combined = {}                    # (statement, element, ctx) -> first fact + sum
     for idx, (li, lab) in enumerate(zip(items, labels)):
         element = confirmed[idx]
         if (li.label.strip() and _has_figure(li)
@@ -1206,16 +1211,25 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             value = value * mult
             return str(_round_thousands(value) if monetary else value)
 
-        if li.cy_value is not None:
-            facts.append(Fact(element=element,
-                              context_id="I_CY" if instant else "D_CY",
-                              value=_v(li.cy_value), unit_id=unit_id,
-                              decimals=decimals))
-        if li.py_value is not None:
-            facts.append(Fact(element=element,
-                              context_id="I_PY" if instant else "D_PY",
-                              value=_v(li.py_value), unit_id=unit_id,
-                              decimals=decimals))
+        rec = memory.lookup(lab, li.section) or {}
+        for ctx, raw in (("I_CY" if instant else "D_CY", li.cy_value),
+                         ("I_PY" if instant else "D_PY", li.py_value)):
+            if raw is None:
+                continue
+            slot = (li.section, element, ctx)
+            if slot in combined and (rec.get("combine") or combined[slot]["combine"]):
+                # the CS chose "add this line to it": one fact, the sum
+                g = combined[slot]
+                g["raw"] += raw * mult
+                g["labels"].append(lab)
+                g["fact"].value = (str(_round_thousands(g["raw"])) if monetary
+                                   else str(g["raw"]))
+                continue
+            fact = Fact(element=element, context_id=ctx, value=_v(raw),
+                        unit_id=unit_id, decimals=decimals)
+            facts.append(fact)
+            combined.setdefault(slot, {"raw": raw * mult, "labels": [lab], "fact": fact,
+                                       "combine": bool(rec.get("combine"))})
     # required totals the workbook doesn't print: filed as the sum of their
     # confirmed parts once the CS has confirmed that (Review), else reported
     filed = {(f.element, f.context_id): f.value for f in facts}
@@ -1283,6 +1297,12 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                        f"'{labels[idx]}' ({SECTION_TITLE.get(li.section, li.section)}) "
                        f"shown {shown} is filed with the opposite sign under "
                        f"{confirmed[idx]} — {why}.", element=confirmed[idx])
+    for (section, el, ctx), g in combined.items():
+        if len(g["labels"]) > 1 and ctx in ("I_CY", "D_CY"):
+            report.add("LINES_COMBINED", Severity.WARNING,
+                       f"{SECTION_TITLE.get(section, section)}: "
+                       + " + ".join(f"'{x}'" for x in g["labels"])
+                       + f" filed together as {el} (you chose to add them).", element=el)
     for idx, (li, lab) in enumerate(zip(items, labels)):
         el = confirmed[idx]
         if (el and li.section == "CFS" and idx not in signs

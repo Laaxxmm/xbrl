@@ -825,3 +825,29 @@ def test_sign_blocks_skip_zero_rows_and_respect_tax_credits(db):
     ctxs = generate_base_contexts(reporting_period_from_fy(FY), cin="X")
     neg_tax = Fact("TaxExpense", "D_CY", value="-30000", unit_id="INR", decimals="-1")
     assert "SIGN_CONVENTION" not in [f.code for f in validate_all([neg_tax], ctxs, db).errors]
+
+
+def test_lines_the_cs_combines_file_as_one_summed_fact(tmp_path, db):
+    """Audit #2 NEW-6: two workbook lines the accepted filing reports as one
+    element (Syeds' borrowing proceeds). Only with the CS's explicit 'add'
+    are they summed; otherwise the duplicate conflict stands."""
+    import openpyxl
+    from app.services import generate_from_confirmed
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Cash Flow"
+    ws["A1"] = "Particulars"; ws["B1"] = "31 March 2025"; ws["C1"] = "31 March 2024"
+    ws["A2"] = "Proceeds from long-term borrowings"; ws["B2"] = 1000000; ws["C2"] = 0
+    ws["A3"] = "Proceeds from short-term borrowings"; ws["B3"] = 500000; ws["C3"] = 225667000
+    p = tmp_path / "cfs.xlsx"; wb.save(p)
+    el = "ProceedsFromBorrowingsClassifiedAsFinancingActivities"
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm("Proceeds from long-term borrowings", el, confirmed_by="cs", section="CFS")
+    mem.confirm("Proceeds from short-term borrowings", el, confirmed_by="cs", section="CFS")
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    assert "DUPLICATE_CONFLICT" in {f.code for f in out["report"].errors}
+    mem.confirm("Proceeds from short-term borrowings", el, confirmed_by="cs", section="CFS",
+                combine=True)
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    vals = {f.context_id: f.value for f in out["facts"] if f.element == el}
+    assert vals == {"D_CY": "1500000", "D_PY": "225667000"}
+    assert "DUPLICATE_CONFLICT" not in {f.code for f in out["report"].errors}
+    assert any(f.code == "LINES_COMBINED" for f in out["report"].warnings)
