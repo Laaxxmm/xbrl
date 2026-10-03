@@ -748,6 +748,7 @@ def test_review_offers_to_add_a_line_to_an_element_already_used(tmp_path):
     ask = c.post("/confirm", data={"label": b["label"], "section": "BS",
                                    "element": el}).get_data(as_text=True)
     assert "already filed" in ask and 'name="combine" value="1"' in ask
+    assert " = <strong>" in ask                  # R4-4: the sum it would file, shown
     mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
     assert mem.element_for(b["label"], "BS") is None                # not saved yet
     c.post("/confirm", data={"label": b["label"], "section": "BS", "element": el,
@@ -771,6 +772,18 @@ def test_a_sheet_for_another_year_cannot_be_forced(tmp_path):
                                 "scale_BS": "1", "scale_PL": "1", "sheet_CFS": ""})
     body = r.get_data(as_text=True)
     assert r.status_code == 200 and "not this filing" in body
+    # re-run #4 R4-1: going straight to Process / Generate must not bypass it
+    d = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY)
+    for step in ("/process", "/generate"):
+        r = c.post(step)
+        assert r.status_code == 302 and r.headers["Location"].endswith("/sheets")
+    assert not os.path.exists(os.path.join(d, "review.json"))
+    # a saved choice naming a wrong-year sheet (an older version wrote one) too
+    with open(os.path.join(d, "sheet_config.json"), "w") as fh:
+        json.dump({"BS": {"sheet": "Balance Sheet", "scale": 1},
+                   "PL": {"sheet": "Profit and Loss", "scale": 1},
+                   "CFS": {"sheet": None, "scale": 1}}, fh)
+    assert c.post("/process").headers["Location"].endswith("/sheets")
 
 
 def test_sheet_step_asks_and_accepts_any_sheet_when_a_statement_isnt_found(tmp_path):

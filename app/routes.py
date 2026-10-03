@@ -309,6 +309,27 @@ def _needs_sheet_picker(xlsx, fy) -> bool:
             or any(c["years"] and fy_end not in c["years"] for c in every))
 
 
+def _sheet_choice_missing(cin, fy) -> bool:
+    """Gate for /process and /generate: the sheet step must be completed
+    whenever it would ask, and a saved choice must not name a sheet dated
+    for another year — a direct POST never reads the workbook as-is then
+    (re-run #4 R4-1: last year's sheets were filed as this year's)."""
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return False
+    config = _sheet_config(cin, fy)
+    if config is None:
+        return _needs_sheet_picker(xlsx, fy)
+    try:
+        cands = services.section_sheet_candidates(xlsx)
+    except Exception:                      # unreadable: /process reports it plainly
+        return False
+    fy_end = int(fy[:4]) + 1
+    return any(c["years"] and fy_end not in c["years"]
+               for sec, pick in config.items() for c in cands.get(sec, [])
+               if c["sheet"] == (pick or {}).get("sheet"))
+
+
 @bp.route("/sheets", methods=["GET", "POST"])
 def sheets():
     cin, fy = _require_filing()
@@ -376,6 +397,8 @@ def process():
     if not cin:
         return redirect(url_for("wizard.index"))
     xlsx = _financials_path(cin, fy)
+    if _sheet_choice_missing(cin, fy):
+        return redirect(url_for("wizard.sheets"))
     overrides = _sheet_config(cin, fy)
     if request.method == "POST":
         if not xlsx:
@@ -605,13 +628,21 @@ def confirm():
                                label=label, element=element, error=misfit)
     mem = _memory(cin)
     combine = request.form.get("combine") == "1"
-    others = [r["label"] for r in (_load_rows(cin, fy) or [])
+    others = [r for r in (_load_rows(cin, fy) or [])
               if r["section"] == row["section"] and r["label"] != label
               and mem.element_for(r["label"], r["section"]) == element]
     if others and not combine:                   # ask: add to it, or re-pick
+        from decimal import Decimal
+        sums = []                                # "A + B = C" per year, as shown
+        for key, year in (("cy_value", "This year"), ("py_value", "Last year")):
+            vals = [Decimal(r[key]) for r in others + [row] if r.get(key)]
+            if any(vals):
+                sums.append({"year": year, "parts": " + ".join(f"{v:,.0f}" for v in vals),
+                             "total": f"{sum(vals):,.0f}",
+                             "mixed": any(v > 0 for v in vals) and any(v < 0 for v in vals)})
         return render_template("partials/confirm_badge.html", label=label,
                                element=element, section=row["section"],
-                               already=others[0])
+                               already=others[0]["label"], sums=sums)
     con = _con()
     services.confirm_mapping(
         mem, label, element,
@@ -705,6 +736,8 @@ def generate():
         return redirect(url_for("wizard.index"))
     if not _financials_path(cin, fy):          # gate: nothing uploaded yet
         return redirect(url_for("wizard.upload"))
+    if _sheet_choice_missing(cin, fy):         # gate: sheet step not settled
+        return redirect(url_for("wizard.sheets"))
     if request.method == "POST":
         db = current_app.taxonomy
         # Always this year's workbook + the CS's confirmed mappings. An

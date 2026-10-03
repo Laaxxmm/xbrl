@@ -827,6 +827,56 @@ def test_sign_blocks_skip_zero_rows_and_respect_tax_credits(db):
     assert "SIGN_CONVENTION" not in [f.code for f in validate_all([neg_tax], ctxs, db).errors]
 
 
+def test_undecided_block_follows_its_statements_style(db):
+    """Re-run #4 R4-2: Syeds' 'Cash generated from operations' unfiled, so the
+    operating block holds only 'Income tax paid' (-3,920,929) and can't be
+    decided; IncomeTaxesPaidRefundClassifiedAsOperatingActivities also adds
+    into a notes total, so the subtract-only fallback skips it. The investing
+    block shows effects, so the statement does — the tax line is flipped."""
+    from decimal import Decimal as D
+    from extraction.model import LineItem
+    from app.services import presentation_signs
+    L = lambda r, label, cy, py: LineItem(label, "CFS", None if cy is None else D(cy),
+                                          None if py is None else D(py), row=r)
+    tax = "IncomeTaxesPaidRefundClassifiedAsOperatingActivities"
+    op = [L(29, "Cash generated from operations", -519, -123140168),
+          L(30, "Income tax paid", 0, -3920929),
+          L(32, "Net cash from operating activities", -519, -127061097)]
+    op_els = [None, tax, "CashFlowsFromUsedInOperatingActivitiesBeforeExtraordinaryItems"]
+    inv = [L(35, "Purchase of PPE", -100, -50), L(36, "Sale of PPE", 30, 10),
+           L(37, "Net cash used in investing", -70, -40)]
+    inv_els = ["PurchaseOfTangibleAssetsClassifiedAsInvestingActivities",
+               "ProceedsFromSalesOfTangibleAssetsClassifiedAsInvestingActivities",
+               "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems"]
+    assert presentation_signs(op, op_els, db) == {}            # nothing to go on
+    flips = presentation_signs(op + inv, op_els + inv_els, db)
+    assert flips[1][0] == -1 and flips[3][0] == -1 and 2 not in flips
+    # a statement in convention: the undecided line stays as shown (a refund)
+    conv = [L(35, "Purchase of PPE", 100, 50), L(36, "Sale of PPE", 30, 10),
+            L(37, "Net cash used in investing", -70, -40)]
+    assert presentation_signs(op + conv, op_els + inv_els, db) == {}
+
+
+def test_sign_unverified_skips_totals_and_flags_paid_or_refund_lines(tmp_path, db):
+    """R4-3: a net decrease in cash is a total — no warning. R4-2: a paid-or-
+    refund line left negative must not file silently."""
+    import openpyxl
+    from app.services import generate_from_confirmed
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Cash Flow"
+    ws["A1"] = "Particulars"; ws["B1"] = "31 March 2025"; ws["C1"] = "31 March 2024"
+    ws["A2"] = "Income tax paid"; ws["B2"] = 0; ws["C2"] = -3920929
+    ws["A4"] = "Net decrease in cash"; ws["B4"] = -5000; ws["C4"] = 0
+    p = tmp_path / "cfs.xlsx"; wb.save(p)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm("Income tax paid", "IncomeTaxesPaidRefundClassifiedAsOperatingActivities",
+                confirmed_by="cs", section="CFS")
+    mem.confirm("Net decrease in cash", "IncreaseDecreaseInCashAndCashEquivalents",
+                confirmed_by="cs", section="CFS")
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    flagged = {f.element for f in out["report"].warnings if f.code == "SIGN_UNVERIFIED"}
+    assert flagged == {"IncomeTaxesPaidRefundClassifiedAsOperatingActivities"}
+
+
 def test_lines_the_cs_combines_file_as_one_summed_fact(tmp_path, db):
     """Audit #2 NEW-6: two workbook lines the accepted filing reports as one
     element (Syeds' borrowing proceeds). Only with the CS's explicit 'add'

@@ -1,4 +1,5 @@
 {% if error %}<span class="badge red" role="alert">✗ Not saved — {{ error }}</span>{% elif excluded %}<span class="badge" style="background:#eef1f5;color:var(--muted)">⊘ Not filed</span>{% elif already %}<div role="alert" class="hint" style="color:var(--ink)"><strong>{{ element }}</strong> is already filed for “{{ already }}”.
+{% for s in sums %}<div>{{ s.year }}: {{ s.parts }} = <strong>{{ s.total }}</strong>{% if s.mixed %} <span class="amber" style="padding:0 4px">one figure adds, another subtracts — check they belong together</span>{% endif %}</div>{% endfor %}
 <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="closest div" hx-swap="outerHTML" style="margin:4px 0 0">
   <input type="hidden" name="label" value="{{ label }}"><input type="hidden" name="section" value="{{ section }}">
   <input type="hidden" name="element" value="{{ element }}"><input type="hidden" name="combine" value="1">

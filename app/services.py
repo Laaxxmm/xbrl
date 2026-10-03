@@ -110,11 +110,12 @@ FRIENDLY_ERRORS = {
                 "together — as you chose on Review.",
         "fix": "Nothing to do if that is how the accepted filing reports them."},
     "SIGN_UNVERIFIED": {
-        "what": "A negative cash-flow line is filed under an element the "
-                "taxonomy doesn't include in any sum, so its sign can't be "
-                "checked.",
+        "what": "A negative cash-flow line is filed where its sign can't be "
+                "checked: the element is in no sum, or it can be a payment "
+                "or a refund and the workbook's totals didn't settle which.",
         "fix": "On Review, pick the version of the element classified as "
-               "operating / investing / financing activities."},
+               "operating / investing / financing activities, and confirm "
+               "the other lines of its total."},
     "SIGN_NORMALISED": {
         "what": "The workbook shows this line with the sign of its effect (an "
                 "outflow in brackets); MCA files the amount in the taxonomy's "
@@ -1005,15 +1006,17 @@ def presentation_signs(items, elements, db) -> dict:
     between) — if their PLAIN sum ties to the total and the taxonomy-
     weighted sum doesn't, the workbook shows effects, so lines the taxonomy
     subtracts on the way to that total are flipped. If the weighted sum
-    ties, figures are already in convention. Fallback: a subtract-only
-    element shown negative is filed as its amount."""
+    ties, figures are already in convention. A block too short to decide
+    (its neighbour unfiled) follows the rest of its statement when every
+    decided block there shows effects. Fallback: a subtract-only element
+    shown negative is filed as its amount."""
     from decimal import Decimal as D
-    out = {}
+    out, style, open_runs = {}, {}, {}
     for i, li in enumerate(items):
         P = elements[i]
         if not P or not li.label.strip() or li.cy_value is None:
             continue
-        run, ws = [], []
+        run, ws, decided = [], [], None
         for j in range(i - 1, -1, -1):
             lj = items[j]
             if lj.section != li.section or li.row - lj.row > 15:
@@ -1046,7 +1049,16 @@ def presentation_signs(items, elements, db) -> dict:
                                       f"the taxonomy subtracts it there, so the "
                                       f"amount is filed")
             if decided:
+                style.setdefault(li.section, set()).add(decided)
                 break
+        if not decided:                   # nearest total first: it sets the weight
+            for k, w in zip(run, ws):
+                open_runs.setdefault(k, (w, li.label.strip()))
+    for k, (w, total) in open_runs.items():
+        if k not in out and w == -1 and style.get(items[k].section) == {"effects"}:
+            out[k] = (-1, f"the rest of this statement shows each line's effect on "
+                          f"its total; the taxonomy subtracts it in '{total}', so "
+                          f"the amount is filed")
     for i, li in enumerate(items):
         if i not in out and elements[i] and _cash_outflow(db, elements[i]) and any(
                 v is not None and v < 0 for v in (li.cy_value, li.py_value)):
@@ -1318,15 +1330,28 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                        + f" filed together as {el} (you chose to add them).", element=el)
     for idx, (li, lab) in enumerate(zip(items, labels)):
         el = confirmed[idx]
-        if (el and li.section == "CFS" and idx not in signs
-                and any(v is not None and v < 0 for v in (li.cy_value, li.py_value))
-                and not db.con.execute("SELECT 1 FROM calculation WHERE child=? "
-                                       "LIMIT 1", (el,)).fetchone()):
+        if not (el and li.section == "CFS" and idx not in signs
+                and any(v is not None and v < 0 for v in (li.cy_value, li.py_value))):
+            continue
+        if db.con.execute("SELECT 1 FROM calculation WHERE parent=? LIMIT 1",
+                          (el,)).fetchone():
+            continue                      # a total: its sign follows its parts
+        rels = db.con.execute("SELECT elr, weight FROM calculation WHERE child=?",
+                              (el,)).fetchall()
+        if not rels:
             report.add("SIGN_UNVERIFIED", Severity.WARNING,
                        f"'{lab}' (Cash Flow Statement) is negative and {el} is in no "
                        f"cash-flow sum, so its sign can't be checked. Prefer the "
                        f"element classified under operating / investing / financing "
                        f"activities, which the taxonomy sums.", element=el)
+        elif any(w == -1 and "cashflow" in elr.lower() for elr, w in rels):
+            # paid-or-refund elements: negative is legitimate only as a refund
+            report.add("SIGN_UNVERIFIED", Severity.WARNING,
+                       f"'{lab}' (Cash Flow Statement) is filed negative under {el}, "
+                       f"which the cash flow subtracts — that files a net refund / "
+                       f"receipt. If the workbook shows a payment in brackets, confirm "
+                       f"the other lines of its total on Review so the workbook's "
+                       f"own arithmetic can settle the sign.", element=el)
     if derivable:                     # say exactly how, instead of "missing"
         names = {d["element"] for d in derivable}
         report.findings = [f for f in report.findings if not (
