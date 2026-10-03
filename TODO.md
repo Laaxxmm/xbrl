@@ -366,7 +366,34 @@ Ordered build list for sample-client readiness:
       roll-forwards skipped). Real catches: Syeds "Deferred tax liabilities"
       as a debit element, HPL "Non-current investments" as
       NoncurrentLiabilities, Syeds financing lines as BS elements.
-- [ ] Re-run the real-client E2E audit on current code (in progress 3 Oct).
+- [x] E2E re-audit #2 (3 Oct, b9518b6/dca5a0c, offline): all first-audit
+      blockers/HIGHs fixed; Syeds with a tax-total row added -> clean XML,
+      signed, downloaded, 110/115 filed values within Rs 1,000 of the
+      accepted filing. VERDICT: no-go until P0 below. Report:
+      scratchpad audit2/e2e.md.
+P0 — before supervised sample-client testing:
+- [ ] NEW-1 Mandatory totals the workbook doesn't print (TaxExpense,
+      NoncurrentAssets…) can't be filed: derive from confirmed parts via
+      the calc linkbase, show on Review for confirmation.
+- [ ] NEW-2 Memory keyed by caption across statements: the same caption on
+      BS and CFS collides (HPL: 9). Key by (statement, caption).
+- [ ] Format stress: close the two false "complete" holes — T-format BS
+      second block (same-year columns ignored as "older"), formulas
+      without cached values (read as empty).
+- [ ] NEW-8 Audit trail records the company name as confirmer — capture
+      the CS's own name.
+P1 — before any real filing:
+- [ ] NEW-3 Presentation signs filed as-is (CFS outflows, Add/Less) —
+      sign from element semantics + a sign validator.
+- [ ] NEW-4 Offline greens can be wrong (3/17); Review calls green "safe".
+- [ ] NEW-5 "No errors" != complete filing (223 vs 1,569 facts): coverage
+      report + input screens for CARO / directors' report / related
+      parties / shareholders.
+- [ ] NEW-6 Several lines -> one element (sum) at confirm.
+- [ ] NEW-7 Forcing a "not this year" sheet should block, not warn.
+P2 — format robustness: content-based statement detection + assign any
+sheet; split a combined one-sheet FS; header scan beyond row 15; read
+T-format BS; notes extraction beyond the Syeds layout; LOWs from audit2.
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the
