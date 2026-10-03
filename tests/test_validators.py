@@ -161,3 +161,20 @@ def test_conflicting_duplicate_facts_are_an_error(db):
     assert "DUPLICATE_CONFLICT" in codes
     codes = [f.code for f in validate_all([a, a], ctxs, db).errors]
     assert "DUPLICATE_CONFLICT" not in codes
+
+
+def test_rounding_drift_is_a_visible_warning_not_an_error(db, golden):
+    """A subtotal 1,000 off its components ('000 rounding of each figure) is
+    tolerated as CALC_ROUNDING (warned once), never silently, never an error.
+    The clean golden carries none (it ties exactly)."""
+    assert "CALC_ROUNDING" not in _run(db, golden, lambda f, c: (f, c)).codes()
+
+    def m(facts, ctx):
+        f = _find(facts, "CurrentAssets", "I2025")
+        f.value = str(int(float(f.value)) + 1000)
+        return facts, ctx
+    r = _run(db, golden, m)
+    assert "CALC_ROLLUP" not in [f.code for f in r.errors]
+    drift = [f for f in r.warnings if f.code == "CALC_ROUNDING"]
+    assert "CurrentAssets" in {f.element for f in drift}
+    assert len(drift) == len({(f.element, f.context_id) for f in drift})

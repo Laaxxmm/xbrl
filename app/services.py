@@ -66,6 +66,12 @@ FRIENDLY_ERRORS = {
                 "taxonomy's calculation rules require.",
         "fix": "Check the component figures in your workbook add up to the "
                "subtotal, then generate again."},
+    "CALC_ROUNDING": {
+        "what": "A subtotal is off the sum of its parts only by '000 rounding "
+                "(each figure is rounded on its own).",
+        "fix": "Allowed here, but MCA's validation tool may flag it. To tie "
+               "exactly, adjust the subtotal (or one component) in your "
+               "workbook by the amount shown, as accepted filings do."},
     "BS_EQUATION": {
         "what": "The balance sheet doesn't balance — total assets don't equal "
                 "total equity and liabilities.",

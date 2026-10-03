@@ -16,9 +16,13 @@ from decimal import Decimal
 
 from validators.model import Finding, Severity
 
-# residual tolerance — one '000 rounding unit; the golden ties to 0, this
-# only absorbs legitimate rounding in other filings.
-_ROLLUP_TOL = Decimal(1000)
+# Monetary facts are filed rounded to '000, so each carries up to ±500 of
+# rounding. A rollup may drift by ±500 per fact involved (parent + each
+# present child) and still be arithmetically honest. Drift inside that band
+# is a WARNING, never silent: the MCA-accepted golden ties every rollup
+# exactly (its filer nudged totals by ±1000), and its decimals="-1" lets a
+# strict calculation processor treat any drift as an inconsistency.
+_ROUNDING_HALF = Decimal(500)
 
 
 def _calc_groups(db):
@@ -30,7 +34,7 @@ def _calc_groups(db):
 
 
 def validate_calculation(fs, db, rules) -> list:
-    findings = []
+    findings, warned = [], set()
 
     # --- per-ELR rollups, in non-dimensional contexts only ----------------
     for (elr, parent), kids in _calc_groups(db).items():
@@ -43,7 +47,19 @@ def validate_calculation(fs, db, rules) -> list:
                 continue
             total = sum((w * fs.numeric[(c, ctx_id)] for c, w in present),
                         Decimal(0))
-            if abs(pv - total) > _ROLLUP_TOL:
+            diff = abs(pv - total)
+            if diff and diff <= _ROUNDING_HALF * (len(present) + 1):
+                if (parent, ctx_id) in warned:
+                    continue
+                warned.add((parent, ctx_id))
+                findings.append(Finding(
+                    "CALC_ROUNDING", Severity.WARNING,
+                    f"{parent} ({pv}) is {diff} off the sum of its components "
+                    f"({total}) in context {ctx_id} — within '000 rounding",
+                    element=parent, context_id=ctx_id,
+                    detail={"parent": str(pv), "sum": str(total),
+                            "elr": elr.split("/")[-1], "present": len(present)}))
+            elif diff:
                 findings.append(Finding(
                     "CALC_ROLLUP", Severity.ERROR,
                     f"{parent} ({pv}) does not equal the sum of its components "

@@ -275,9 +275,12 @@ generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
 - [x] Classified lines in one bucket are summed into one fact.
 - [x] Type/period guard on confirm, bulk confirm and search: an amount can
       only go to a numeric element of the statement's period type.
-- [ ] RED: '000 rounding of independent children breaks calc rollups in the
-      forward build (16-18 CALC_ROLLUP on golden forward). Needs a design
-      decision: tolerate drift of n x 500 per rollup, or derive totals.
+- [x] '000 rounding drift (decision: tolerate). Rollup off by <= 500 x
+      (parent + present children) is a CALC_ROUNDING WARNING (once per
+      total), beyond that still CALC_ROLLUP ERROR. Golden/HPL/Skynet: 0 drift.
+      RISK to verify on MCA V5.1: every accepted filing ties exactly and
+      declares decimals="-1"; if V5.1 flags drift, switch to deriving totals
+      from rounded components (what the accepted filers did).
 - [ ] RED: Syeds mappings.json holds ~15 bad confirmations — reset/curate
       needs Lakshmanan's approval.
 - [ ] Company-details screen (profile.json is file-only today).
