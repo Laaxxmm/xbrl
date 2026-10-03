@@ -570,7 +570,12 @@ def test_prior_year_agreement_and_sibling_rollup_signals(db):
     assert ok[2][0] is True
     bad = _rollup_signals(items, ["CostOfMaterialsConsumed", "TradePayables",
                                   "Expenses"], db)
-    assert bad[2][0] is False and bad[1][0] is False and 0 not in bad
+    assert bad[1][0] is False and 0 not in bad          # the stray row, not the total
+    assert bad[2][0] is None                            # total: informational
+    # most rows roll into ONE other total -> the total's proposal is blamed
+    wrong_total = _rollup_signals(items, ["CostOfMaterialsConsumed",
+                                          "EmployeeBenefitExpense", "Revenue"], db)
+    assert wrong_total[2][0] is False and 0 not in wrong_total and 1 not in wrong_total
     # zeros and same-element roll-forwards are never judged
     zero = [LineItem("a", "BS", D(0), row=1), LineItem("b", "BS", D(0), row=2),
             LineItem("c", "BS", D(0), row=3)]

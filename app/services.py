@@ -325,7 +325,9 @@ def _rollup_signals(items, elements, db) -> dict:
     named line equals the sum of the run of rows directly above it, the
     workbook says it totals them; then every row in that run must be
     proposed as an element that rolls up into the total's element (calc
-    linkbase, any depth). A row that doesn't, and the total, lose green."""
+    linkbase, any depth). The side judged wrong loses green: the rows
+    that don't roll in — or the total, when most rows roll into one other
+    common total instead. (ok None = informational only.)"""
     out = {}
     for i, li in enumerate(items):
         parent = elements[i]
@@ -351,12 +353,33 @@ def _rollup_signals(items, elements, db) -> dict:
         if not stray:
             out[i] = (True, f"ties with the {len(run)} lines above (rollup)")
             continue
-        out[i] = (False, f"the {len(run)} lines above add up to this total, but "
-                         f"{len(stray)} of them don't roll into {parent}")
+        # who is wrong — the total or its rows? If most rows roll into one
+        # OTHER common total, the total's own proposal is the odd one out;
+        # otherwise the rows that don't roll in are.
+        common = (set.intersection(*[_ancestors(db, elements[k]) for k in run])
+                  if len(stray) * 2 > len(run) else set())
+        if common:
+            out[i] = (False, f"the {len(run)} lines above add up to this total and "
+                             f"roll into {' / '.join(sorted(common)[:2])}, not {parent}")
+            continue
+        out[i] = (None, f"the {len(run)} lines above add up to this total; "
+                        f"{len(stray)} of them don't roll into {parent}")
         for k in stray:
             out[k] = (False, f"adds into '{li.label.strip()}' ({parent}) but is "
                              f"proposed as {elements[k]}, which doesn't roll into it")
     return out
+
+
+def _ancestors(db, element) -> set:
+    """Every calc-linkbase total an element rolls into, at any depth."""
+    seen, todo = set(), [element]
+    while todo:
+        for (parent,) in db.con.execute(
+                "SELECT DISTINCT parent FROM calculation WHERE child=?", (todo.pop(),)):
+            if parent not in seen:
+                seen.add(parent)
+                todo.append(parent)
+    return seen
 
 
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
@@ -387,7 +410,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
         if i in signals and m is not None and m.source != "memory":
             ok, why = signals[i]
             reasons = reasons + [why]
-            if not ok and level == "green":
+            if ok is False and level == "green":
                 level = "amber"
         status = m.classify.status if (m and m.classify) else "no_candidates"
         from_memory = bool(m and m.source == "memory")
