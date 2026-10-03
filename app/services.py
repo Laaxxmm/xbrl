@@ -14,7 +14,7 @@ import json
 import html as _html
 import logging
 from dataclasses import dataclass, field, asdict
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Optional
 
 from datetime import date
@@ -1209,7 +1209,11 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             # filing whose calc rollups still tie at the filing's precision;
             # sign in the taxonomy's convention (presentation_signs)
             value = value * mult
-            return str(_round_thousands(value) if monetary else value)
+            if monetary:
+                return str(_round_thousands(value))
+            if str(decimals) == "2":            # per-share / percent: as declared
+                return str(Decimal(value).quantize(Decimal("0.01"), ROUND_HALF_UP))
+            return str(value)
 
         rec = memory.lookup(lab, li.section) or {}
         for ctx, raw in (("I_CY" if instant else "D_CY", li.cy_value),
@@ -1253,6 +1257,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     filed = {(f.element, f.context_id): f.value for f in facts}
     bs_complete = not any(li.section == "BS" and li.label.strip()
                           and memory.element_for(lab, li.section) is None
+                          and not memory.is_excluded(lab, li.section)   # resolved too
                           for li, lab in zip(items, review_labels(items)))
     nil_facts, nil_unknown = nilable_monetary_facts(profile, db, filed, bs_complete)
     facts.extend(nil_facts)

@@ -64,10 +64,17 @@
     </ul>
   </div>
   {% endif %}
-  {% if tieout.missing_sections %}
+  {% set chosen = tieout.missing_sections | select('in', absent or []) | list %}
+  {% for s in chosen %}
+  <div class="card hint">{{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}:
+    you marked it not present in this workbook, so it is not filed.
+    <a class="link" href="{{ url_for('wizard.sheets') }}">Change</a></div>
+  {% endfor %}
+  {% set undetected = tieout.missing_sections | reject('in', absent or []) | list %}
+  {% if undetected %}
   <div class="card" style="border-left:4px solid var(--amber)">
     <strong>⚠ Statement not detected:</strong>
-    {% for s in tieout.missing_sections %}
+    {% for s in undetected %}
       {{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}{% if not loop.last %}, {% endif %}
     {% endfor %} — the workbook sheet may use a layout we can't read yet
     (no <em>Particulars</em> header). Its figures are NOT in this review.
@@ -91,6 +98,7 @@
   <strong>absolute rupees</strong>. Make sure the figures below are already in
   full rupees — if they are actually in {{ '%i'|format(scale_hint.factor) }}s,
   the filing would be off by that multiple. The values are filed exactly as shown.
+  <a class="link" href="{{ url_for('wizard.sheets') }}">Check the scale on the sheet step →</a>
 </div>
 {% endif %}
 

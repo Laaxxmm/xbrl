@@ -466,7 +466,9 @@ def review():
             d["confirmed"] = mem.derived_confirmed(
                 d["element"], services.derived_values_key(d["values"]))
             d["changed"] = not d["confirmed"] and mem.derived_confirmed(d["element"])
-    return render_template("step4_review.html", step=4, sections=titled,
+    absent = {sec for sec, c in (_sheet_config(cin, fy) or {}).items()
+              if c.get("sheet") is None}          # the CS marked "not present"
+    return render_template("step4_review.html", step=4, sections=titled, absent=absent,
                            total=len(rows), confirmed=n_confirmed,
                            reused=n_reused, has_api=has_api,
                            scale_hint=scale_hint, applied_scales=applied,
@@ -476,9 +478,10 @@ def review():
 def _open_statements(rows) -> set:
     """Statements with a labelled line carrying a figure that is neither
     confirmed nor marked 'not filed' — their totals aren't derived yet."""
+    from validators.util import to_decimal
     return {r["section"] for r in rows
             if r["label"].strip() and not r.get("is_unlabelled")
-            and any(v not in (None, 0, "0") for v in (r.get("cy_value"), r.get("py_value")))
+            and any(to_decimal(v) for v in (r.get("cy_value"), r.get("py_value")))
             and not r.get("confirmed_element") and not r.get("excluded")}
 
 

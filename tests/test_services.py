@@ -851,3 +851,19 @@ def test_lines_the_cs_combines_file_as_one_summed_fact(tmp_path, db):
     assert vals == {"D_CY": "1500000", "D_PY": "225667000"}
     assert "DUPLICATE_CONFLICT" not in {f.code for f in out["report"].errors}
     assert any(f.code == "LINES_COMBINED" for f in out["report"].warnings)
+
+
+def test_per_share_figures_filed_to_the_declared_two_decimals(tmp_path, db):
+    """Audit LOW: EPS was filed unrounded (2.98765...) under decimals=2."""
+    import openpyxl
+    from app.services import generate_from_confirmed
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Profit and Loss"
+    ws["A1"] = "Particulars"; ws["B1"] = "31 March 2025"; ws["C1"] = "31 March 2024"
+    ws["A2"] = "Basic EPS"; ws["B2"] = 2.98765; ws["C2"] = 1.005
+    p = tmp_path / "pl.xlsx"; wb.save(p)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    el = "BasicEarningPerEquityShare"
+    mem.confirm("Basic EPS", el, confirmed_by="cs", section="PL")
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    assert {f.context_id: f.value for f in out["facts"] if f.element == el} == \
+        {"D_CY": "2.99", "D_PY": "1.01"}
