@@ -28,6 +28,9 @@ from dataclasses import dataclass
 
 # Matcher classification model + decoding params (HANDOFF Section 3 stack).
 DEFAULT_MODEL = "claude-sonnet-4-6"
+# provenance label when no model decided (no API key, or the circuit breaker
+# fell back to retrieval #1) — the audit trail must never credit the AI
+OFFLINE_MODEL = "offline-top1"
 DEFAULT_MAX_RETRIES = 2
 _MAX_TOKENS = 64
 
@@ -120,9 +123,11 @@ class Classifier:
     def _invoke(self, prompt: str, n: int):
         """Returns a dict (schema-enforced tool output from the API) or a str
         (the offline decide_fn seam, parsed leniently)."""
+        self._fell_back = False
         if self._decide_fn is not None:
             return self._decide_fn(prompt)
         if getattr(self, "_api_dead", False):
+            self._fell_back = True                 # provenance must say so
             return '{"choice": 0}'                 # circuit open: offline top-1
         try:
             out = self._invoke_api(prompt, n)
@@ -219,7 +224,9 @@ class Classifier:
                     return ClassifyResult(None, None, "none", self.model,
                                           phash, attempts, raw)
                 # element comes ONLY from the candidate list — never the text
+                decided_by = (OFFLINE_MODEL if getattr(self, "_fell_back", False)
+                              else self.model)
                 return ClassifyResult(candidates[idx].element, idx, "chosen",
-                                      self.model, phash, attempts, raw)
+                                      decided_by, phash, attempts, raw)
         return ClassifyResult(None, None, "parse_failed", self.model,
                               phash, attempts, raw)

@@ -11,7 +11,7 @@
     <summary>What to do here</summary>
     <ol>
       <li>Attach your <strong>audited financials</strong> in Excel — this is the one required file.</li>
-      <li>Add the director's / auditor's reports and last year's XBRL if you have them (optional).</li>
+      <li>Add the director's / auditor's reports if you have them (optional).</li>
       <li>If your workbook has an unusual layout, use the
           <a class="link" href="{{ url_for('wizard.template') }}">Excel template</a> for a guaranteed read.</li>
     </ol>
@@ -46,7 +46,7 @@
         'CARO and audit-opinion narrative are pulled from here where present.',
         '.docx', '.docx') }}
     {{ filecard('last_year_xml', "Last year's XBRL (XML)", false,
-        'Speeds up mapping by reusing prior tags; also enables a round-trip check.',
+        'Kept with this filing for reference only. This year\'s XBRL is always built from this year\'s workbook — never copied from last year\'s file.',
         '.xml', '.xml') }}
 
     <p style="margin-top:6px"><button class="btn" type="submit">Continue →</button></p>

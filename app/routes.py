@@ -37,12 +37,15 @@ def _max_step() -> int:
         return 1
     if not _financials_path(cin, fy):
         return 2                                   # must upload first
-    if not os.path.exists(os.path.join(_filing_dir(cin, fy), "review.json")) \
-            and not _last_year_xml(cin, fy):
+    if not os.path.exists(os.path.join(_filing_dir(cin, fy), "review.json")):
         return 3                                   # must process first
     if not os.path.exists(os.path.join(_filing_dir(cin, fy), "generated.xml")):
         return 5
     return 6
+
+# per-filing artifacts computed from the uploaded workbook
+_DERIVED_FROM_WORKBOOK = ("sheet_config.json", "review.json", "tieout.json",
+                          "generated.xml")
 
 # server-side upload whitelist (the form's accept= is advisory only)
 _ALLOWED_UPLOADS = {
@@ -167,6 +170,18 @@ def upload():
                 os.remove(path)                  # keep only the converted copy
                 path = xlsx_path
             saved[field] = path
+            # one current file per slot: older uploads for this slot would
+            # otherwise shadow the new one (paths are picked by sorted name)
+            for old in os.listdir(updir):
+                if old.startswith(field + "_") and os.path.join(updir, old) != path:
+                    os.remove(os.path.join(updir, old))
+            if field == "financials":
+                # new workbook: sheet/scale picks, review rows, tie-out and any
+                # generated XML all describe the OLD workbook — drop them
+                for derived in _DERIVED_FROM_WORKBOOK:
+                    p = os.path.join(_filing_dir(cin, fy), derived)
+                    if os.path.exists(p):
+                        os.remove(p)
         if errors:
             return render_template("step2_upload.html", step=2, errors=errors,
                                    uploaded=_uploaded(cin, fy))
@@ -511,26 +526,29 @@ def generate():
         return redirect(url_for("wizard.upload"))
     if request.method == "POST":
         db = current_app.taxonomy
-        last_xml = _last_year_xml(cin, fy)
-        if last_xml:
-            out = services.generate_from_instance(last_xml, db)
-            mode = "round-trip from uploaded instance"
-        else:
-            out = services.generate_from_confirmed(
-                _financials_path(cin, fy), fy, cin, _memory(cin), db,
-                report_docx=_report_docx(cin, fy),
-                overrides=_sheet_config(cin, fy))
-            mode = "forward from confirmed mappings"
-        with open(os.path.join(_filing_dir(cin, fy), "generated.xml"), "wb") as fh:
-            fh.write(out["xml"])
+        # Always this year's workbook + the CS's confirmed mappings. An
+        # uploaded prior-year instance is NEVER a generation source: re-emitting
+        # it would file last year's figures as this year's.
+        out = services.generate_from_confirmed(
+            _financials_path(cin, fy), fy, cin, _memory(cin), db,
+            report_docx=_report_docx(cin, fy),
+            overrides=_sheet_config(cin, fy))
+        mode = "forward from confirmed mappings"
+        clean = out["report"].is_clean
+        xml_path = os.path.join(_filing_dir(cin, fy), "generated.xml")
+        if clean:
+            with open(xml_path, "wb") as fh:
+                fh.write(out["xml"])
+        elif os.path.exists(xml_path):
+            os.remove(xml_path)          # fail closed: no stale downloadable XML
         con = _con()
         appdb.log_audit(con, cin, fy, "generate", element=mode)
-        appdb.set_filing_status(con, cin, fy,
-                                "generated" if out["report"].is_clean else "has_errors")
+        appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors")
         con.close()
         return render_template("step5_generate.html", step=5, generated=True,
                                mode=mode, report=out["report"],
                                fact_count=out["fact_count"],
+                               unmapped=out.get("unmapped", 0),
                                friendly=services.FRIENDLY_ERRORS)
     return render_template("step5_generate.html", step=5, generated=False)
 

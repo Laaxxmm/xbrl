@@ -32,7 +32,15 @@
       <a class="btn secondary" href="{{ url_for('wizard.final') }}">Final gate →</a>
     </div>
   {% else %}
-    <p><span class="badge red">{{ report.errors|length }} errors must be fixed</span></p>
+    <p><span class="badge red">{{ report.errors|length }} errors must be fixed</span>
+      No XML is produced until every error is fixed.</p>
+  {% endif %}
+  {% if unmapped %}
+    <div class="err" style="background:var(--amber-bg,#fff5e0);color:var(--amber,#9a6700)">
+      <strong>{{ unmapped }} line item{{ 's' if unmapped != 1 }} not confirmed</strong> —
+      left out of this filing. Confirm them on the
+      <a class="link" href="{{ url_for('wizard.review') }}">Review</a> screen if they belong in it.
+    </div>
   {% endif %}
 
   {% if report.errors %}

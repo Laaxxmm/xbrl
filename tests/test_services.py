@@ -347,3 +347,24 @@ def test_borrowings_footnote_negative_tie_out(db, monkeypatch):
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     assert all(f.footnote is None for f in out["facts"]
                if f.element == "LongTermBorrowings")
+
+
+def test_confirmed_unnamed_total_reaches_the_filing(tmp_path, db):
+    """Review shows an unlabelled subtotal as '(unnamed total · BS row N)'; once
+    the CS confirms it, generation must emit it (it used to look the row up by
+    its blank label and silently drop the confirmation)."""
+    from app.services import generate_from_confirmed, review_label
+    from extraction.excel import extract_statements
+    li = next(i for i in extract_statements(XLSX).with_values()
+              if not (i.label and i.label.strip()) and i.section == "BS")
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm(review_label(li), "ShareholdersFunds", confirmed_by="t")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert any(f.element == "ShareholdersFunds" for f in out["facts"])
+
+
+def test_offline_decisions_are_never_credited_to_the_ai(db):
+    """No key / breaker open: provenance says offline-top1, not the model."""
+    from matcher.classify import OFFLINE_MODEL
+    m = make_matcher(db).match("Share capital")
+    assert m.provenance.get("model") == OFFLINE_MODEL

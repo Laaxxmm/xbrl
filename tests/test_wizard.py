@@ -104,25 +104,26 @@ def test_loop_d_end_to_end(tmp_path):
     assert r.status_code == 200 and "Share capital" in notes_html
     assert "EquityShares1Member" in notes_html
 
-    # Step 5: generate -> validators clean
+    # Step 5: generate is ALWAYS forward from this year's workbook — the
+    # uploaded prior-year instance must never be re-emitted as the filing.
+    # With one confirmation the forward build is incomplete, so it fails
+    # closed: errors listed, no XML written, download/final stay locked.
     r = c.post("/generate")
+    html = r.get_data(as_text=True)
     assert r.status_code == 200
-    assert "No errors" in r.get_data(as_text=True)
-
-    # Step 5: download -> diffs CLEAN against the golden (the regression diff)
+    assert "forward from confirmed mappings" in html
+    assert "must be fixed" in html and "No XML is produced" in html
+    assert not os.path.exists(os.path.join(clients_root, CIN, "filings", FY,
+                                           "generated.xml"))
     r = c.get("/download")
-    assert r.status_code == 200
-    out = tmp_path / "wizard_generated.xml"
-    out.write_bytes(r.data)
-    assert diff_instances(GOLDEN, str(out)).clean
+    assert r.status_code == 302 and r.headers["Location"].endswith("/generate")
+    r = c.get("/final")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/generate")
 
     # generate is recorded in the audit log
     con = appdb.connect(app_db)
     assert any(e["action"] == "generate" for e in appdb.audit_for(con, CIN, FY))
     con.close()
-
-    # Step 6: final gate instructions render
-    assert c.get("/final").status_code == 200
 
 
 def test_forward_generation_is_fail_closed(tmp_path):
@@ -355,3 +356,28 @@ def test_xls_upload_converted_and_processed(tmp_path):
                data={"financials": (io.BytesIO(b"not an xls"), "bad.xls")})
     assert "save as .xlsx" in r.get_data(as_text=True)
     assert not any("bad" in f for f in os.listdir(updir))
+
+
+def test_reupload_replaces_file_and_clears_derived_artifacts(tmp_path):
+    """A new financials upload is the ONLY workbook on file afterwards, and the
+    sheet/scale picks, review rows, tie-out and XML from the old workbook are
+    gone (else a stale x1000 scale or old rows apply silently)."""
+    import io
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+                           "taxonomy": "C&I"})
+    fdir = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY)
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "old_fs.xlsx")})
+    for name in ("sheet_config.json", "review.json", "tieout.json", "generated.xml"):
+        with open(os.path.join(fdir, name), "w") as fh:
+            fh.write("{}")
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "new_fs.xlsx")})
+    uploads = os.listdir(os.path.join(fdir, "uploads"))
+    assert [f for f in uploads if f.startswith("financials_")] == ["financials_new_fs.xlsx"]
+    for name in ("sheet_config.json", "review.json", "tieout.json", "generated.xml"):
+        assert not os.path.exists(os.path.join(fdir, name)), name

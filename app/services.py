@@ -22,7 +22,7 @@ from datetime import date
 from extraction.excel import (extract_statements, detect_scale_hint,  # noqa: F401
                               section_sheet_candidates)
 from matcher.match import Matcher
-from matcher.classify import Classifier
+from matcher.classify import Classifier, OFFLINE_MODEL
 from matcher.memory import ClientMemory
 from engine.load import parse_instance
 from engine.instance import InstanceBuilder
@@ -112,7 +112,9 @@ class ReviewRow:
 def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
     """Turn internal confidence reasons into one plain-English sentence."""
     if not has_label:
-        return "No line-item name was found here — this is usually a subtotal. Map it only if you need to."
+        return ("No printed name — this is usually a total or subtotal (e.g. "
+                "Total assets, Current liabilities). Totals are required in "
+                "the filing: search for the matching total and confirm it.")
     if from_memory:
         return "Reused from this client's last filing — confirm it still applies, or re-pick if the accounts changed."
     if classify_status == "no_candidates":
@@ -142,7 +144,8 @@ def make_matcher(db, memory=None) -> Matcher:
     and Loop D run offline. Confidence is computed identically either way."""
     if os.environ.get("ANTHROPIC_API_KEY"):
         return Matcher(db, memory=memory)
-    top1 = Classifier(decide_fn=lambda prompt: '{"choice": 0}')
+    top1 = Classifier(decide_fn=lambda prompt: '{"choice": 0}',
+                      model=OFFLINE_MODEL)
     return Matcher(db, classifier=top1, memory=memory)
 
 
@@ -154,6 +157,16 @@ def _src(ref) -> str:
     if ref.page:
         return f"p.{ref.page}"
     return ref.document
+
+
+def review_label(li) -> str:
+    """The label a line item is shown, confirmed and remembered under. Rows
+    without a printed label (subtotals) get a positional stand-in. Review and
+    generation MUST share this, or a confirmed subtotal never reaches the
+    filing."""
+    if li.label and li.label.strip():
+        return li.label.strip()
+    return f"(unnamed total · {li.section} row {li.row})"
 
 
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
@@ -177,8 +190,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
         if from_memory and not cands and has_label:
             cands = matcher.retriever.retrieve(li.label, limit=8)
         rows.append(ReviewRow(
-            label=li.label.strip() if has_label
-                  else f"(unnamed total · {li.section} row {li.row})",
+            label=review_label(li),
             section=li.section,
             cy_value=li.cy_value, py_value=li.py_value,
             source=_src(li.cy_source or li.py_source),
@@ -191,7 +203,9 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
             model=m.provenance.get("model") if m else None,
             hint=_hint(level, status, reasons, has_label, from_memory),
             is_unlabelled=not has_label, from_memory=from_memory))
-    rows.sort(key=lambda r: (SECTION_ORDER.get(r.section, 99), r.label))
+    # stable sort by statement only: within each statement the rows keep the
+    # workbook's own order, so the CS can tick them off against the accounts
+    rows.sort(key=lambda r: SECTION_ORDER.get(r.section, 99))
     return rows
 
 
@@ -580,9 +594,10 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # ever mixes them)
     result = extract_statements(xlsx_path, overrides)
     for li in result.with_values():
-        element = memory.element_for(li.label)
+        element = memory.element_for(review_label(li))
         if element is None:
-            unmapped += 1
+            if li.label and li.label.strip():   # unnamed subtotals aren't gaps
+                unmapped += 1
             continue
         e = db.element(element)
         if e is None:
