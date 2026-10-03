@@ -178,3 +178,18 @@ def test_rounding_drift_is_a_visible_warning_not_an_error(db, golden):
     drift = [f for f in r.warnings if f.code == "CALC_ROUNDING"]
     assert "CurrentAssets" in {f.element for f in drift}
     assert len(drift) == len({(f.element, f.context_id) for f in drift})
+
+
+def test_values_must_be_valid_for_their_element_type(db, golden):
+    """What MCA's schema check rejects is caught first (audit: a board-meeting
+    date filed as 7388543.08). Formats/enumerations come from taxonomy.db."""
+    assert "TYPE_INVALID" not in _run(db, golden).codes()
+
+    def m(facts, ctx):
+        _find(facts, "DateOfBoardMeetingWhenFinalAccountsWereApproved").value = "7388543.08"
+        _find(facts, "NatureOfReportStandaloneConsolidated").value = "Standalone-ish"
+        _find(facts, "ShareCapital").value = "fifty lakh"
+        return facts, ctx
+    bad = {f.element for f in _run(db, golden, m).errors if f.code == "TYPE_INVALID"}
+    assert bad == {"DateOfBoardMeetingWhenFinalAccountsWereApproved",
+                   "NatureOfReportStandaloneConsolidated", "ShareCapital"}

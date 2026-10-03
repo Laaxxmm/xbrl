@@ -8,6 +8,9 @@ emitted concept's existence / period type / unit is checked against
 taxonomy.db.
 """
 
+import re
+from datetime import date
+
 from engine.facts import is_numeric
 from validators.model import Finding, Severity
 from validators.util import to_decimal
@@ -81,4 +84,47 @@ def validate_structural(fs, db, rules) -> list:
                 f"({first[0]} vs {val})", element=f.element,
                 context_id=f.context_id)
 
+    # 7) every value must be valid for its element's type — what an XML
+    #    schema check (MCA's tool) rejects: a non-number in a numeric
+    #    element, a non-date in a date, a non-boolean, a value outside a
+    #    taxonomy enumeration or off a PAN/DIN/CIN-style format facet
+    for f in fs.facts:
+        if f.is_nil or f.value is None:
+            continue
+        e = db.element(f.element)
+        if e is None:
+            continue                      # already ELEMENT_UNKNOWN
+        bad = _type_problem(str(f.value).strip(), e["data_type"], db)
+        if bad:
+            add("TYPE_INVALID", Severity.ERROR,
+                f"{f.element} = {str(f.value)[:40]!r} {bad}",
+                element=f.element, context_id=f.context_id)
+
     return findings
+
+
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}(Z|[+-]\d{2}:\d{2})?")
+
+
+def _type_problem(v: str, data_type: str, db):
+    """Why a lexical value is invalid for an item type, or None."""
+    if is_numeric(data_type):
+        return None if to_decimal(v) is not None else "is not a number"
+    if data_type == "dateItemType":
+        if not _DATE.fullmatch(v):
+            return "is not a date (YYYY-MM-DD)"
+        try:
+            date.fromisoformat(v[:10])
+        except ValueError:
+            return "is not a real date"
+        return None
+    if data_type == "booleanItemType":
+        return None if v in ("true", "false", "1", "0") else "is not true/false"
+    facets = db.type_facets(data_type)
+    if facets.get("enumeration") and v not in facets["enumeration"]:
+        return f"is not one of the allowed values {facets['enumeration']}"
+    if facets.get("length") and len(v) != int(facets["length"][0]):
+        return f"must be {facets['length'][0]} characters"
+    if facets.get("pattern") and not any(re.fullmatch(p, v) for p in facets["pattern"]):
+        return "is not in the required format"
+    return None

@@ -73,6 +73,18 @@ FRIENDLY_ERRORS = {
         "fix": "Allowed here, but MCA's validation tool may flag it. To tie "
                "exactly, adjust the subtotal (or one component) in your "
                "workbook by the amount shown, as accepted filings do."},
+    "TYPE_INVALID": {
+        "what": "A value doesn't fit its element's type — e.g. a number where "
+                "a date belongs, or a word outside the taxonomy's allowed list. "
+                "MCA's validation tool would reject the file.",
+        "fix": "Correct it where it was entered (Company details, the "
+               "disclosures, or the line's element on Review), then generate "
+               "again."},
+    "MAPPING_MISFIT": {
+        "what": "A confirmed statement line is mapped to an element that can't "
+                "hold its amount (text/date, or the wrong period type), so it "
+                "was not filed.",
+        "fix": "Re-pick that line's element on Review, then generate again."},
     "BS_EQUATION": {
         "what": "The balance sheet doesn't balance — total assets don't equal "
                 "total equity and liabilities.",
@@ -378,12 +390,14 @@ def element_fits_row(db, element: str, section: str = None):
 
 def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,
                          app_con=None, cin=None, fy=None) -> int:
-    """Confirm every proposed mapping in a statement section in one action
-    (saves the CS clicking each row). Skips rows with no proposed element or
-    one that can't carry the row's figure (wrong type/period)."""
+    """Confirm every GREEN proposal in a statement section in one action
+    (saves the CS clicking each row). Amber/red rows always need a per-row
+    decision — bulk-accepting them filed nonsense in the readiness audit.
+    Also skips rows with no element or one that can't carry the row's
+    figure (wrong type/period)."""
     n = 0
     for r in rows:
-        if r.get("section") != section:
+        if r.get("section") != section or r.get("confidence") != "green":
             continue
         element = r.get("confirmed_element") or r.get("proposed_element")
         if not element or element_fits_row(memory.db, element, section):
@@ -638,6 +652,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # ever mixes them)
     result = extract_statements(xlsx_path, overrides)
     items = result.with_values()
+    misfits = []
     for li, lab in zip(items, review_labels(items)):
         element = memory.element_for(lab)
         if element is None:
@@ -646,6 +661,10 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             continue
         e = db.element(element)
         if e is None:
+            continue
+        misfit = element_fits_row(db, element, li.section)
+        if misfit:                  # a stale/older confirmation: never file it
+            misfits.append((lab, li.section, element, misfit))
             continue
         instant = e["period_type"] == "instant"
         unit_id, decimals = derive_unit(e["data_type"])
@@ -674,6 +693,11 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     builder = InstanceBuilder(db)
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
+    from validators.model import Severity
+    for lab, section, element, why in misfits:   # fail closed, never dropped
+        report.add("MAPPING_MISFIT", Severity.ERROR,
+                   f"'{lab}' ({SECTION_TITLE.get(section, section)}) is confirmed "
+                   f"as {why} Re-pick it on Review.", element=element)
     return {"cin": cin, "xml": xml, "report": report,
             "fact_count": len(facts), "unmapped": unmapped, "facts": facts}
 

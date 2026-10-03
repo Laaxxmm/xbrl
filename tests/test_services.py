@@ -292,7 +292,7 @@ def test_bulk_confirm_section(tmp_path, db):
     mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
     rows = [
         {"section": "BS", "label": "Share capital",
-         "proposed_element": "ShareCapital", "confidence": "amber"},
+         "proposed_element": "ShareCapital", "confidence": "green"},
         {"section": "BS", "label": "Reserves and surplus",
          "proposed_element": "ReservesAndSurplus", "confidence": "amber"},
         {"section": "PL", "label": "Revenue from operations",
@@ -302,11 +302,12 @@ def test_bulk_confirm_section(tmp_path, db):
     ]
     n = bulk_confirm_section(mem, rows, "BS", confirmed_by="laxman",
                              app_con=con, cin=CIN, fy=FY)
-    assert n == 2                                  # 2 BS rows with a proposal
+    assert n == 1                                  # greens only
     assert mem.element_for("Share capital") == "ShareCapital"
+    assert mem.element_for("Reserves and surplus") is None      # amber: per row
     assert mem.element_for("Revenue from operations") is None   # PL untouched
     assert len([e for e in appdb.audit_for(con, CIN, FY)
-                if e["action"] == "confirm"]) == 2
+                if e["action"] == "confirm"]) == 1
 
 
 # ---------------------------------------------------------------- footnotes
@@ -424,8 +425,31 @@ def test_classified_lines_in_one_bucket_are_summed(db):
 def test_bulk_confirm_skips_elements_that_cannot_hold_the_row(tmp_path, db):
     from app.services import bulk_confirm_section
     mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
-    rows = [{"section": "BS", "label": "Share capital", "proposed_element": "ShareCapital"},
-            {"section": "BS", "label": "Revenue", "proposed_element": "RevenueFromOperations"}]
+    rows = [{"section": "BS", "label": "Share capital", "proposed_element": "ShareCapital",
+             "confidence": "green"},
+            {"section": "BS", "label": "Revenue", "proposed_element": "RevenueFromOperations",
+             "confidence": "green"}]
     assert bulk_confirm_section(mem, rows, "BS", confirmed_by="t") == 1
     assert mem.element_for("Share capital") == "ShareCapital"
     assert mem.element_for("Revenue") is None
+
+
+def test_stale_misfit_mapping_blocks_generation_instead_of_filing(tmp_path, db):
+    """A confirmation made before the type guard (an amount under a date
+    element) is never filed: generation reports MAPPING_MISFIT (fail closed)
+    instead of emitting the fact or silently dropping the line."""
+    from app.services import generate_from_confirmed, review_labels
+    from extraction.excel import extract_statements
+    items = extract_statements(XLSX).with_values()
+    lab = next(l for li, l in zip(items, review_labels(items))
+               if li.section == "BS" and "share capital" in li.label.lower())
+    from matcher.normalize import normalize_label
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)   # no profile
+    mem._data["mappings"][normalize_label(lab)] = {          # pre-guard record
+        "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
+        "provenance": {"source": "manual", "confirmed_by": "old"}}
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert "DateOfBoardMeetingWhenFinalAccountsWereApproved" not in \
+        {f.element for f in out["facts"]}
+    errs = [f for f in out["report"].errors if f.code == "MAPPING_MISFIT"]
+    assert errs and lab in errs[0].message and not out["report"].is_clean

@@ -95,7 +95,7 @@
     <summary>What to do here</summary>
     <ol>
       <li>For each line, check the <strong>MCA element</strong> on the right — change it if it's wrong, then <strong>Confirm</strong>.</li>
-      <li>Green rows are safe; use <strong>Confirm all proposed</strong> to accept a whole statement at once.</li>
+      <li>Green rows are safe; use <strong>Confirm all green</strong> to accept them for a whole statement at once. Amber and red rows need your decision row by row.</li>
       <li>Focus on <span class="badge red">Red</span> (decide) and <span class="badge amber">Amber</span> (check) rows — the filter below helps.</li>
     </ol>
   </details>
@@ -136,11 +136,12 @@
 <div class="card">
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <h2 style="margin:0">{{ title }}</h2>
+    {% set greens = rows | selectattr('confidence', 'equalto', 'green') | rejectattr('confirmed_element') | list %}
     <form method="post" action="{{ url_for('wizard.confirm_section') }}" style="margin:0">
       <input type="hidden" name="section" value="{{ scode }}">
-      <button class="btn secondary" type="submit"
-              title="Confirm every proposed element in this statement">
-        Confirm all proposed</button>
+      <button class="btn secondary" type="submit" {% if not greens %}disabled{% endif %}
+              title="Confirm every green proposal in this statement; amber and red rows need your decision one by one">
+        Confirm all green ({{ greens | length }})</button>
     </form>
   </div>
   <table>
