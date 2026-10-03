@@ -283,10 +283,29 @@ generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
       from rounded components (what the accepted filers did).
 - [ ] RED: Syeds mappings.json holds ~15 bad confirmations — reset/curate
       needs Lakshmanan's approval.
-- [ ] Company-details screen (profile.json is file-only today).
-- [ ] Header rows / wrapped labels emitted as facts (e.g. NoncurrentAssets=0).
-- [ ] Bulk confirm: green-only policy; number formatting; review-screen speed.
-- [ ] Local security quick wins: SameSite/Host check, chmod 600 .env.
+- [x] Syeds mappings reset (73 cleared, backup mappings.json.bak-2026-10-03,
+      5 classifications kept). Wrong-year generated.xml (HPL 24-25, Syeds
+      25-26) + Syeds review.json quarantined as *.stale-2026-10-03.
+
+E2E real-client audit (3 Oct, ran on master a09d78c — before this branch).
+Ordered build list for sample-client readiness:
+- [ ] BLOCKER Company-details step writing profile.json (NameOfCompany,
+      address, listed status always MANDATORY_MISSING for a new client).
+- [ ] BLOCKER Scale safety: Skynet "In Thousands" sheet holds rupees -> x1000
+      figures; default to as-is unless magnitudes confirm. Tie-out must scan
+      ALL numeric columns (it passed while BS CY in un-headed col E was unread).
+- [ ] BLOCKER Performance: read each sheet once into a grid cached on
+      path+mtime (read_only + random ws.cell is O(rows^2); Skynet /notes
+      >22 min, generate 160-293 s).
+- [ ] HIGH Bulk confirm greens only + a generated-fact datatype/period
+      validator (confirm-time guard exists; old memories can still misfit).
+- [ ] HIGH nilable_monetary_facts files NoncurrentInvestments=0 for every
+      client (HPL truth 3,975,380) — emit only extracted or explicit nil.
+- [ ] HIGH Two-line labels: join a text-only row with the next ("and
+      Stock-in-Trade" -> ChangesInInventories, HPL "Items and tax").
+- [ ] MED Header-less CFS fallback (HPL CFS skipped: no Particulars header).
+- [ ] Re-test matcher with a live key; local security quick wins
+      (SameSite/Host check, chmod 600 .env); MCA V5.1 run on one XML.
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the
