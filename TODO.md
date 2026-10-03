@@ -383,17 +383,33 @@ P0 — before supervised sample-client testing:
 - [x] NEW-8 Audit trail records the company name as confirmer — capture
       the CS's own name.
 P1 — before any real filing:
-- [ ] NEW-3 Presentation signs filed as-is (CFS outflows, Add/Less) —
+- [x] NEW-3 Presentation signs filed as-is (CFS outflows, Add/Less) —
       sign from element semantics + a sign validator.
-- [ ] NEW-4 Offline greens can be wrong (3/17); Review calls green "safe".
-- [ ] NEW-5 "No errors" != complete filing (223 vs 1,569 facts): coverage
+- [x] NEW-4 Offline greens can be wrong (3/17); Review calls green "safe".
+- [x] NEW-5 "No errors" != complete filing (223 vs 1,569 facts): coverage
       report + input screens for CARO / directors' report / related
       parties / shareholders.
-- [ ] NEW-6 Several lines -> one element (sum) at confirm.
-- [ ] NEW-7 Forcing a "not this year" sheet should block, not warn.
-P2 — format robustness: content-based statement detection + assign any
-sheet; split a combined one-sheet FS; header scan beyond row 15; read
-T-format BS; notes extraction beyond the Syeds layout; LOWs from audit2.
+- [x] NEW-6 Several lines -> one element (sum) at confirm.
+- [x] NEW-7 Forcing a "not this year" sheet should block, not warn.
+P2 — format robustness (3 Oct, all built):
+- [x] Statements found by their headings (unnamed sheets), one sheet holding
+      several statements (sheet_blocks), side-by-side "T" balance sheets,
+      header row within the first 40 rows, any sheet assignable on /sheets.
+      Stress test: 70/70 figures on every layout but lakhs (69/70, CS
+      confirms scale) and formulas saved without results (refused, loud).
+      Real find: Skynet's FY 2024-25 cash flow is the sheet "AnnxA".
+- [x] Notes beyond Syeds: indented labels, notes annexed under the chosen
+      statement sheets, shared year header above, year-in-description guard.
+- [ ] Notes still open: Skynet-style reserves (revaluation/general reserve
+      components), PPE schedules outside Syeds' layout, auto-reading the
+      shareholders >5% table into Disclosures.
+Audit re-run #3 fixes (3 Oct): R2-1 derived sub-totals filed, R2-2 near-
+duplicate captions, R2-4 speed, R2-5 value-bound derived totals, old
+caption-only mappings are proposals only, R3-1/2/3 signs (zero rows,
+income tax paid, net tax credits), EPS 2dp, honest banners.
+Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
+rounding (HPL files actual rupees); rotate the exposed GitHub token and
+Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the
