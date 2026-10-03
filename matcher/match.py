@@ -36,7 +36,7 @@ class Matcher:
 
     def match(self, label: str, *, expected_period_type=None,
               expected_balance=None, limit: int = 15,
-              memory_label: str = None) -> MatchResult:
+              memory_label: str = None, numeric_only: bool = False) -> MatchResult:
         # 1) confirmed memory outranks the model — deterministic replay.
         # memory_label: the row's unique review key when the printed label
         # repeats in one statement (two "TOTAL" rows must not share a mapping)
@@ -59,7 +59,10 @@ class Matcher:
         #    expects, that must surface as a red flag for the human (step 4),
         #    not be silently hidden. (Retriever.retrieve still supports an
         #    explicit period_type filter for callers that want one.)
-        candidates = self.retriever.retrieve(label, limit=limit)
+        # numeric_only: a statement line carries a figure, so text/date
+        # concepts are never candidates (confirm would refuse them anyway)
+        candidates = self.retriever.retrieve(label, limit=limit,
+                                             numeric_only=numeric_only)
 
         # 3) classify by index (or decline) over exactly those candidates
         result = self.classifier.classify(label, candidates)

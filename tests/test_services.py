@@ -474,3 +474,26 @@ def test_stale_misfit_mapping_blocks_generation_instead_of_filing(tmp_path, db):
         {f.element for f in out["facts"]}
     errs = [f for f in out["report"].errors if f.code == "MAPPING_MISFIT"]
     assert errs and lab in errs[0].message and not out["report"].is_clean
+
+
+def test_statement_lines_get_numeric_candidates_and_period_checks(db):
+    """Readiness eval: a cash-flow 'closing cash' line was proposed GREEN as
+    a text commentary element, and a cash-flow 'Short-term provisions' line
+    green as the balance-sheet element. Figures get numeric candidates only;
+    the statement's period type gates the confidence."""
+    from app.services import propose_for_line, make_matcher
+    from engine.facts import is_numeric
+    from extraction.model import LineItem
+    m = make_matcher(db)                                   # offline, deterministic
+    line = LineItem(label="Cash and cash equivalents at the end of year",
+                    section="CFS", cy_value=Decimal(29368839), row=48)
+    res, level, _ = propose_for_line(m, db, line)
+    assert res.candidates and all(is_numeric(c.data_type) for c in res.candidates)
+    cfs = LineItem(label="Short-term provisions", section="CFS",
+                   cy_value=Decimal(8491903), row=25)
+    res, level, _ = propose_for_line(m, db, cfs)
+    assert db.element(res.element)["period_type"] == "instant" and level != "green"
+    bs = LineItem(label="Revenue from operations", section="BS",
+                  cy_value=Decimal(10), row=1)        # a flow on a balance sheet
+    res, level, _ = propose_for_line(m, db, bs)
+    assert db.element(res.element)["period_type"] == "duration" and level == "red"

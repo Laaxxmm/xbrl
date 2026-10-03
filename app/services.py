@@ -225,6 +225,22 @@ def statement_items(xlsx_path: str, db, overrides=None) -> list:
             if li.has_value()]
 
 
+def propose_for_line(matcher, db, li, lab=None):
+    """(match, confidence level, reasons) for one statement line: numeric
+    candidates only (the line carries a figure), the statement's period type
+    as the confidence check (BS balances instant, P&L flows duration), and a
+    cash-flow line never auto-green as a balance (instant) element — only
+    opening/closing cash is one."""
+    m = matcher.match(li.label, memory_label=lab or li.label, numeric_only=True,
+                      expected_period_type=_STATEMENT_PERIOD.get(li.section))
+    level, reasons = m.confidence.level, list(m.confidence.reasons)
+    if (li.section == "CFS" and level == "green" and m.source != "memory"
+            and m.element and db.element(m.element)["period_type"] == "instant"):
+        level = "amber"
+        reasons.append("cash-flow line proposed as a balance (instant) element")
+    return m, level, reasons
+
+
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                    overrides=None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
@@ -235,10 +251,9 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     items = statement_items(xlsx_path, db, overrides)
     for li, lab in zip(items, review_labels(items)):
         has_label = bool(li.label and li.label.strip())
-        m = matcher.match(li.label, memory_label=lab) if has_label else None
+        m, level, reasons = propose_for_line(matcher, db, li, lab) \
+            if has_label else (None, "red", [])
         status = m.classify.status if (m and m.classify) else "no_candidates"
-        level = m.confidence.level if m else "red"
-        reasons = m.confidence.reasons if m else []
         from_memory = bool(m and m.source == "memory")
         cands = m.candidates[:8] if m else []
         # a memory hit short-circuits retrieval (candidates=[]); still populate

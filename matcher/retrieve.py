@@ -26,6 +26,7 @@ from dataclasses import dataclass, asdict
 
 from matcher.normalize import tokens
 from matcher.synonyms import SynonymTable, SYNONYMS_PATH
+from engine.facts import is_numeric
 
 # tokens too generic to drive an FTS query (kept in the index, dropped from
 # the query so "other income" doesn't match every element labelled "other").
@@ -95,7 +96,8 @@ class Retriever:
 
     # ---- main ----------------------------------------------------------
     def retrieve(self, label: str, limit: int = 15,
-                 period_type: str = None, monetary_only: bool = False) -> list:
+                 period_type: str = None, monetary_only: bool = False,
+                 numeric_only: bool = False) -> list:
         synonym_elements = self.synonyms.expand(label)
         terms = self._query_terms(label, synonym_elements)
 
@@ -142,6 +144,8 @@ class Retriever:
             cands = [c for c in cands if c.period_type == period_type]
         if monetary_only:
             cands = [c for c in cands if c.data_type == "monetaryItemType"]
+        if numeric_only:                # a figure can only go to a number
+            cands = [c for c in cands if is_numeric(c.data_type)]
 
         # 4) rank + bound
         cands.sort(key=lambda c: c.score, reverse=True)
