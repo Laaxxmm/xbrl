@@ -332,7 +332,17 @@ Ordered build list for sample-client readiness:
       400), same-origin check on POST/PUT/PATCH/DELETE (CSRF -> 403),
       SameSite=Lax session cookie, htmx CDN pinned with SRI (verified in a
       browser), .env chmod 600.
-- [ ] Re-test matcher with a live key.
+- [x] Matcher re-tested with the live key (3 Oct): 108 statement lines whose
+      figures identify the element in Syeds/HPL/Skynet accepted filings.
+      Offline top-1 79/108; live claude-sonnet-4-6 87/108. After the new
+      signals (numeric-only candidates, statement period gates confidence,
+      CFS never green as an instant element) live greens are 10/10 right,
+      reds 11/11 genuinely wrong, amber 89% right. Eval harness:
+      scratchpad matcher_eval.py (not in repo).
+- [ ] claude-sonnet-5-5 rejects forced tool_choice ("type tool/any not
+      supported") — the breaker fell back to offline as designed. Staying on
+      claude-sonnet-4-6; a newer model needs tool_choice auto + the same
+      index validation (_validate_choice) before switching.
 - [ ] MCA V5.1 run on one generated XML (ThinkPad) — also settles rounding.
 
 ### Still open (V5.1-gated / judgment)
