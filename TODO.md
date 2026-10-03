@@ -372,15 +372,15 @@ Ordered build list for sample-client readiness:
       accepted filing. VERDICT: no-go until P0 below. Report:
       scratchpad audit2/e2e.md.
 P0 — before supervised sample-client testing:
-- [ ] NEW-1 Mandatory totals the workbook doesn't print (TaxExpense,
+- [x] NEW-1 Mandatory totals the workbook doesn't print (TaxExpense,
       NoncurrentAssets…) can't be filed: derive from confirmed parts via
       the calc linkbase, show on Review for confirmation.
-- [ ] NEW-2 Memory keyed by caption across statements: the same caption on
+- [x] NEW-2 Memory keyed by caption across statements: the same caption on
       BS and CFS collides (HPL: 9). Key by (statement, caption).
-- [ ] Format stress: close the two false "complete" holes — T-format BS
+- [x] Format stress: close the two false "complete" holes — T-format BS
       second block (same-year columns ignored as "older"), formulas
       without cached values (read as empty).
-- [ ] NEW-8 Audit trail records the company name as confirmer — capture
+- [x] NEW-8 Audit trail records the company name as confirmer — capture
       the CS's own name.
 P1 — before any real filing:
 - [ ] NEW-3 Presentation signs filed as-is (CFS outflows, Add/Less) —

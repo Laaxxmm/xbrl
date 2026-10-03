@@ -451,11 +451,53 @@ def review():
                for s, c in sorted((_sheet_config(cin, fy) or {}).items(),
                                   key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
                if c.get("scale", 1) != 1]
+    derived = []
+    if xlsx and n_confirmed:
+        db = current_app.taxonomy
+        filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
+        derived = services.derive_totals(filed, db, services._required_numeric(
+            db, _open_statements(rows)))
+        for d in derived:
+            d["confirmed"] = mem.derived_confirmed(d["element"])
     return render_template("step4_review.html", step=4, sections=titled,
                            total=len(rows), confirmed=n_confirmed,
                            reused=n_reused, has_api=has_api,
                            scale_hint=scale_hint, applied_scales=applied,
-                           tieout=tieout)
+                           tieout=tieout, derived=derived)
+
+
+def _open_statements(rows) -> set:
+    """Statements with a labelled line carrying a figure that is neither
+    confirmed nor marked 'not filed' — their totals aren't derived yet."""
+    return {r["section"] for r in rows
+            if r["label"].strip() and not r.get("is_unlabelled")
+            and any(v not in (None, 0, "0") for v in (r.get("cy_value"), r.get("py_value")))
+            and not r.get("confirmed_element") and not r.get("excluded")}
+
+
+@bp.route("/confirm-derived", methods=["POST"])
+def confirm_derived():
+    """The CS confirms a required total the workbook doesn't print is filed
+    as the sum of its confirmed parts (shown on Review). Audited."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    element = request.form.get("element", "")
+    db, mem, xlsx = current_app.taxonomy, _memory(cin), _financials_path(cin, fy)
+    rows = _load_rows(cin, fy) or []
+    for r in rows:
+        r["confirmed_element"] = mem.element_for(r["label"], r["section"])
+        r["excluded"] = mem.is_excluded(r["label"], r["section"])
+    filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
+    if element not in {d["element"] for d in services.derive_totals(
+            filed, db, services._required_numeric(db, _open_statements(rows)))}:
+        abort(400, "not a derivable required total")
+    mem.confirm_derived(element, confirmed_by=_cs())
+    con = _con()
+    appdb.log_audit(con, cin, fy, "confirm_derived", element=element,
+                    source="manual", confirmed_by=_cs())
+    con.close()
+    return redirect(url_for("wizard.review") + "#derived")
 
 
 @bp.route("/notes", methods=["GET"])

@@ -654,3 +654,39 @@ def test_start_requires_the_cs_name_and_audit_records_the_cs(tmp_path):
     assert log[-1]["confidence"] == row["confidence"]       # computed, not posted
     assert c.post("/confirm", data={"label": row["label"], "section": "PL",
                                     "element": "ShareCapital"}).status_code == 400
+
+
+def test_review_shows_derivable_totals_and_confirms_them(tmp_path):
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    c.post("/process")
+    review = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings",
+                                         FY, "review.json")))
+    tax = {}
+    for key, el in (("current tax", "CurrentTax"), ("deferred tax", "DeferredTax")):
+        row = next(r for r in review if r["section"] == "PL" and key in r["label"].lower())
+        tax[row["label"]] = el
+    card = 'name="element" value="TaxExpense"'           # the derived-totals form
+    assert card not in c.get("/review").get_data(as_text=True)
+    for r in review:                     # a CS resolves every P&L line first
+        if r["section"] == "PL" and r["label"].strip() and not r["is_unlabelled"]:
+            if r["label"] in tax:
+                c.post("/confirm", data={"label": r["label"], "section": "PL",
+                                         "element": tax[r["label"]]})
+            else:
+                c.post("/exclude", data={"label": r["label"], "section": "PL"})
+    html = c.get("/review").get_data(as_text=True)
+    assert "Totals the workbook doesn&#39;t print" in html or "Totals the workbook doesn't print" in html
+    assert card in html
+    assert c.post("/confirm-derived", data={"element": "Assets"}).status_code == 400
+    r = c.post("/confirm-derived", data={"element": "TaxExpense"})
+    assert r.status_code == 302 and "filed as derived" in c.get("/review").get_data(as_text=True)
+    con = appdb.connect(app.config["APP_DB"])
+    assert any(e["action"] == "confirm_derived" and e["confirmed_by"] == "Asha Rao"
+               for e in appdb.audit_for(con, CIN, FY))
+    con.close()

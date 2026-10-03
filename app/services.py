@@ -44,7 +44,8 @@ FRIENDLY_ERRORS = {
         "what": "A fact the MCA taxonomy requires on every filing is missing.",
         "fix": "Company name, address and listed status come from Company "
                "details (Step 1); totals come from confirming the statement "
-               "lines on Review. Fill in the missing item, then generate again."},
+               "lines on Review (or, when the workbook doesn't print a total, "
+               "its derived total there). Fill it in, then generate again."},
     "ELEMENT_UNKNOWN": {
         "what": "A tagged element isn't recognised in the C&I taxonomy.",
         "fix": "Re-pick that line item from the element list on the Review "
@@ -104,6 +105,11 @@ FRIENDLY_ERRORS = {
     "XML_FIDELITY": {
         "what": "The XML written to disk doesn't read back exactly as built.",
         "fix": "Nothing is filed. This is a tool fault — report it."},
+    "TOTAL_NOT_CONFIRMED": {
+        "what": "A total MCA requires isn't printed in your workbook, but it "
+                "can be computed from the lines you confirmed.",
+        "fix": "On Review, check the parts under “Totals the workbook doesn't "
+               "print” and confirm the total."},
     "TIEOUT_INCOMPLETE": {
         "what": "Figures in the statements were not read (an unusual layout, "
                 "e.g. a side-by-side balance sheet, or formulas saved without "
@@ -820,6 +826,92 @@ def fidelity_findings(xml: bytes, facts) -> list:
                     f"{missing}). Nothing was filed — report this.")]
 
 
+def _required_numeric(db, open_statements=()) -> list:
+    """The validator's mandatory elements that carry figures (totals) — less
+    those of a statement that still has unresolved lines: a total is only
+    ever derived from the COMPLETE set of confirmed lines of its statement
+    (balance-sheet totals are instants, P&L totals durations)."""
+    from validators import DEFAULT_RULES
+    from validators.util import load_rules
+    stmt = {"instant": "BS", "duration": "PL"}
+    out = []
+    for e in load_rules(DEFAULT_RULES, db).get("mandatory_always", []):
+        el = db.element(e)
+        if is_numeric(el["data_type"]) and stmt.get(el["period_type"]) not in open_statements:
+            out.append(e)
+    return out
+
+
+_BASE = {"instant": ("I_CY", "I_PY"), "duration": ("D_CY", "D_PY")}
+
+
+def derive_totals(filed: dict, db, wanted) -> list:
+    """Required totals the confirmed lines don't file, computed from them by
+    the taxonomy's calculation rules (recursively — a missing sub-total is
+    itself summed from its parts). filed = {(element, context): Decimal}.
+    Per total, the calculation role with the most computable parts is used,
+    so no part is counted twice. Returns [{element, label, values: {ctx:
+    Decimal}, parts: {ctx: [(child, signed Decimal)]}}] for totals that have
+    a current-year value."""
+    from validators.util import to_decimal
+    memo = {}
+
+    def value(e, ctx, depth=0):
+        if (e, ctx) in filed:
+            return to_decimal(filed[(e, ctx)]), None
+        if (e, ctx) in memo or depth > 8:
+            return memo.get((e, ctx), (None, None))
+        by_role = {}
+        for r in db.calc_children(e):
+            by_role.setdefault(r["elr"], []).append(
+                (r["child"], Decimal(str(r["weight"])).normalize()))   # 1.0 -> 1
+        best = []
+        for kids in by_role.values():
+            got = [(c, w, v) for c, w in kids for v in [value(c, ctx, depth + 1)[0]]
+                   if v is not None]
+            if len(got) > len(best):
+                best = got
+        memo[(e, ctx)] = ((sum((w * v for _, w, v in best), Decimal(0)),
+                           [(c, w * v) for c, w, v in best]) if best else (None, None))
+        return memo[(e, ctx)]
+
+    out = []
+    for e in wanted:
+        el = db.element(e)
+        ctxs = _BASE[el["period_type"]]
+        if any((e, c) in filed for c in ctxs):
+            continue
+        vals, parts = {}, {}
+        for c in ctxs:
+            v, p = value(e, c)
+            if v is not None and p:
+                vals[c], parts[c] = v, p
+        if ctxs[0] in vals:
+            label = next((l["label"] for l in db.labels(e)
+                          if l["role"] == "label" and l["lang"] == "en"), e)
+            out.append({"element": e, "label": label, "values": vals, "parts": parts})
+    return out
+
+
+def confirmed_line_values(xlsx_path: str, db, memory, overrides=None) -> dict:
+    """{(element, context): value as filed} for the statement lines confirmed
+    so far — what the Review screen derives missing totals from."""
+    from engine.profile import _round_thousands
+    filed = {}
+    items = statement_items(xlsx_path, db, overrides)
+    for li, lab in zip(items, review_labels(items)):
+        el = memory.element_for(lab, li.section)
+        if not el or element_fits_row(db, el, li.section):
+            continue
+        e = db.element(el)
+        cy_ctx, py_ctx = _BASE[e["period_type"]]
+        for ctx, v in ((cy_ctx, li.cy_value), (py_ctx, li.py_value)):
+            if v is not None:
+                filed.setdefault((el, ctx), _round_thousands(v)
+                                 if e["data_type"] == "monetaryItemType" else v)
+    return filed
+
+
 def _has_figure(li) -> bool:
     return any(v not in (None, 0) for v in (li.cy_value, li.py_value))
 
@@ -976,6 +1068,19 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                               context_id="I_PY" if instant else "D_PY",
                               value=_v(li.py_value), unit_id=unit_id,
                               decimals=decimals))
+    # required totals the workbook doesn't print: filed as the sum of their
+    # confirmed parts once the CS has confirmed that (Review), else reported
+    filed = {(f.element, f.context_id): f.value for f in facts}
+    derivable = []
+    for d in derive_totals(filed, db, _required_numeric(db, set(pending))):
+        if not memory.derived_confirmed(d["element"]):
+            derivable.append(d)
+            continue
+        unit_id, decimals = derive_unit(db.element(d["element"])["data_type"])
+        for ctx, v in d["values"].items():
+            facts.append(Fact(element=d["element"], context_id=ctx, value=str(v),
+                              unit_id=unit_id, decimals=decimals))
+
     # nil-able disclosures (investments note, aged receivables): filed only
     # when the statements or the CS make them known — after the primaries
     filed = {(f.element, f.context_id): f.value for f in facts}
@@ -1016,6 +1121,17 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             report.add("TIEOUT_INCOMPLETE", Severity.ERROR,
                        f"{sh['sheet']}: {len(sh['missed'])} figures in the statement "
                        f"were not read — {cells}.")
+    if derivable:                     # say exactly how, instead of "missing"
+        names = {d["element"] for d in derivable}
+        report.findings = [f for f in report.findings if not (
+            f.code == "MANDATORY_MISSING" and f.element in names)]
+        for d in derivable:
+            cy = next(iter(d["values"].values()))
+            report.add("TOTAL_NOT_CONFIRMED", Severity.ERROR,
+                       f"{d['label']} isn't printed in the workbook; from your "
+                       f"confirmed lines it is {cy:,}. Confirm it under "
+                       f"\u201cTotals the workbook doesn't print\u201d on Review.",
+                       element=d["element"])
     for section, labs in pending.items():
         shown = ", ".join(f"'{x}'" for x in labs[:6])
         more = f" and {len(labs) - 6} more" if len(labs) > 6 else ""

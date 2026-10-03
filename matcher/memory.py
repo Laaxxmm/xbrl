@@ -182,6 +182,27 @@ class ClientMemory:
             self.save()
         return rec
 
+    def confirm_derived(self, element: str, *, confirmed_by: str,
+                        timestamp: str = None, save: bool = True) -> dict:
+        """The CS's decision that a required total the workbook doesn't print
+        (e.g. TaxExpense) is filed as the sum of its confirmed parts (calc
+        linkbase). Per client — it holds across years — and audited."""
+        if not confirmed_by:
+            raise ValueError("a derived total needs the CS's name (confirmed_by)")
+        if self.db is not None and self.db.element(element) is None:
+            raise LookupError(f"refusing to derive {element!r}: not in taxonomy.db")
+        rec = {"source": "manual", "confirmed_by": confirmed_by,
+               "timestamp": timestamp or _utc_now_iso()}
+        self._data.setdefault("derived", {})[element] = rec
+        self._data["audit_log"].append({"action": "confirm_derived",
+                                        "element": element, "provenance": rec})
+        if save:
+            self.save()
+        return rec
+
+    def derived_confirmed(self, element: str) -> bool:
+        return element in self._data.get("derived", {})
+
     def is_excluded(self, label: str, section: str = None) -> bool:
         ex = self._data.get("excluded", {})
         if not section:

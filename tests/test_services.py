@@ -628,3 +628,52 @@ def test_incomplete_extraction_blocks_generation(tmp_path, db):
     out = generate_from_confirmed(str(p), FY, CIN, mem, db)
     errs = [f for f in out["report"].errors if f.code == "TIEOUT_INCOMPLETE"]
     assert errs and "F2" in errs[0].message
+
+
+# ------------------------------------- totals the workbook doesn't print
+def test_required_totals_are_derived_from_confirmed_parts(db):
+    """Audit #2 NEW-1: Syeds prints current and deferred tax but no tax
+    total; TaxExpense is the sum of its parts by the calc linkbase —
+    recursively (a missing sub-total is itself summed) and once per part."""
+    from app.services import derive_totals
+    filed = {("CurrentTaxPertainingToCurrentYear", "D_CY"): "3000000",
+             ("MATCreditRecognisedDuringYear", "D_CY"): "200000",
+             ("DeferredTax", "D_CY"): "613000",
+             ("DeferredTax", "D_PY"): "-50000"}
+    got = {d["element"]: d for d in derive_totals(filed, db, ["TaxExpense", "Revenue"])}
+    tax = got["TaxExpense"]
+    assert tax["values"]["D_CY"] == Decimal("3413000")        # 3,000,000 - 200,000 + 613,000
+    assert tax["values"]["D_PY"] == Decimal("-50000")
+    assert {c for c, _ in tax["parts"]["D_CY"]} == {"CurrentTax", "DeferredTax"}
+    assert "Revenue" not in got                                # nothing to sum it from
+    filed[("TaxExpense", "D_CY")] = "1"
+    assert derive_totals(filed, db, ["TaxExpense"]) == []      # printed -> never derived
+
+
+def test_derived_total_filed_only_once_the_cs_confirms_it(tmp_path, db):
+    from app.services import (generate_from_confirmed, statement_items, review_labels)
+    items = statement_items(XLSX, db)
+    labs = {li.label.lower(): (l, li.section) for li, l in zip(items, review_labels(items))}
+    cur = next(v for k, v in labs.items() if "current tax" in k)
+    dfd = next(v for k, v in labs.items() if "deferred tax" in k and v[1] == "PL")
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    for li, l in zip(items, review_labels(items)):     # rest of the P&L: not filed
+        if li.section == "PL" and li.label.strip() and l not in (cur[0], dfd[0]):
+            mem.exclude(l, confirmed_by="cs", section="PL")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert "TaxExpense" not in {f.element for f in out["report"].errors
+                                if f.code == "TOTAL_NOT_CONFIRMED"}   # parts not in yet
+    mem.confirm(cur[0], "CurrentTax", confirmed_by="cs", section="PL")
+    mem.confirm(dfd[0], "DeferredTax", confirmed_by="cs", section="PL")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert "TaxExpense" in {f.element for f in out["report"].errors
+                            if f.code == "TOTAL_NOT_CONFIRMED"}
+    assert not any(f.code == "MANDATORY_MISSING" and f.element == "TaxExpense"
+                   for f in out["report"].errors)
+    assert "TaxExpense" not in {f.element for f in out["facts"]}
+    mem.confirm_derived("TaxExpense", confirmed_by="cs")
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    tax = [f for f in out["facts"] if f.element == "TaxExpense"]
+    assert {f.context_id for f in tax} == {"D_CY", "D_PY"}
+    assert not any(f.code == "TOTAL_NOT_CONFIRMED" and f.element == "TaxExpense"
+                   for f in out["report"].errors)
