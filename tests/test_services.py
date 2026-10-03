@@ -791,3 +791,37 @@ def test_offline_proposals_are_never_green_unless_last_year_agrees(db):
     assert level == "amber" and any("offline" in r for r in reasons)
     _, level, _ = propose_for_line(Offline(), db, li, prior={"ShareCapital"})
     assert level == "green"
+
+
+def test_sign_blocks_skip_zero_rows_and_respect_tax_credits(db):
+    """Re-run #3: R3-1 an unconfirmed ZERO row ('Less: Current tax', an
+    unnamed 0 row) must not end the block; R3-2 Syeds 'Income tax paid'
+    (-3,920,929) in its operating block is flipped; R3-3 a net tax credit
+    (negative tax expense) is legitimate — no flip, no sign error."""
+    from decimal import Decimal as D
+    from extraction.model import LineItem
+    from engine.facts import Fact
+    from engine.contexts import generate_base_contexts
+    from app.services import presentation_signs, reporting_period_from_fy
+    from validators import validate_all
+    L = lambda r, label, cy, py, sec: LineItem(label, sec, None if cy is None else D(cy),
+                                              None if py is None else D(py), row=r)
+    sk = [L(1, "Profit before tax", 0, 570, "PL"), L(2, "Less: Current tax", 0, 0, "PL"),
+          L(3, "Add/(Less): Deferred tax", 0, -4, "PL"), L(4, "Profit for the period", 0, 566, "PL")]
+    flips = presentation_signs(sk, ["ProfitBeforeTax", None, "DeferredTax",
+                                    "ProfitLossForPeriod"], db)   # current tax unconfirmed
+    assert flips.get(2, (None,))[0] == -1
+    cfs = [L(29, "Cash generated from operations", -519, -123140168, "CFS"),
+           L(30, "Income tax paid", 0, -3920929, "CFS"), L(31, "", None, 0, "CFS"),
+           L(32, "Net cash from operating activities", -519, -127061097, "CFS")]
+    flips = presentation_signs(cfs, ["CashFlowsFromUsedInOperations",
+                                     "IncomeTaxesPaidRefundClassifiedAsOperatingActivities", None,
+                                     "CashFlowsFromUsedInOperatingActivitiesBeforeExtraordinaryItems"], db)
+    assert flips.get(1, (None,))[0] == -1
+    credit = [L(1, "Profit before tax", 100, 0, "PL"), L(2, "Tax expense", -30, 0, "PL"),
+              L(3, "Profit for the period", 130, 0, "PL")]
+    assert presentation_signs(credit, ["ProfitBeforeTax", "TaxExpense",
+                                       "ProfitLossForPeriod"], db) == {}
+    ctxs = generate_base_contexts(reporting_period_from_fy(FY), cin="X")
+    neg_tax = Fact("TaxExpense", "D_CY", value="-30000", unit_id="INR", decimals="-1")
+    assert "SIGN_CONVENTION" not in [f.code for f in validate_all([neg_tax], ctxs, db).errors]

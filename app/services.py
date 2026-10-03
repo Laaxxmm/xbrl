@@ -105,6 +105,12 @@ FRIENDLY_ERRORS = {
     "XML_FIDELITY": {
         "what": "The XML written to disk doesn't read back exactly as built.",
         "fix": "Nothing is filed. This is a tool fault — report it."},
+    "SIGN_UNVERIFIED": {
+        "what": "A negative cash-flow line is filed under an element the "
+                "taxonomy doesn't include in any sum, so its sign can't be "
+                "checked.",
+        "fix": "On Review, pick the version of the element classified as "
+               "operating / investing / financing activities."},
     "SIGN_NORMALISED": {
         "what": "The workbook shows this line with the sign of its effect (an "
                 "outflow in brackets); MCA files the amount in the taxonomy's "
@@ -967,10 +973,14 @@ def _path_weight(db, child, parent, depth=0):
     return None
 
 
-def _subtract_only(db, element) -> bool:
-    ws = {w for (w,) in db.con.execute(
-        "SELECT DISTINCT weight FROM calculation WHERE child=?", (element,))}
-    return ws == {-1.0}
+def _cash_outflow(db, element) -> bool:
+    """Subtracted in EVERY calc relationship, all of them cash-flow sums: a
+    cash outflow, filed as a positive amount (accepted filings: never
+    negative). P&L elements the sums subtract (tax expense) can be
+    legitimately negative — a net tax credit — so they're not included."""
+    rows = db.con.execute("SELECT elr, weight FROM calculation WHERE child=?",
+                          (element,)).fetchall()
+    return bool(rows) and all(w == -1 and "cashflow" in elr.lower() for elr, w in rows)
 
 
 def presentation_signs(items, elements, db) -> dict:
@@ -995,7 +1005,11 @@ def presentation_signs(items, elements, db) -> dict:
         run, ws = [], []
         for j in range(i - 1, -1, -1):
             lj = items[j]
-            if lj.section != li.section or li.row - lj.row > 15 or not elements[j]:
+            if lj.section != li.section or li.row - lj.row > 15:
+                break
+            if not any(v for v in (lj.cy_value, lj.py_value)):
+                continue                  # a zero/blank row says nothing; skip it
+            if not elements[j]:
                 break
             w = _path_weight(db, elements[j], P)
             if w is None or elements[j] == P:
@@ -1023,10 +1037,11 @@ def presentation_signs(items, elements, db) -> dict:
             if decided:
                 break
     for i, li in enumerate(items):
-        if i not in out and elements[i] and _subtract_only(db, elements[i]) and any(
+        if i not in out and elements[i] and _cash_outflow(db, elements[i]) and any(
                 v is not None and v < 0 for v in (li.cy_value, li.py_value)):
-            out[i] = (-1, "the taxonomy only ever subtracts this element, so its "
-                          "amount is filed (accepted filings never carry it negative)")
+            out[i] = (-1, "a cash outflow — the taxonomy subtracts it in the cash "
+                          "flow, so its amount is filed (accepted filings never "
+                          "carry it negative)")
     return out
 
 
@@ -1262,11 +1277,23 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     for idx, (mult, why) in sorted(signs.items()):
         li = items[idx]
         if confirmed[idx] and any(v not in (None, 0) for v in (li.cy_value, li.py_value)):
+            shown = " / ".join(f"{yr} {v:,.0f}" for yr, v in
+                               (("this year", li.cy_value), ("last year", li.py_value)) if v)
             report.add("SIGN_NORMALISED", Severity.WARNING,
                        f"'{labels[idx]}' ({SECTION_TITLE.get(li.section, li.section)}) "
-                       f"is filed as {-li.cy_value if li.cy_value else 0:,.0f} (shown "
-                       f"{li.cy_value or 0:,.0f}) under {confirmed[idx]} — {why}.",
-                       element=confirmed[idx])
+                       f"shown {shown} is filed with the opposite sign under "
+                       f"{confirmed[idx]} — {why}.", element=confirmed[idx])
+    for idx, (li, lab) in enumerate(zip(items, labels)):
+        el = confirmed[idx]
+        if (el and li.section == "CFS" and idx not in signs
+                and any(v is not None and v < 0 for v in (li.cy_value, li.py_value))
+                and not db.con.execute("SELECT 1 FROM calculation WHERE child=? "
+                                       "LIMIT 1", (el,)).fetchone()):
+            report.add("SIGN_UNVERIFIED", Severity.WARNING,
+                       f"'{lab}' (Cash Flow Statement) is negative and {el} is in no "
+                       f"cash-flow sum, so its sign can't be checked. Prefer the "
+                       f"element classified under operating / investing / financing "
+                       f"activities, which the taxonomy sums.", element=el)
     if derivable:                     # say exactly how, instead of "missing"
         names = {d["element"] for d in derivable}
         report.findings = [f for f in report.findings if not (

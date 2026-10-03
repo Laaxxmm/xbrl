@@ -36,10 +36,13 @@ def _cy_py_context_pairs(fs):
 
 
 def validate_semantic(fs, db) -> list:
-    ws = {}
-    for child, w in db.con.execute("SELECT child, weight FROM calculation"):
-        ws.setdefault(child, set()).add(w)
-    subtract_only = {c for c, w in ws.items() if w == {-1.0}}
+    # cash outflows: subtracted in every calc relationship, all of them
+    # cash-flow sums — never negative in accepted filings (P&L elements the
+    # sums subtract, like tax expense, can be negative: a net tax credit)
+    rel = {}
+    for child, elr, w in db.con.execute("SELECT child, elr, weight FROM calculation"):
+        rel.setdefault(child, []).append(w == -1 and "cashflow" in elr.lower())
+    subtract_only = {c for c, oks in rel.items() if all(oks)}
     findings = []
 
     # YoY magnitude anomalies (the "₹2L last year, ₹2Cr this year" flag)
@@ -84,8 +87,8 @@ def validate_semantic(fs, db) -> list:
             # subtracts them, so a negative is an outflow filed as shown
             findings.append(Finding(
                 "SIGN_CONVENTION", Severity.ERROR,
-                f"{f.element} is filed negative ({d}) but the taxonomy only "
-                f"ever subtracts it — file the amount (positive)",
+                f"{f.element} is filed negative ({d}) but it is a cash "
+                f"outflow the taxonomy subtracts — file the amount (positive)",
                 element=f.element, context_id=f.context_id))
 
     return findings
