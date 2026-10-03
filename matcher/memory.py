@@ -10,9 +10,13 @@ Guardrail 8: every decision is stored with provenance — source
 timestamp, and who confirmed it — and an append-only audit_log preserves
 the full history for CS-liability defense and matcher-regression debugging.
 
-Store: data/clients/<CIN>/mappings.json. Keys are normalized labels so a
-mapping keeps matching across spacing/case/punctuation variation in how the
-CS types a line item.
+Store: data/clients/<CIN>/mappings.json. Keys are "<statement>|<normalized
+label>" so a mapping keeps matching across spacing/case/punctuation
+variation, and the same caption on two statements ("Trade payables" on the
+balance sheet AND in the cash flow) are two decisions, not one. Records
+written before statements were part of the key (caption only) still replay
+on the balance sheet / P&L when the element's period type fits there —
+never on the cash flow, where such captions denote a movement.
 """
 
 import os
@@ -79,25 +83,52 @@ class ClientMemory:
             raise
 
     # ---- lookup (the deterministic fast path) --------------------------
-    def lookup(self, label: str) -> dict:
-        """Confirmed mapping record for a label, or None. Normalization-
-        insensitive."""
-        return self._data["mappings"].get(normalize_label(label))
+    @staticmethod
+    def _key(label: str, section: str = None) -> str:
+        k = normalize_label(label)
+        return f"{section}|{k}" if (section and k) else k
 
-    def element_for(self, label: str) -> str:
-        rec = self.lookup(label)
+    _LEGACY_PERIOD = {"BS": "instant", "PL": "duration"}
+
+    def _legacy(self, store: dict, label: str, section: str):
+        """A caption-only record (pre-statement keys), only where it can't be
+        the other statement's decision: BS/PL with a fitting period type."""
+        rec = store.get(normalize_label(label))
+        want = self._LEGACY_PERIOD.get(section)
+        if rec is None or want is None:
+            return None
+        el = rec.get("element")
+        if el and self.db is not None:
+            e = self.db.element(el)
+            if e is None or e["period_type"] != want:
+                return None
+        return rec
+
+    def lookup(self, label: str, section: str = None) -> dict:
+        """Confirmed mapping record for a line of a statement, or None.
+        Normalization-insensitive."""
+        maps = self._data["mappings"]
+        if not section:
+            return maps.get(normalize_label(label))
+        if self._key(label, section) in self._data.get("excluded", {}):
+            return None                    # "not filed" on this statement wins
+        return maps.get(self._key(label, section)) or self._legacy(maps, label, section)
+
+    def element_for(self, label: str, section: str = None) -> str:
+        rec = self.lookup(label, section)
         return rec["element"] if rec else None
 
-    def has(self, label: str) -> bool:
-        return normalize_label(label) in self._data["mappings"]
+    def has(self, label: str, section: str = None) -> bool:
+        return self.lookup(label, section) is not None
 
     # ---- mutation ------------------------------------------------------
     def confirm(self, label: str, element: str, *, source: str = "manual",
                 confidence: str = None, model: str = None,
                 prompt_hash: str = None, confirmed_by: str = None,
-                timestamp: str = None, save: bool = True) -> dict:
+                timestamp: str = None, save: bool = True,
+                section: str = None) -> dict:
         """Record a confirmed mapping with full provenance."""
-        key = normalize_label(label)
+        key = self._key(label, section)
         if not key:
             raise ValueError(f"label normalizes to empty: {label!r}")
         if source not in VALID_SOURCES:
@@ -115,6 +146,8 @@ class ClientMemory:
             "confirmed_by": confirmed_by,
         }
         record = {"label": label, "element": element, "provenance": provenance}
+        if section:
+            record["section"] = section
         self._data["mappings"][key] = record
         self._data.get("excluded", {}).pop(key, None)    # a mapping supersedes it
         self._data["audit_log"].append(
@@ -125,14 +158,15 @@ class ClientMemory:
         return record
 
     def exclude(self, label: str, *, confirmed_by: str, reason: str = "",
-                timestamp: str = None, save: bool = True) -> dict:
+                timestamp: str = None, save: bool = True,
+                section: str = None) -> dict:
         """Record a CS decision that a statement line is NOT filed (a working
         column's total, a duplicate subtotal…). Kept apart from mappings so it
         can never be read as one; audited; confirming the line later clears
         it. Generation treats an excluded line as resolved, an unconfirmed
         one as a blocker."""
-        key = normalize_label(label)
-        if not key:
+        key = self._key(label, section)
+        if not normalize_label(label):
             raise ValueError(f"label normalizes to empty: {label!r}")
         if not confirmed_by:
             raise ValueError("an exclusion needs the CS's name (confirmed_by)")
@@ -148,13 +182,18 @@ class ClientMemory:
             self.save()
         return rec
 
-    def is_excluded(self, label: str) -> bool:
-        return normalize_label(label) in self._data.get("excluded", {})
+    def is_excluded(self, label: str, section: str = None) -> bool:
+        ex = self._data.get("excluded", {})
+        if not section:
+            return normalize_label(label) in ex
+        return self._key(label, section) in ex or (
+            section in self._LEGACY_PERIOD and normalize_label(label) in ex)
 
     def remove(self, label: str, *, confirmed_by: str = None,
-               timestamp: str = None, save: bool = True) -> bool:
+               timestamp: str = None, save: bool = True,
+               section: str = None) -> bool:
         """Forget a mapping (e.g. CS corrected it). Recorded in the audit log."""
-        key = normalize_label(label)
+        key = self._key(label, section)
         rec = self._data["mappings"].pop(key, None)
         if rec is None:
             if self._data.get("excluded", {}).pop(key, None) is None:

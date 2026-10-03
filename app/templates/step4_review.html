@@ -172,7 +172,7 @@
         <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
               hx-swap="innerHTML">
           <input type="hidden" name="label" value="{{ r.label }}">
-          <input type="hidden" name="confidence" value="{{ r.confidence }}">
+          <input type="hidden" name="section" value="{{ scode }}">
           <select name="element" aria-label="MCA element for {{ r.label }}">
             {% for c in r.candidates %}
               <option value="{{ c.element }}"
@@ -203,6 +203,7 @@
           <summary class="link">Don't file this line</summary>
           <form hx-post="{{ url_for('wizard.exclude') }}" hx-target="#{{ rid }}" hx-swap="innerHTML">
             <input type="hidden" name="label" value="{{ r.label }}">
+            <input type="hidden" name="section" value="{{ scode }}">
             <input name="reason" maxlength="200" placeholder="Why? e.g. working total, duplicate of row above"
                    aria-label="Reason this line is not filed" style="margin-top:4px">
             <button class="btn secondary" type="submit" style="margin-top:6px">Mark as not filed</button>

@@ -46,7 +46,7 @@ def test_loop_d_end_to_end(tmp_path):
     c = app.test_client()
 
     # Step 1: start
-    r = c.post("/start", data={"cin": CIN, "name": "Syeds Modern Rice Mills",
+    r = c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern Rice Mills",
                                "fy": FY, "taxonomy": "C&I"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/company")
 
@@ -88,7 +88,7 @@ def test_loop_d_end_to_end(tmp_path):
 
     # persisted to mapping memory
     mem = ClientMemory(CIN, clients_root=clients_root, db=app.taxonomy)
-    assert mem.element_for(sc_label) == "ShareCapital"
+    assert mem.element_for(sc_label, "BS") == "ShareCapital"
     # and recorded in the audit log with provenance
     con = appdb.connect(app_db)
     log = appdb.audit_for(con, CIN, FY)
@@ -138,7 +138,7 @@ def test_forward_generation_is_fail_closed(tmp_path):
     'generate anyway' path (Guardrail 7)."""
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern", "fy": FY,
                            "taxonomy": "C&I"})
     with open(XLSX, "rb") as fx:
         c.post("/upload", content_type="multipart/form-data",
@@ -159,7 +159,7 @@ def test_upload_rejects_wrong_file_types(tmp_path):
     import io
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern", "fy": FY,
                            "taxonomy": "C&I"})
     r = c.post("/upload", content_type="multipart/form-data",
                data={"financials": (io.BytesIO(b"MZ..."), "evil.exe")})
@@ -176,7 +176,7 @@ def test_process_malformed_workbook_shows_plain_error(tmp_path):
     import io
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern", "fy": FY,
                            "taxonomy": "C&I"})
     c.post("/upload", content_type="multipart/form-data",
            data={"financials": (io.BytesIO(b"this is not a zip"), "fs.xlsx")})
@@ -215,15 +215,15 @@ def test_start_rejects_invalid_fy_and_cin(tmp_path):
     app = _make_app(tmp_path)
     c = app.test_client()
     for bad_fy in ("2024", "24-25", "2024-26", "abcd-ef", "../2024-25"):
-        r = c.post("/start", data={"cin": CIN, "name": "X", "fy": bad_fy,
+        r = c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": bad_fy,
                                    "taxonomy": "C&I"})
         assert r.status_code == 200
         assert "Financial year must look like" in r.get_data(as_text=True), bad_fy
-    r = c.post("/start", data={"cin": "u51909ka2021ptc15373!", "name": "X",
+    r = c.post("/start", data={"cs_name": "Test CS", "cin": "u51909ka2021ptc15373!", "name": "X",
                                "fy": "2024-25", "taxonomy": "C&I"})
     assert "CIN must be exactly 21" in r.get_data(as_text=True)
     # custom "add another year" entry works and is validated the same way
-    r = c.post("/start", data={"cin": CIN, "name": "X", "fy": "custom",
+    r = c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": "custom",
                                "fy_custom": "2022-23", "taxonomy": "C&I"})
     assert r.status_code == 302 and r.headers["Location"].endswith("/company")
     with c.session_transaction() as s:
@@ -235,7 +235,7 @@ def test_steps_are_gated_until_artifacts_exist(tmp_path):
     generated instance — deep links can't skip the flow."""
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern", "fy": FY,
                            "taxonomy": "C&I"})
     # nothing uploaded: generate and final both bounce back
     r = c.get("/generate")
@@ -264,7 +264,7 @@ def test_duplicate_statement_sheets_route_through_sheet_picker(tmp_path):
     src = _multi_variant_wb(tmp_path)
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Skynet", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Skynet", "fy": FY,
                            "taxonomy": "C&I"})
     with open(src, "rb") as fx:
         r = c.post("/upload", content_type="multipart/form-data",
@@ -310,7 +310,7 @@ def test_sheets_post_rejects_missing_required_statement(tmp_path):
     src = _multi_variant_wb(tmp_path)
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Skynet", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Skynet", "fy": FY,
                            "taxonomy": "C&I"})
     with open(src, "rb") as fx:
         c.post("/upload", content_type="multipart/form-data",
@@ -339,7 +339,7 @@ def test_xls_upload_converted_and_processed(tmp_path):
 
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern", "fy": FY,
                            "taxonomy": "C&I"})
     with open(src, "rb") as fx:
         r = c.post("/upload", content_type="multipart/form-data",
@@ -371,7 +371,7 @@ def test_reupload_replaces_file_and_clears_derived_artifacts(tmp_path):
     import io
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds Modern", "fy": FY,
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern", "fy": FY,
                            "taxonomy": "C&I"})
     fdir = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY)
     with open(XLSX, "rb") as fx:
@@ -397,7 +397,7 @@ def test_company_details_screen(tmp_path):
     from engine.profile import company_facts
     app = _make_app(tmp_path)
     c = app.test_client()
-    r = c.post("/start", data={"cin": CIN, "name": "Syeds Modern Rice Mills",
+    r = c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds Modern Rice Mills",
                                "fy": FY, "taxonomy": "C&I"})
     assert r.headers["Location"].endswith("/company")
     prof_dir = os.path.join(app.config["CLIENTS_ROOT"], CIN)
@@ -450,7 +450,7 @@ def test_company_screen_directors_and_auditor(tmp_path):
     'remove' dropped, and a post without the section never wipes it."""
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "Syeds", "fy": FY, "taxonomy": "C&I"})
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "Syeds", "fy": FY, "taxonomy": "C&I"})
     ident = {"name": "Syeds", "registered_office": "KGF Main Road", "listed": "false"}
     path = os.path.join(app.config["CLIENTS_ROOT"], CIN, "profile.json")
     designation = app.taxonomy.type_facets("TypeOfKeyManagerialPersonnel")["enumeration"][0]
@@ -507,7 +507,7 @@ def test_sheet_picker_asks_only_when_reading_as_is_could_be_wrong(tmp_path):
     another year (no default then — the CS must choose)."""
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
 
     def upload(path):
         with open(path, "rb") as fx:
@@ -539,7 +539,7 @@ def test_local_app_refuses_foreign_hosts_and_cross_site_posts(tmp_path):
     c = app.test_client()
     assert c.get("/").status_code == 200
     assert c.get("/", headers={"Host": "evil.example"}).status_code == 400
-    start = {"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"}
+    start = {"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"}
     assert c.post("/start", data=start,
                   headers={"Origin": "https://evil.example"}).status_code == 403
     assert c.post("/start", data=start,
@@ -552,7 +552,7 @@ def test_client_data_is_owner_only(tmp_path):
     import stat
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
     with open(XLSX, "rb") as fx:
         c.post("/upload", content_type="multipart/form-data",
                data={"financials": (fx, "fs.xlsx")})
@@ -595,7 +595,7 @@ def test_exclude_route_and_signoff_gate(tmp_path):
     sign-off of exactly the XML on disk."""
     app = _make_app(tmp_path)
     c = app.test_client()
-    c.post("/start", data={"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
     with open(XLSX, "rb") as fx:
         c.post("/upload", content_type="multipart/form-data",
                data={"financials": (fx, "fs.xlsx")})
@@ -626,3 +626,31 @@ def test_exclude_route_and_signoff_gate(tmp_path):
     acts = {e["action"] for e in appdb.audit_for(con, CIN, FY)}
     con.close()
     assert {"exclude", "signoff"} <= acts
+
+
+def test_start_requires_the_cs_name_and_audit_records_the_cs(tmp_path):
+    """The audit trail must name the CS who confirmed — never the client
+    company (audit #2 NEW-8)."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    r = c.post("/start", data={"cin": CIN, "name": "Syeds", "fy": FY, "taxonomy": "C&I"})
+    assert "Your name" in r.get_data(as_text=True)
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    c.post("/process")
+    review = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings",
+                                         FY, "review.json")))
+    row = next(r for r in review if r["section"] == "BS" and "share capital" in r["label"].lower())
+    r = c.post("/confirm", data={"label": row["label"], "section": "BS",
+                                 "element": "ShareCapital", "confidence": "green"})
+    assert r.status_code == 200
+    con = appdb.connect(app.config["APP_DB"])
+    log = [e for e in appdb.audit_for(con, CIN, FY) if e["action"] == "confirm"]
+    con.close()
+    assert log[-1]["confirmed_by"] == "Asha Rao"
+    assert log[-1]["confidence"] == row["confidence"]       # computed, not posted
+    assert c.post("/confirm", data={"label": row["label"], "section": "PL",
+                                    "element": "ShareCapital"}).status_code == 400

@@ -37,12 +37,12 @@ class Matcher:
     def match(self, label: str, *, expected_period_type=None,
               expected_balance=None, limit: int = 15,
               memory_label: str = None, numeric_only: bool = False,
-              prior_year_element=None) -> MatchResult:
+              prior_year_element=None, section: str = None) -> MatchResult:
         # 1) confirmed memory outranks the model — deterministic replay.
         # memory_label: the row's unique review key when the printed label
         # repeats in one statement (two "TOTAL" rows must not share a mapping)
         if self.memory is not None:
-            rec = self.memory.lookup(memory_label or label)
+            rec = self.memory.lookup(memory_label or label, section)
             if rec is not None:
                 conf = Confidence(GREEN, 1.0, ["confirmed mapping (memory)"],
                                   {"element": rec["element"], "source": "memory"})

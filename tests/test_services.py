@@ -324,9 +324,9 @@ def test_bulk_confirm_section(tmp_path, db):
     n = bulk_confirm_section(mem, rows, "BS", confirmed_by="laxman",
                              app_con=con, cin=CIN, fy=FY)
     assert n == 1                                  # greens only
-    assert mem.element_for("Share capital") == "ShareCapital"
-    assert mem.element_for("Reserves and surplus") is None      # amber: per row
-    assert mem.element_for("Revenue from operations") is None   # PL untouched
+    assert mem.element_for("Share capital", "BS") == "ShareCapital"
+    assert mem.element_for("Reserves and surplus", "BS") is None   # amber: per row
+    assert mem.element_for("Revenue from operations", "PL") is None   # PL untouched
     assert len([e for e in appdb.audit_for(con, CIN, FY)
                 if e["action"] == "confirm"]) == 1
 
@@ -451,8 +451,8 @@ def test_bulk_confirm_skips_elements_that_cannot_hold_the_row(tmp_path, db):
             {"section": "BS", "label": "Revenue", "proposed_element": "RevenueFromOperations",
              "confidence": "green"}]
     assert bulk_confirm_section(mem, rows, "BS", confirmed_by="t") == 1
-    assert mem.element_for("Share capital") == "ShareCapital"
-    assert mem.element_for("Revenue") is None
+    assert mem.element_for("Share capital", "BS") == "ShareCapital"
+    assert mem.element_for("Revenue", "BS") is None
 
 
 def test_stale_misfit_mapping_blocks_generation_instead_of_filing(tmp_path, db):
@@ -466,9 +466,9 @@ def test_stale_misfit_mapping_blocks_generation_instead_of_filing(tmp_path, db):
                if li.section == "BS" and "share capital" in li.label.lower())
     from matcher.normalize import normalize_label
     mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)   # no profile
-    mem._data["mappings"][normalize_label(lab)] = {          # pre-guard record
-        "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
-        "provenance": {"source": "manual", "confirmed_by": "old"}}
+    stale = {"element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
+             "provenance": {"source": "manual", "confirmed_by": "old"}}
+    mem._data["mappings"]["BS|" + normalize_label(lab)] = stale   # pre-guard record
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     assert "DateOfBoardMeetingWhenFinalAccountsWereApproved" not in \
         {f.element for f in out["facts"]}
@@ -593,3 +593,20 @@ def test_prior_year_agreement_and_sibling_rollup_signals(db):
     assert res.element == "ShareCapital" and any("agrees with last year" in r for r in reasons)
     res, level, reasons = propose_for_line(make_matcher(db), db, li, prior={"Reserves"})
     assert level != "green" and any("last year's filing used" in r for r in reasons)
+
+
+def test_stale_caption_only_misfit_is_never_replayed(tmp_path, db):
+    """A caption-only record (before statement keys) that can't hold the
+    row's figure is not replayed at all: the line shows as unconfirmed."""
+    from app.services import generate_from_confirmed, review_labels, statement_items
+    from matcher.normalize import normalize_label
+    items = statement_items(XLSX, db)
+    lab = next(l for li, l in zip(items, review_labels(items))
+               if li.section == "BS" and "share capital" in li.label.lower())
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem._data["mappings"][normalize_label(lab)] = {
+        "element": "DateOfBoardMeetingWhenFinalAccountsWereApproved",
+        "provenance": {"source": "manual", "confirmed_by": "old"}}
+    assert mem.element_for(lab, "BS") is None
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    assert any(f.code == "UNCONFIRMED_LINES" and lab in f.message for f in out["report"].errors)

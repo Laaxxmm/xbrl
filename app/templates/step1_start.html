@@ -38,6 +38,11 @@
     <label for="name">Company name</label>
     <input id="name" name="name" value="{{ (form.name if form) or '' }}" required>
 
+    <label for="cs_name">Your name <span class="muted">— the CS doing this filing</span></label>
+    <input id="cs_name" name="cs_name" value="{{ (form.cs_name if form) or '' }}"
+           required minlength="3" maxlength="80" autocomplete="name">
+    <div class="hint">Recorded against every confirmation and exclusion in the audit trail.</div>
+
     <label for="fy">Financial year</label>
     {% set fy_val = (form.fy if form) or '2024-25' %}
     <select id="fy" name="fy" required onchange="toggleFyCustom(this)">

@@ -2,6 +2,7 @@
 <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
       hx-swap="innerHTML" style="margin-top:6px">
   <input type="hidden" name="label" value="{{ label }}">
+  <input type="hidden" name="section" value="{{ section or '' }}">
   <input type="hidden" name="confidence" value="{{ confidence }}">
   <select name="element">
     {% for c in results %}

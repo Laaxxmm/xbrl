@@ -25,7 +25,8 @@ def _client_context():
     """Expose the active client/FY + furthest reachable step to templates
     (app header context + gated step navigation)."""
     return {"cin": session.get("cin"), "fy": session.get("fy"),
-            "name": session.get("name"), "max_step": _max_step()}
+            "name": session.get("name"), "cs_name": session.get("cs_name"),
+            "max_step": _max_step()}
 
 
 def _max_step() -> int:
@@ -93,6 +94,7 @@ def start():
     import re
     cin = (request.form.get("cin") or "").strip().upper()
     name = (request.form.get("name") or "").strip()
+    cs_name = " ".join((request.form.get("cs_name") or "").split())[:80]
     fy = (request.form.get("fy") or "").strip()
     if fy == "custom":                     # "Add another year…" free entry
         fy = (request.form.get("fy_custom") or "").strip()
@@ -102,6 +104,9 @@ def start():
         errors.append("CIN must be exactly 21 letters/digits (e.g. U51909KA2021PTC153732).")
     if not name:
         errors.append("Company name is required.")
+    if len(cs_name) < 3:
+        errors.append("Your name (the CS doing this filing) is required — it "
+                      "is recorded against every confirmation.")
     # strict: fy drives the reporting-period dates AND the filing folder path —
     # accept only YYYY-YY with consecutive years (fail closed on typos)
     m = re.fullmatch(r"(\d{4})-(\d{2})", fy)
@@ -115,7 +120,7 @@ def start():
     appdb.upsert_client(con, cin, name, taxonomy)
     appdb.start_filing(con, cin, fy)
     con.close()
-    session.update(cin=cin, fy=fy, name=name)
+    session.update(cin=cin, fy=fy, name=name, cs_name=cs_name)
     return redirect(url_for("wizard.company"))
 
 
@@ -134,7 +139,7 @@ def company():
         if not errors:
             con = _con()
             appdb.log_audit(con, cin, fy, "company_details",
-                            confirmed_by=session.get("name", "CS"))
+                            confirmed_by=_cs())
             con.close()
             if request.form.get("add"):           # "save and add another <row>"
                 return redirect(url_for("wizard.company") + "#" + request.form["add"])
@@ -424,9 +429,9 @@ def review():
     # overlay confirmed mappings; group by section
     sections = {}
     for r in rows:
-        rec = mem.lookup(r["label"])
+        rec = mem.lookup(r["label"], r["section"])
         r["confirmed_element"] = rec["element"] if rec else None
-        r["excluded"] = mem.is_excluded(r["label"])
+        r["excluded"] = mem.is_excluded(r["label"], r["section"])
         sections.setdefault(r["section"], []).append(r)
     ordered = sorted(sections.items(),
                      key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
@@ -481,9 +486,24 @@ def search():
     results = services.search_elements(current_app.taxonomy, q, limit=8,
                                        section=section)
     return render_template("partials/search_results.html", results=results,
-                           label=request.args.get("label", ""),
+                           label=request.args.get("label", ""), section=section,
                            rid=request.args.get("rid", ""),
                            confidence=request.args.get("confidence", "amber"))
+
+
+def _row_for(cin, fy, label, section=None):
+    """The one review row a confirm/exclude acts on: (statement, label) —
+    the same caption can sit on two statements. Unknown or ambiguous -> 400."""
+    rows = [r for r in (_load_rows(cin, fy) or []) if r["label"] == label
+            and (not section or r["section"] == section)]
+    if len(rows) != 1:
+        abort(400, "unknown or ambiguous line — reload Review")
+    return rows[0]
+
+
+def _cs():
+    """Who is confirming — the CS named at Start, never the client company."""
+    return session.get("cs_name") or "CS (unnamed)"
 
 
 @bp.route("/confirm", methods=["POST"])
@@ -495,18 +515,17 @@ def confirm():
     element = request.form.get("element", "")
     if not element or current_app.taxonomy.element(element) is None:
         abort(400, "element must resolve in the taxonomy")
-    row = next((r for r in (_load_rows(cin, fy) or []) if r["label"] == label), None)
-    misfit = services.element_fits_row(current_app.taxonomy, element,
-                                       row["section"] if row else None)
+    row = _row_for(cin, fy, label, request.form.get("section"))
+    misfit = services.element_fits_row(current_app.taxonomy, element, row["section"])
     if misfit:                                   # 200 so HTMX shows the reason
         return render_template("partials/confirm_badge.html",
                                label=label, element=element, error=misfit)
-    confidence = request.form.get("confidence")
     con = _con()
     services.confirm_mapping(
         _memory(cin), label, element,
-        confirmed_by=session.get("name", "CS"), source="manual",
-        confidence=confidence, app_con=con, cin=cin, fy=fy)
+        confirmed_by=_cs(), source="manual",
+        confidence=row.get("confidence"),        # the computed one, never posted
+        app_con=con, cin=cin, fy=fy, section=row["section"])
     con.close()
     # HTMX swaps the row's status cell
     return render_template("partials/confirm_badge.html",
@@ -522,11 +541,11 @@ def exclude():
     if not cin:
         abort(403)
     label = request.form.get("label", "")
-    if not any(r["label"] == label for r in (_load_rows(cin, fy) or [])):
-        abort(400, "unknown line")
+    row = _row_for(cin, fy, label, request.form.get("section"))
     reason = (request.form.get("reason") or "").strip()[:200]
-    who = session.get("name", "CS")
-    _memory(cin).exclude(label, confirmed_by=who, reason=reason)
+    who = _cs()
+    _memory(cin).exclude(label, confirmed_by=who, reason=reason,
+                         section=row["section"])
     con = _con()
     appdb.log_audit(con, cin, fy, "exclude", label=label, source="manual",
                     confirmed_by=who)
@@ -544,7 +563,7 @@ def confirm_section():
     rows = _load_rows(cin, fy) or []
     con = _con()
     services.bulk_confirm_section(_memory(cin), rows, section,
-                                  confirmed_by=session.get("name", "CS"),
+                                  confirmed_by=_cs(),
                                   app_con=con, cin=cin, fy=fy)
     con.close()
     return redirect(url_for("wizard.review"))
@@ -580,7 +599,7 @@ def classify_confirm():
     con = _con()
     services.confirm_classification(
         _memory(cin), label, element, members,
-        confirmed_by=session.get("name", "CS"), app_con=con, cin=cin, fy=fy)
+        confirmed_by=_cs(), app_con=con, cin=cin, fy=fy)
     con.close()
     return render_template("partials/confirm_badge.html",
                            label=label, element="classified")

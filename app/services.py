@@ -270,6 +270,7 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
     only opening/closing cash is one. (The sibling-rollup signal needs the
     whole statement: see _rollup_signals.)"""
     m = matcher.match(li.label, memory_label=lab or li.label, numeric_only=True,
+                      section=li.section,
                       expected_period_type=_STATEMENT_PERIOD.get(li.section),
                       expected_balance=_SIDE_BALANCE.get(li.side),
                       prior_year_element=prior)
@@ -603,7 +604,7 @@ def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,
             continue
         confirm_mapping(memory, r["label"], element, confirmed_by=confirmed_by,
                         source="matcher", confidence=r.get("confidence"),
-                        app_con=app_con, cin=cin, fy=fy)
+                        app_con=app_con, cin=cin, fy=fy, section=section)
         n += 1
     return n
 
@@ -611,11 +612,12 @@ def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,
 def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
                     confirmed_by: str, source: str = "manual",
                     confidence: str = None, model: str = None,
-                    prompt_hash: str = None, app_con=None, cin=None, fy=None):
+                    prompt_hash: str = None, app_con=None, cin=None, fy=None,
+                    section: str = None):
     """Persist a confirmed mapping (memory) and record it in the audit log."""
     rec = memory.confirm(label, element, source=source, confidence=confidence,
                          model=model, prompt_hash=prompt_hash,
-                         confirmed_by=confirmed_by)
+                         confirmed_by=confirmed_by, section=section)
     if app_con is not None:
         from app import db as appdb
         appdb.log_audit(app_con, cin, fy, "confirm", label=label,
@@ -931,13 +933,13 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     misfits = []
     pending = {}                     # section -> labels of unresolved lines
     for li, lab in zip(items, review_labels(items)):
-        element = memory.element_for(lab)
+        element = memory.element_for(lab, li.section)
         if element is None:
-            if li.label and li.label.strip() and not memory.is_excluded(lab):
+            if li.label and li.label.strip() and not memory.is_excluded(lab, li.section):
                 unmapped += 1                   # unnamed subtotals aren't gaps
                 # fail closed: a line carrying a figure must be confirmed or
                 # deliberately excluded — never silently left out
-                if _has_figure(li) and not memory.is_excluded(lab):
+                if _has_figure(li) and not memory.is_excluded(lab, li.section):
                     pending.setdefault(li.section, []).append(lab)
             continue
         e = db.element(element)
@@ -971,7 +973,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # when the statements or the CS make them known — after the primaries
     filed = {(f.element, f.context_id): f.value for f in facts}
     bs_complete = not any(li.section == "BS" and li.label.strip()
-                          and memory.element_for(lab) is None
+                          and memory.element_for(lab, li.section) is None
                           for li, lab in zip(items, review_labels(items)))
     nil_facts, nil_unknown = nilable_monetary_facts(profile, db, filed, bs_complete)
     facts.extend(nil_facts)

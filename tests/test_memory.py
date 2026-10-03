@@ -123,3 +123,28 @@ def test_saved_file_is_valid_json_after_many_writes(tmp_path):
     assert data["cin"] == CIN
     assert len(data["mappings"]) == 20
     assert len(data["audit_log"]) == 20
+
+
+def test_same_caption_on_two_statements_is_two_decisions(tmp_path, db):
+    """HPL: 'Trade payables' is a balance-sheet line AND a cash-flow movement.
+    Each statement keeps its own confirmation; a caption-only record from
+    before statement keys replays on BS/PL only where its period type fits —
+    never in the cash flow; a statement-line marked 'not filed' wins."""
+    from matcher.memory import ClientMemory
+    m = ClientMemory("U00000KA2000PTC000000", clients_root=str(tmp_path), db=db)
+    m.confirm("Trade payables", "TradePayables", confirmed_by="cs", section="BS")
+    m.confirm("Trade payables", "AdjustmentsForIncreaseDecreaseInTradePayables", confirmed_by="cs",
+              section="CFS")
+    assert m.element_for("Trade payables", "BS") == "TradePayables"
+    assert m.element_for("Trade payables", "CFS") == "AdjustmentsForIncreaseDecreaseInTradePayables"
+
+    m.confirm("Revenue from operations", "RevenueFromOperations", confirmed_by="cs")
+    assert m.element_for("Revenue from operations", "PL") == "RevenueFromOperations"
+    assert m.element_for("Revenue from operations", "BS") is None    # period misfit
+    assert m.element_for("Revenue from operations", "CFS") is None   # never legacy
+
+    m.exclude("Trade payables", confirmed_by="cs", section="BS")
+    assert m.element_for("Trade payables", "BS") is None
+    assert m.element_for("Trade payables", "CFS") == "AdjustmentsForIncreaseDecreaseInTradePayables"
+    rec = m.lookup("Trade payables", "CFS")
+    assert rec["section"] == "CFS"
