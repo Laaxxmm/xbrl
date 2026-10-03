@@ -390,3 +390,61 @@ def test_wrapped_label_guards_keep_separate_lines_apart():
     # non-adjacent rows never join
     rows = [_li(5, "Profit before"), _li(7, "and tax (III-IV)", D(1))]
     assert len(merge_wrapped_labels(rows)) == 2
+
+
+def test_statement_without_particulars_header_is_read(tmp_path):
+    """HPL's cash flow has no 'Particulars' cell: one 'Amount(Rs.)' heading
+    over the line items, subtotals in the unheaded column to its right, a
+    single year, and a dated title row that must not pass for a year
+    column."""
+    import openpyxl
+    from extraction.tieout import tieout_report
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Cash Flow"
+    ws["B4"] = "Statement of Cash Flows"
+    ws["B5"] = "For the Year Ending March 31, 2024"
+    ws["D6"] = "Amount(Rs.)"
+    ws["B7"] = "Cash Flows from Operating Activities"
+    ws["C8"] = "Net Income"; ws["E8"] = -225687.85
+    ws["C9"] = "Depreciation"; ws["D9"] = 548443.84
+    ws["C10"] = "Differed Tax"; ws["D10"] = 283688
+    ws["E11"] = 606443.99
+    ws["B12"] = "Net Cash from Operating Activities"; ws["E12"] = 606443.99
+    p = tmp_path / "cfs.xlsx"; wb.save(p)
+    res = extract_statements(str(p))
+    got = {li.label: (li.cy_value, li.cy_source.cell, li.py_value)
+           for li in res.line_items if li.has_value() and li.label}
+    assert got["Depreciation"] == (Decimal("548443.84"), "D9", None)
+    assert got["Net Income"] == (Decimal("-225687.85"), "E8", None)
+    assert got["Net Cash from Operating Activities"][1] == "E12"
+    rep = tieout_report(str(p))
+    assert rep["complete"] and rep["sheets"][0]["scanned_cols"] == ["D", "E"]
+
+
+HPL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "data", "clients", "U51101KA1973PLC002373", "filings", "2023-24",
+                   "uploads")
+
+
+@pytest.mark.skipif(not os.path.isdir(HPL), reason="client files not present")
+def test_real_hpl_statements_match_its_accepted_filing():
+    """HPL (files in actual rupees): every BS and P&L figure, and the cash
+    flow that used to be skipped, equal the MCA-accepted filing's values."""
+    from decimal import ROUND_HALF_UP
+    from engine.load import parse_instance
+    xlsx = next(os.path.join(HPL, f) for f in os.listdir(HPL)
+                if f.startswith("financials_") and f.endswith(".xlsx"))
+    xml = next(os.path.join(HPL, f) for f in os.listdir(HPL) if f.startswith("last_year_xml_"))
+    _, ctx, _, facts, _ = parse_instance(xml)
+    nondim = {c.id for c in ctx if not c.dims}
+    filed = set()
+    for f in facts:
+        if f.context_id in nondim:
+            try:
+                filed.add(int(Decimal(str(f.value))))
+            except Exception:
+                pass
+    res = extract_statements(xlsx)
+    for sec, floor in (("BS", 1.0), ("PL", 1.0), ("CFS", 0.65)):
+        v = [int(li.cy_value.quantize(Decimal(1), ROUND_HALF_UP))
+             for li in res.line_items if li.section == sec and li.cy_value]
+        assert v and sum(x in filed for x in v) / len(v) >= floor, sec

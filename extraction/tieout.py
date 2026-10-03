@@ -75,7 +75,8 @@ def _scan_sheet(ws, section, captured, header_row, label_col):
     year_cols = _year_columns(ws, header_row)
     filed = {cols["cy"], cols["py"]} - {None}
     older = {c: y for c, y in year_cols if c not in filed}
-    last = max(filed) if filed else label_col
+    body = filed | ({cols["cy_inner"], cols["py_inner"]} - {None})
+    last = max(body) if body else label_col
     rep = SheetTieout(sheet=ws.title, section=section, scanned_cols=[],
                       ignored_year_cols=[{"col": get_column_letter(c), "year": y}
                                          for c, y in sorted(older.items())])

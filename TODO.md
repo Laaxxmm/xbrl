@@ -311,13 +311,23 @@ Ordered build list for sample-client readiness:
 - [x] BLOCKER Performance: extraction/grid.py reads each sheet once into an
       in-memory grid, cached per file version (path+mtime+size). Skynet
       candidates + extraction + tie-out: >10 min -> ~2 s.
-- [ ] HIGH Bulk confirm greens only + a generated-fact datatype/period
-      validator (confirm-time guard exists; old memories can still misfit).
-- [ ] HIGH nilable_monetary_facts files NoncurrentInvestments=0 for every
-      client (HPL truth 3,975,380) — emit only extracted or explicit nil.
-- [ ] HIGH Two-line labels: join a text-only row with the next ("and
-      Stock-in-Trade" -> ChangesInInventories, HPL "Items and tax").
-- [ ] MED Header-less CFS fallback (HPL CFS skipped: no Particulars header).
+- [x] HIGH Bulk confirm greens only ("Confirm all green (n)"); generator
+      refuses stale wrong-type mappings (MAPPING_MISFIT, blocking); new
+      TYPE_INVALID rule checks every value against its element's type and
+      taxonomy facets (0 on Syeds/HPL/Skynet accepted filings).
+- [x] HIGH Nil-able disclosures filed only when known (statements, CS
+      answer, a zero total, or a complete BS without the line); otherwise
+      omitted with a NIL_UNKNOWN warning — no more invented 0 investments.
+- [x] HIGH Two-row labels joined (merge_wrapped_labels: connectors, line
+      refs, or the pair spells a taxonomy label) — Syeds 297,980,292 line,
+      HPL profit-before-exceptional line.
+- [x] MED Header-less statements: "Amount (Rs.)" heading row as header,
+      single-year statement with subtotals in the unheaded column to the
+      right. HPL at rupee precision: BS 19/19, PL 17/17, CFS 15/22 equal
+      the accepted filing (rest = filer grouping).
+- [ ] NOTE: HPL's accepted filings are in ACTUAL rupees; the engine always
+      files '000 (LevelOfRounding fixed Thousands). Valid for MCA, but a
+      change from the client's prior practice — decide per client?
 - [ ] Re-test matcher with a live key; local security quick wins
       (SameSite/Host check, chmod 600 .env); MCA V5.1 run on one XML.
 

@@ -57,11 +57,38 @@ def _section_for_sheet(title: str) -> str:
     return best[0] if best else None
 
 
+# a value column's own heading when the sheet has no "Particulars" cell
+_AMOUNT_HEADER = re.compile(r"\b(amount|amounts|rs|rupees|inr|figures)\b|₹")
+
+
+def _amount_header_cols(ws, header_row, after_col=0) -> list:
+    return [c for c in range(after_col + 1, ws.max_column + 1)
+            if _AMOUNT_HEADER.search(normalize_label(_header_text(ws, header_row, c))
+                                     + (" ₹" if "₹" in _header_text(ws, header_row, c) else ""))]
+
+
 def _find_header_row(ws):
+    """(header row, label column). The row with the 'Particulars'-style cell;
+    failing that (HPL's cash flow has none), the first row heading an amount
+    column ("Amount (Rs.)"), with the leftmost column of label text below it
+    as the label column."""
     for r in range(1, min(_HEADER_SCAN_ROWS, ws.max_row) + 1):
         for c in range(1, ws.max_column + 1):
             v = ws.cell(r, c).value
             if isinstance(v, str) and normalize_label(v) in _HEADER_LABELS:
+                return r, c
+    for r in range(1, min(_HEADER_SCAN_ROWS, ws.max_row) + 1):
+        amt = [c for c in range(1, ws.max_column + 1)          # this row only
+               if isinstance(ws.cell(r, c).value, str)
+               and _AMOUNT_HEADER.search(normalize_label(ws.cell(r, c).value)
+                                         + (" ₹" if "₹" in ws.cell(r, c).value else ""))]
+        if not amt:
+            continue
+        for c in range(1, amt[0]):
+            texts = sum(1 for rr in range(r + 1, min(r + 40, ws.max_row) + 1)
+                        if isinstance(ws.cell(rr, c).value, str)
+                        and ws.cell(rr, c).value.strip())
+            if texts >= _MIN_NUMERIC_FOR_VALUE_COL:
                 return r, c
     return None, None
 
@@ -86,6 +113,11 @@ def _value_columns(ws, header_row, label_col):
     if cy is not None:
         return cy, py
 
+    # columns headed "Amount (Rs.)": left to right, current year then previous
+    amt = _amount_header_cols(ws, header_row, label_col)
+    if amt:
+        return amt[0], (amt[1] if len(amt) > 1 else None)
+
     # last resort: first two columns with mostly-numeric data below the header
     numeric_cols = []
     for c in range(label_col + 1, ws.max_column + 1):
@@ -99,13 +131,17 @@ def _value_columns(ws, header_row, label_col):
     return None, None
 
 
-def _inner_column(ws, header_row, label_col, year_col, taken):
-    """The header-less column just left of a year column that carries that
-    year's line items while the year column carries only subtotals (Indian
-    layouts put item amounts one column in). None unless it is unheaded, not
-    already a value/note column, and holds real amounts (not note numbers)."""
-    c = year_col - 1
-    if not year_col or c <= label_col or c in taken or \
+def _inner_column(ws, header_row, label_col, year_col, taken, side=-1):
+    """The header-less column beside a year's value column that carries the
+    rest of that year's figures — Indian layouts split line items and
+    subtotals over two columns under one heading (Skynet: items one column
+    LEFT of the dated column; HPL's single-year cash flow: subtotals one
+    column RIGHT of "Amount (Rs.)"). None unless it is unheaded, not already
+    a value/note column, and holds real amounts (not note numbers)."""
+    if not year_col:
+        return None
+    c = year_col + side
+    if c <= label_col or c in taken or \
             normalize_label(_header_text(ws, header_row, c)):
         return None
     vals = [parse_decimal(ws.cell(r, c).value)
@@ -140,7 +176,11 @@ def statement_columns(ws, header_row, label_col) -> dict:
     taken = {cy, py, note}
     return {"cy": cy, "py": py, "note": note,
             "last_row": _statement_end(ws, header_row),
-            "cy_inner": _inner_column(ws, header_row, label_col, cy, taken),
+            "cy_inner": _inner_column(ws, header_row, label_col, cy, taken)
+            # one-year statement: no PY column, so no CY − PY working column
+            # to mistake for subtotals on the right
+            or (_inner_column(ws, header_row, label_col, cy, taken, side=+1)
+                if py is None else None),
             "py_inner": _inner_column(ws, header_row, label_col, py, taken)}
 
 
