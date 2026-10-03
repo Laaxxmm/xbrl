@@ -5,19 +5,23 @@
   "company_identity": [
     {
       "field": "cin",
-      "element": "CorporateIdentityNumber"
+      "element": "CorporateIdentityNumber",
+      "from": "filing"
     },
     {
       "field": "name",
-      "element": "NameOfCompany"
+      "element": "NameOfCompany",
+      "prefill": "client_name"
     },
     {
       "field": "registered_office",
-      "element": "AddressOfRegisteredOfficeOfCompany"
+      "element": "AddressOfRegisteredOfficeOfCompany",
+      "multiline": true
     },
     {
       "field": "pan",
-      "element": "PermanentAccountNumberOfEntity"
+      "element": "PermanentAccountNumberOfEntity",
+      "format_as": "PANNumber"
     },
     {
       "field": "listed",
@@ -33,15 +37,18 @@
     },
     {
       "field": "nature_of_report",
-      "element": "NatureOfReportStandaloneConsolidated"
+      "element": "NatureOfReportStandaloneConsolidated",
+      "label": "Nature of report (standalone or consolidated)"
     },
     {
       "field": "presentation_currency",
-      "element": "DescriptionOfPresentationCurrency"
+      "element": "DescriptionOfPresentationCurrency",
+      "fixed": "INR"
     },
     {
       "field": "level_of_rounding",
-      "element": "LevelOfRoundingUsedInFinancialStatements"
+      "element": "LevelOfRoundingUsedInFinancialStatements",
+      "fixed": "Thousands"
     },
     {
       "field": "number_of_employees",
@@ -49,11 +56,13 @@
     },
     {
       "field": "reporting_start_date",
-      "element": "DateOfStartOfReportingPeriod"
+      "element": "DateOfStartOfReportingPeriod",
+      "from": "filing"
     },
     {
       "field": "reporting_end_date",
-      "element": "DateOfEndOfReportingPeriod"
+      "element": "DateOfEndOfReportingPeriod",
+      "from": "filing"
     }
   ],
   "dimensional_groups": [
@@ -64,7 +73,8 @@
       "fields": [
         {
           "field": "name",
-          "element": "FirstNameOfDirector"
+          "element": "FirstNameOfDirector",
+          "label": "Full name of director"
         },
         {
           "field": "designation",
@@ -177,7 +187,8 @@
         },
         {
           "field": "pan",
-          "element": "PermanentAccountNumberOfAuditorOrAuditorsFirm"
+          "element": "PermanentAccountNumberOfAuditorOrAuditorsFirm",
+          "format_as": "PANNumber"
         },
         {
           "field": "date_signing_audit_report",
@@ -805,5 +816,18 @@
       "disposals": "DisposalsTangibleAssets",
       "depreciation": "DepreciationTangibleAssets"
     }
-  }
+  },
+  "company_identity_note": "Company-details screen: 'from: filing' fields are injected from the filing (CIN, period dates), not typed; 'fixed' fields are set by the engine (every amount is filed in INR rounded to '000) and shown read-only; 'prefill: client_name' seeds the Step-1 company name. 'format_as' borrows a taxonomy type's format facets for an element the taxonomy types as plain text (the entity PAN); 'label' replaces an awkward taxonomy label.",
+  "company_entities": [
+    {
+      "source": "directors",
+      "title": "Directors and key managerial personnel",
+      "singular": "director"
+    },
+    {
+      "source": "auditors",
+      "title": "Statutory auditor",
+      "singular": "auditor"
+    }
+  ]
 }

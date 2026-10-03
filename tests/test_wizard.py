@@ -14,6 +14,7 @@ note/dimensional extraction lands — covered by the fail-closed test below,
 which shows generation blocks on missing mandatory facts (Guardrail 7).
 """
 
+import json
 import os
 
 import pytest
@@ -47,7 +48,7 @@ def test_loop_d_end_to_end(tmp_path):
     # Step 1: start
     r = c.post("/start", data={"cin": CIN, "name": "Syeds Modern Rice Mills",
                                "fy": FY, "taxonomy": "C&I"})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/upload")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/company")
 
     # Step 2: upload financials + last year's XML (drives the clean-diff path)
     with open(XLSX, "rb") as fx, open(GOLDEN, "rb") as gx:
@@ -224,7 +225,7 @@ def test_start_rejects_invalid_fy_and_cin(tmp_path):
     # custom "add another year" entry works and is validated the same way
     r = c.post("/start", data={"cin": CIN, "name": "X", "fy": "custom",
                                "fy_custom": "2022-23", "taxonomy": "C&I"})
-    assert r.status_code == 302 and r.headers["Location"].endswith("/upload")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/company")
     with c.session_transaction() as s:
         assert s["fy"] == "2022-23"
 
@@ -386,3 +387,98 @@ def test_reupload_replaces_file_and_clears_derived_artifacts(tmp_path):
     assert [f for f in uploads if f.startswith("financials_")] == ["financials_new_fs.xlsx"]
     for name in ("sheet_config.json", "review.json", "tieout.json", "generated.xml"):
         assert not os.path.exists(os.path.join(fdir, name)), name
+
+
+def test_company_details_screen(tmp_path):
+    """Step 1 captures the company master data no workbook carries. Inputs,
+    dropdowns and format checks come from config + taxonomy; bad input saves
+    nothing; a good save merges into profile.json (other sections kept) and
+    feeds the mandatory identity facts."""
+    from engine.profile import company_facts
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    r = c.post("/start", data={"cin": CIN, "name": "Syeds Modern Rice Mills",
+                               "fy": FY, "taxonomy": "C&I"})
+    assert r.headers["Location"].endswith("/company")
+    prof_dir = os.path.join(app.config["CLIENTS_ROOT"], CIN)
+    os.makedirs(prof_dir)
+    with open(os.path.join(prof_dir, "profile.json"), "w") as f:
+        json.dump({"directors": [{"name": "A", "din": "01234567"}]}, f)
+
+    html = c.get("/company").get_data(as_text=True)
+    assert 'value="Syeds Modern Rice Mills"' in html          # Step-1 prefill
+    for opt in app.taxonomy.type_facets("NatureOfReport")["enumeration"]:
+        assert f'<option value="{opt}"' in html                # taxonomy dropdown
+    assert 'value="Thousands" disabled' in html                # engine-fixed
+
+    good = {"name": "Syeds Modern Rice Mills", "registered_office": "KGF Main Road",
+            "pan": "abhcs1906l", "listed": "false", "registration_date": "2021-10-28",
+            "industry_type": "Commercial and Industrial",
+            "nature_of_report": "Standalone", "number_of_employees": "20"}
+    r = c.post("/company", data={**good, "pan": "ABC123", "registered_office": "",
+                                 "nature_of_report": "Made up"})
+    body = r.get_data(as_text=True)
+    assert r.status_code == 200 and "AAAAA9999A" in body and "is required" in body
+    assert "choose one of the listed options" in body
+    assert not os.path.exists(os.path.join(prof_dir, "profile.json.tmp"))
+    assert "pan" not in json.load(open(os.path.join(prof_dir, "profile.json")))
+
+    r = c.post("/company", data=good)
+    assert r.status_code == 302 and r.headers["Location"].endswith("/upload")
+    path = os.path.join(prof_dir, "profile.json")
+    prof = json.load(open(path))
+    assert prof["pan"] == "ABHCS1906L" and prof["listed"] is False
+    assert prof["number_of_employees"] == 20 and prof["level_of_rounding"] == "Thousands"
+    assert prof["directors"][0]["din"] == "01234567"           # untouched
+    assert oct(os.stat(path).st_mode & 0o777) == "0o600"
+    facts = {f.element: f.value for f in company_facts(prof, app.taxonomy)}
+    assert facts["NameOfCompany"] == "Syeds Modern Rice Mills"
+    assert facts["AddressOfRegisteredOfficeOfCompany"] == "KGF Main Road"
+    assert facts["WhetherCompanyIsListedCompany"] == "false"
+
+
+def test_fixed_company_fields_override_a_stale_profile(db):
+    """The filing's rounding level is the engine's, never a stale profile's."""
+    from engine.profile import company_facts
+    facts = {f.element: f.value for f in company_facts({"level_of_rounding": "Lakhs"}, db)}
+    assert facts["LevelOfRoundingUsedInFinancialStatements"] == "Thousands"
+
+
+def test_company_screen_directors_and_auditor(tmp_path):
+    """Directors / auditor rows on the company screen: formats from the
+    taxonomy (DIN, PAN, SRN), first field required per row, blank rows and
+    'remove' dropped, and a post without the section never wipes it."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "Syeds", "fy": FY, "taxonomy": "C&I"})
+    ident = {"name": "Syeds", "registered_office": "KGF Main Road", "listed": "false"}
+    path = os.path.join(app.config["CLIENTS_ROOT"], CIN, "profile.json")
+    designation = app.taxonomy.type_facets("TypeOfKeyManagerialPersonnel")["enumeration"][0]
+
+    html = c.get("/company").get_data(as_text=True)
+    assert 'name="directors-0-din"' in html and 'name="auditors-0-srn_adt1"' in html
+    assert f'<option value="{designation}"' in html          # KMP enumeration wins
+
+    r = c.post("/company", data={**ident, "directors-0-name": "A Director",
+                                 "directors-0-din": "123", "directors-1-din": "07629108"})
+    body = r.get_data(as_text=True)
+    assert "Director 1:" in body and "99999999" in body       # DIN format
+    assert "Director 2: Full name of director is required" in body
+    assert not os.path.exists(path)                          # nothing saved
+
+    r = c.post("/company", data={
+        **ident, "add": "directors",
+        "directors-0-name": "A Director", "directors-0-din": "07629108",
+        "directors-0-designation": designation, "directors-0-pan": "abhcs1906l",
+        "directors-1-name": "Gone", "directors-1-_remove": "1",
+        "directors-2-name": "",
+        "auditors-0-name_of_audit_firm": "Samuel & Raj", "auditors-0-srn_adt1": "N23691579",
+        "auditors-0-category": app.taxonomy.type_facets("CategoryOfAuditor")["enumeration"][0]})
+    assert r.status_code == 302 and r.headers["Location"].endswith("/company#directors")
+    prof = json.load(open(path))
+    assert prof["directors"] == [{"name": "A Director", "din": "07629108",
+                                  "designation": designation, "pan": "ABHCS1906L"}]
+    assert prof["auditors"][0]["srn_adt1"] == "N23691579"
+
+    c.post("/company", data=ident)                           # no section keys posted
+    assert json.load(open(path))["directors"][0]["name"] == "A Director"

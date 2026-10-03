@@ -289,8 +289,14 @@ generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
 
 E2E real-client audit (3 Oct, ran on master a09d78c — before this branch).
 Ordered build list for sample-client readiness:
-- [ ] BLOCKER Company-details step writing profile.json (NameOfCompany,
-      address, listed status always MANDATORY_MISSING for a new client).
+- [x] BLOCKER Company-details step (/company, after Start): writes
+      profile.json (merge, 0600, audited). Inputs built from the
+      company_identity binding + taxonomy — type facets now indexed
+      (type_facets table) for dropdowns/format checks; required = validator
+      mandatory set; currency/rounding fixed to the engine's INR/'000.
+      Directors/KMP + statutory auditor cards on the same page, from the
+      dimensional_groups bindings (strictest binding wins: KMP designation
+      enumeration, DIN/PAN/SRN formats); config key company_entities.
 - [ ] BLOCKER Scale safety: Skynet "In Thousands" sheet holds rupees -> x1000
       figures; default to as-is unless magnitudes confirm. Tie-out must scan
       ALL numeric columns (it passed while BS CY in un-headed col E was unread).

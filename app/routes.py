@@ -116,7 +116,37 @@ def start():
     appdb.start_filing(con, cin, fy)
     con.close()
     session.update(cin=cin, fy=fy, name=name)
-    return redirect(url_for("wizard.upload"))
+    return redirect(url_for("wizard.company"))
+
+
+@bp.route("/company", methods=["GET", "POST"])
+def company():
+    """Company details the filing needs that no workbook carries (name,
+    registered office, listed status, PAN…). Inputs, dropdowns and format
+    checks come from the profile_fields.json binding + the taxonomy."""
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    mem, db = _memory(cin), current_app.taxonomy
+    client_name = session.get("name", "")
+    if request.method == "POST":
+        errors = services.save_company(mem, request.form, db, client_name)
+        if not errors:
+            con = _con()
+            appdb.log_audit(con, cin, fy, "company_details",
+                            confirmed_by=session.get("name", "CS"))
+            con.close()
+            if request.form.get("add"):           # "save and add another <row>"
+                return redirect(url_for("wizard.company") + "#" + request.form["add"])
+            return redirect(url_for("wizard.upload"))
+        fields, sections = services.company_fields(
+            db, services.load_profile(mem), client_name, posted=request.form)
+        return render_template("step1_company.html", step=1, fields=fields,
+                               sections=sections, errors=errors)
+    fields, sections = services.company_fields(db, services.load_profile(mem),
+                                               client_name)
+    return render_template("step1_company.html", step=1, fields=fields,
+                           sections=sections)
 
 
 # ---- Step 2: upload ----------------------------------------------------

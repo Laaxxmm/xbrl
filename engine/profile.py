@@ -56,7 +56,7 @@ def company_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS,
     context (all company-identity concepts are duration)."""
     facts = []
     for m in load_profile_fields(fields_path, db):
-        f = _fact_for(m, profile.get(m["field"]), db, context_id)
+        f = _fact_for(m, m.get("fixed", profile.get(m["field"])), db, context_id)
         if f is not None:
             facts.append(f)
     return facts

@@ -41,8 +41,9 @@ SECTION_TITLE = {"BS": "Balance Sheet", "PL": "Statement of Profit & Loss",
 FRIENDLY_ERRORS = {
     "MANDATORY_MISSING": {
         "what": "A fact the MCA taxonomy requires on every filing is missing.",
-        "fix": "Capture the missing item (usually a company-identity or "
-               "mandatory disclosure), then generate again."},
+        "fix": "Company name, address and listed status come from Company "
+               "details (Step 1); totals come from confirming the statement "
+               "lines on Review. Fill in the missing item, then generate again."},
     "ELEMENT_UNKNOWN": {
         "what": "A tagged element isn't recognised in the C&I taxonomy.",
         "fix": "Re-pick that line item from the element list on the Review "
@@ -699,3 +700,235 @@ def preview_html(rows: List[ReviewRow]) -> str:
         parts.append("</table>")
     parts.append("</body></html>")
     return "".join(parts)
+
+
+# ---- company details (Step 1) --------------------------------------------
+def load_profile(memory) -> dict:
+    path = os.path.join(memory.dir, "profile.json")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _pattern_hint(pattern: str) -> str:
+    """'[A-Z][A-Z][0-9]' -> 'AA9' — a readable shape for a format error."""
+    return pattern.replace("[A-Z]", "A").replace("[0-9]", "9")
+
+
+def _input_spec(db, bindings: list, mandatory: set) -> dict:
+    """One input for a profile field bound to one or more elements. The
+    strictest binding wins: an enumeration on any element makes it a
+    dropdown, any format facet applies — the same value feeds them all."""
+    facets, dts = {}, []
+    for m in bindings:
+        dt = db.element(m["element"])["data_type"]
+        dts.append(dt)
+        own = db.type_facets(dt)
+        if m.get("format_as"):
+            own = {**own, **db.type_facets(m["format_as"])}
+            if not db.type_facets(m["format_as"]):
+                raise LookupError(f"format_as type {m['format_as']!r} has no "
+                                  "facets in taxonomy.db")
+        for k, v in own.items():
+            facets.setdefault(k, v)
+    options = facets.get("enumeration", [])
+    if options:
+        kind = "select"
+    elif "booleanItemType" in dts:
+        kind = "bool"
+    elif "dateItemType" in dts:
+        kind = "date"
+    elif any(is_numeric(dt) for dt in dts):
+        kind = "number"
+    else:
+        kind = "textarea" if any(m.get("multiline") for m in bindings) else "text"
+    first = bindings[0]
+    label = next((m["label"] for m in bindings if m.get("label")), None) or next(
+        (l["label"] for l in db.labels(first["element"])
+         if l["role"] == "label" and l["lang"] == "en"), first["element"])
+    fixed = next((m["fixed"] for m in bindings if "fixed" in m), None)
+    if fixed is not None and options and fixed not in options:
+        raise LookupError(f"fixed value {fixed!r} for {first['element']} is not "
+                          f"one of the taxonomy's {options}")
+    return {"field": first["field"], "element": first["element"], "label": label,
+            "kind": kind, "options": options, "fixed": fixed is not None,
+            "fixed_value": fixed, "patterns": facets.get("pattern", []),
+            "length": int(facets["length"][0]) if "length" in facets else None,
+            "required": any(m["element"] in mandatory for m in bindings),
+            "prefill": first.get("prefill")}
+
+
+def _company_config(db):
+    from engine.profile import load_profile_fields, DEFAULT_FIELDS
+    from validators import DEFAULT_RULES
+    from validators.util import load_rules
+    mandatory = set(load_rules(DEFAULT_RULES, db).get("mandatory_always", []))
+    with open(DEFAULT_FIELDS, encoding="utf-8") as f:
+        cfg = json.load(f)
+    identity = [_input_spec(db, [m], mandatory)
+                for m in load_profile_fields(DEFAULT_FIELDS, db)
+                if m.get("from") != "filing"]
+    entities = []
+    for ent in cfg.get("company_entities", []):
+        by_field = {}
+        for g in cfg["dimensional_groups"]:
+            if g["source"] == ent["source"]:
+                for m in g["fields"]:
+                    by_field.setdefault(m["field"], []).append(m)
+        if not by_field:
+            raise LookupError(f"company_entities source {ent['source']!r} has "
+                              "no dimensional_groups binding")
+        for ms in by_field.values():
+            if any(db.element(m["element"]) is None for m in ms):
+                raise LookupError(f"profile_fields.json names elements absent "
+                                  f"from taxonomy.db: {[m['element'] for m in ms]}")
+        entities.append({**ent, "fields": [_input_spec(db, ms, mandatory)
+                                           for ms in by_field.values()]})
+    return identity, entities
+
+
+def _shown(spec: dict, value) -> dict:
+    return {**spec, "value": spec["fixed_value"] if spec["fixed"]
+            else ("" if value is None else value)}
+
+
+def company_fields(db, profile: dict, client_name: str = "", posted=None):
+    """(identity inputs, entity sections) for the company-details screen,
+    entirely from data: the profile_fields.json bindings + the taxonomy —
+    label, input kind from the element's data type, dropdown options and
+    format from its type facets, required when validator_rules makes it
+    mandatory. Filing-derived fields (CIN, period dates) are not inputs;
+    engine-fixed ones (currency, rounding) are read-only. Each entity
+    section (directors, auditor…) lists the saved rows plus one blank."""
+    identity, entities = _company_config(db)
+    src = posted if posted is not None else profile
+    ident = []
+    for spec in identity:
+        v = src.get(spec["field"])
+        if posted is None and v in (None, "") and spec["prefill"] == "client_name":
+            v = client_name
+        ident.append(_shown(spec, v))
+    sections = []
+    for ent in entities:
+        if posted is not None:
+            rows = [{f["field"]: posted.get(f"{ent['source']}-{i}-{f['field']}", "")
+                     for f in ent["fields"]} for i in range(_posted_rows(posted, ent))]
+        else:
+            rows = list(profile.get(ent["source"], []))
+        rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
+        rows.append({})
+        sections.append({**ent, "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]]
+                                         for r in rows]})
+    return ident, sections
+
+
+def _posted_rows(form, ent) -> int:
+    prefix = ent["source"] + "-"
+    idx = [int(k[len(prefix):].split("-", 1)[0]) for k in form
+           if k.startswith(prefix) and k[len(prefix):].split("-", 1)[0].isdigit()]
+    return max(idx) + 1 if idx else 0
+
+
+def _clean_company_value(f: dict, raw: str):
+    """(value, error) for one posted company field, checked against its
+    element's data type and taxonomy facets."""
+    import re
+    if f["kind"] == "select":
+        return (raw, None) if raw in f["options"] else \
+            (None, f"{f['label']}: choose one of the listed options.")
+    if f["kind"] == "bool":
+        return ({"true": True, "false": False}[raw], None) \
+            if raw in ("true", "false") else (None, f"{f['label']}: choose Yes or No.")
+    if f["kind"] == "date":
+        try:
+            return date.fromisoformat(raw).isoformat(), None
+        except ValueError:
+            return None, f"{f['label']} must be a date (YYYY-MM-DD)."
+    if f["kind"] == "number":
+        try:
+            n = Decimal(raw.replace(",", ""))
+        except ArithmeticError:
+            return None, f"{f['label']} must be a number."
+        if not n.is_finite():
+            return None, f"{f['label']} must be a number."
+        return (int(n) if n == n.to_integral_value() else str(n)), None
+    if f["patterns"] or f["length"]:
+        raw = raw.upper()
+        if (f["length"] and len(raw) != f["length"]) or \
+                (f["patterns"] and not any(re.fullmatch(p, raw) for p in f["patterns"])):
+            shape = " or ".join(_pattern_hint(p) for p in f["patterns"]) or \
+                f"{f['length']} characters"
+            return None, f"{f['label']} must look like {shape}."
+    return raw, None
+
+
+def save_company(memory, form, db, client_name: str = "") -> list:
+    """Validate the posted company details; when all pass, merge them into
+    profile.json (sections this screen doesn't own — disclosures, related
+    parties… — untouched) and return []. Otherwise return plain-English
+    errors and save nothing."""
+    profile = load_profile(memory)
+    identity, entities = _company_config(db)
+    errors, updates = [], {}
+    for f in identity:
+        if f["fixed"]:
+            updates[f["field"]] = f["fixed_value"]
+            continue
+        raw = str(form.get(f["field"]) or "").strip()
+        if not raw:
+            if f["required"]:
+                errors.append(f"{f['label']} is required.")
+            updates[f["field"]] = None
+            continue
+        value, err = _clean_company_value(f, raw)
+        if err:
+            errors.append(err)
+        updates[f["field"]] = value
+    for ent in entities:
+        if not any(k.startswith(ent["source"] + "-") for k in form):
+            continue                 # section not on the posted form: keep it
+        kept = []                    # this screen owns every field of these rows
+        for i in range(_posted_rows(form, ent)):
+            key = lambda fld: f"{ent['source']}-{i}-{fld}"
+            raws = {f["field"]: str(form.get(key(f["field"])) or "").strip()
+                    for f in ent["fields"]}
+            if form.get(key("_remove")) or not any(raws.values()):
+                continue                         # blank or removed row: drop it
+            row, n = {}, len(kept) + 1
+            for f in ent["fields"]:
+                raw = raws[f["field"]]
+                if not raw:
+                    continue
+                value, err = _clean_company_value(f, raw)
+                if err:
+                    errors.append(f"{ent['singular'].capitalize()} {n}: {err}")
+                row[f["field"]] = value
+            first = ent["fields"][0]
+            if not raws[first["field"]]:
+                errors.append(f"{ent['singular'].capitalize()} {n}: "
+                              f"{first['label']} is required.")
+            kept.append(row)
+        updates[ent["source"]] = kept
+    if errors:
+        return errors
+    for k, v in updates.items():
+        if v is None:
+            profile.pop(k, None)
+        else:
+            profile[k] = v
+    profile.setdefault("cin", memory.cin)
+    import tempfile
+    os.makedirs(memory.dir, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=memory.dir, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(profile, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+        os.chmod(tmp, 0o600)                 # holds PANs
+        os.replace(tmp, os.path.join(memory.dir, "profile.json"))
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    return []

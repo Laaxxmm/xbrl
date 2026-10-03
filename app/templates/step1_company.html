@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Company details{% endblock %}
+
+{% macro field_input(f, name, id) %}
+<div class="fld">
+  <label for="{{ id }}">{{ f.label }}
+    {% if f.required %}<span class="muted">— required</span>{% endif %}</label>
+  {% if f.fixed %}
+    <input id="{{ id }}" value="{{ f.value }}" disabled>
+    <div class="hint">Set by the tool: every amount is filed in INR, rounded to thousands.</div>
+  {% elif f.kind == 'select' %}
+    <select id="{{ id }}" name="{{ name }}" {% if f.required %}required{% endif %}>
+      <option value="">— Choose —</option>
+      {% for o in f.options %}
+        <option value="{{ o }}" {% if f.value == o %}selected{% endif %}>{{ o }}</option>
+      {% endfor %}
+    </select>
+  {% elif f.kind == 'bool' %}
+    <select id="{{ id }}" name="{{ name }}" {% if f.required %}required{% endif %}>
+      <option value="">— Choose —</option>
+      <option value="true" {% if f.value in (true, 'true') %}selected{% endif %}>Yes</option>
+      <option value="false" {% if f.value in (false, 'false') %}selected{% endif %}>No</option>
+    </select>
+  {% elif f.kind == 'textarea' %}
+    <textarea id="{{ id }}" name="{{ name }}" rows="3"
+              {% if f.required %}required{% endif %}>{{ f.value }}</textarea>
+  {% else %}
+    <input id="{{ id }}" name="{{ name }}" value="{{ f.value }}"
+           type="{{ 'date' if f.kind == 'date' else 'text' }}"
+           {% if f.kind == 'number' %}inputmode="decimal"{% endif %}
+           {% if f.length %}maxlength="{{ f.length }}" spellcheck="false" autocomplete="off"{% endif %}
+           {% if f.required %}required{% endif %}>
+    {% if f.patterns %}<div class="hint">Format: {{ f.patterns | map('replace', '[A-Z]', 'A') | map('replace', '[0-9]', '9') | join(' or ') }}</div>{% endif %}
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% block body %}
+<style>
+  .fld-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
+</style>
+<form method="post" action="{{ url_for('wizard.company') }}">
+{# Enter submits the first button in the form: make that "continue", not "add another" #}
+<button type="submit" tabindex="-1" aria-hidden="true"
+        style="position:absolute;left:-9999px;width:1px;height:1px">Save and continue</button>
+<div class="card">
+  <h1>Company details</h1>
+  <p class="lead">Facts every AOC-4 XBRL filing carries that aren't in the
+  financial statements. Saved for this client, so next year they're already
+  filled in.</p>
+
+  <details class="help" open>
+    <summary>What to do here</summary>
+    <ol>
+      <li>Check each item against the company's master data on the MCA portal.</li>
+      <li>Items marked <strong>required</strong> must be filled in — the XML
+          can't be generated without them.</li>
+      <li>Add every director who signs the board report or the financial
+          statements, and the statutory auditor who signs the audit report.</li>
+      <li>Grey items are set by the tool and can't be changed.</li>
+    </ol>
+  </details>
+
+  {% for e in errors or [] %}<div class="err" role="alert">{{ e }}</div>{% endfor %}
+
+  {% for f in fields %}{{ field_input(f, f.field, 'f-' ~ f.field) }}{% endfor %}
+</div>
+
+{% for s in sections %}
+<div class="card" id="{{ s.source }}">
+  <h2>{{ s.title }}</h2>
+  {% for row in s.rows %}
+    {% set last = loop.last %}
+    <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 14px;margin:14px 0">
+      <legend style="font-weight:600;padding:0 6px">
+        {% if last %}Add a {{ s.singular }} <span class="muted">— leave blank if none</span>
+        {% else %}{{ s.singular | capitalize }} {{ loop.index }}{% endif %}</legend>
+      {% set i = loop.index0 %}
+      <div class="fld-grid">
+      {% for f in row %}{{ field_input(f, s.source ~ '-' ~ i ~ '-' ~ f.field, s.source ~ '-' ~ i ~ '-' ~ f.field) }}{% endfor %}
+      </div>
+      {% if not last %}
+        <label style="font-weight:400"><input type="checkbox" name="{{ s.source }}-{{ i }}-_remove" value="1"
+               style="width:auto;margin-right:6px">Remove this {{ s.singular }}</label>
+      {% endif %}
+    </fieldset>
+  {% endfor %}
+  <button class="btn secondary" type="submit" name="add" value="{{ s.source }}">Save and add another {{ s.singular }}</button>
+</div>
+{% endfor %}
+
+<div class="card">
+  <p class="actions" style="margin:0">
+    <button class="btn" type="submit">Save and continue →</button>
+    <a class="btn secondary" href="{{ url_for('wizard.index') }}">Start a different client</a>
+  </p>
+</div>
+</form>
+{% endblock %}
