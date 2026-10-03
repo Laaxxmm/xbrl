@@ -13,7 +13,9 @@ JSON-schema-constrained tool whose only input is an index (0..n-1) or null,
 so the model cannot return prose, a name, or anything off-task, and the index
 is range-checked by the schema itself. Temperature 0; retries capped at 2; a
 missing tool call, a non-integer choice, or an out-of-range index all fail
-closed to a red flag (element=None). The offline decide_fn seam keeps a
+closed to a red flag (element=None). Models that refuse forced tool_choice
+(and temperature) are asked to call the same tool with tool_choice auto; any
+text they write is ignored — only a tool call with a valid index counts. The offline decide_fn seam keeps a
 lenient text parser for tests / no-API runs.
 
 The module imports with no Anthropic SDK and no API key present: the client
@@ -148,15 +150,24 @@ class Classifier:
             # red/amber for the human (fail closed), so cutting off is safe
             self._client = anthropic.Anthropic(timeout=20.0, max_retries=1)
         tool = self._choice_tool(n)
-        msg = self._client.messages.create(
-            model=self.model,
-            max_tokens=_MAX_TOKENS,
-            temperature=0,
-            system=_SYSTEM,
-            tools=[tool],
-            tool_choice={"type": "tool", "name": tool["name"]},
-            messages=[{"role": "user", "content": prompt}],
-        )
+        call = dict(model=self.model, max_tokens=_MAX_TOKENS, system=_SYSTEM,
+                    tools=[tool], messages=[{"role": "user", "content": prompt}])
+        msg = None
+        if not getattr(self, "_auto_tool", False):
+            try:
+                msg = self._client.messages.create(
+                    temperature=0,
+                    tool_choice={"type": "tool", "name": tool["name"]}, **call)
+            except Exception as e:
+                # newer models refuse forced tool_choice / temperature: ask
+                # them to call the same tool instead (index still validated)
+                if not ("tool_choice" in str(e) or "temperature" in str(e)):
+                    raise
+                self._auto_tool = True
+        if msg is None:
+            call["messages"] = [{"role": "user", "content":
+                                 prompt + f"\n\nAnswer only by calling {tool['name']}."}]
+            msg = self._client.messages.create(tool_choice={"type": "auto"}, **call)
         for block in getattr(msg, "content", []) or []:
             if getattr(block, "type", None) == "tool_use":
                 inp = getattr(block, "input", None)

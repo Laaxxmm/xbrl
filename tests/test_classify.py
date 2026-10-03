@@ -229,3 +229,45 @@ def test_module_imports_without_anthropic_sdk():
     assert Classifier._parse_choice('{"choice": 1}', 3) == (1, True)
     assert Classifier._parse_choice('{"choice": null}', 3) == (None, True)
     assert Classifier._parse_choice('{"choice": 5}', 3) == (None, False)
+
+
+def test_models_without_forced_tool_choice_still_answer_by_index_only():
+    """claude-*-5-5 reject forced tool_choice and temperature: the classifier
+    asks them to call the same tool with tool_choice auto. Only a tool call
+    carrying a valid index counts — text never does (fails closed)."""
+    from types import SimpleNamespace as NS
+    from matcher.classify import Classifier
+
+    class Client:
+        def __init__(self, replies):
+            self.replies, self.calls = list(replies), []
+            self.messages = self
+
+        def create(self, **kw):
+            self.calls.append(kw)
+            r = self.replies.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return NS(content=r)
+
+    cands = [NS(element="ShareCapital", standard_label="Share capital", data_type="",
+                period_type="instant", balance="credit"),
+             NS(element="Reserves", standard_label="Reserves", data_type="",
+                period_type="instant", balance="credit")]
+    refused = Exception('tool_choice: type "tool" and "any" are not supported')
+    c = Classifier(client=Client([refused, [NS(type="tool_use", input={"choice": 1})],
+                                  [NS(type="tool_use", input={"choice": 0})]]),
+                   model="claude-x")
+    assert c.classify("Reserves and surplus", cands).element == "Reserves"
+    assert c.classify("Share capital", cands).element == "ShareCapital"
+    calls = c._client.calls
+    assert calls[1]["tool_choice"] == {"type": "auto"} and "temperature" not in calls[1]
+    assert len(calls) == 3                      # remembered: no second refusal
+
+    # text or a missing/out-of-range index never becomes a mapping
+    c = Classifier(client=Client([refused, [NS(type="text", text='{"choice": 0}')],
+                                  [NS(type="tool_use", input={"choice": 7})],
+                                  [NS(type="tool_use", input={})]]),
+                   model="claude-x", max_retries=2)
+    r = c.classify("Share capital", cands)
+    assert r.element is None and r.status == "parse_failed"
