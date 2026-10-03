@@ -580,13 +580,13 @@ def test_unconfirmed_lines_block_generation_until_confirmed_or_excluded(tmp_path
     with pytest.raises(ValueError):
         mem.exclude(labs[0], confirmed_by="")                # exclusion needs a name
     for lab in labs:
-        mem.exclude(lab, confirmed_by="CS One", reason="test")
+        mem.exclude(lab, confirmed_by="CS One", reason="test", section="BS")
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     assert not any(f.message.startswith("Balance Sheet") for f in out["report"].errors
                    if f.code == "UNCONFIRMED_LINES")
-    assert mem.is_excluded(labs[0]) and mem.element_for(labs[0]) is None
-    mem.confirm(labs[0], "ShareCapital", confirmed_by="CS One")   # confirming clears it
-    assert not mem.is_excluded(labs[0])
+    assert mem.is_excluded(labs[0], "BS") and mem.element_for(labs[0], "BS") is None
+    mem.confirm(labs[0], "ShareCapital", confirmed_by="CS One", section="BS")  # clears it
+    assert not mem.is_excluded(labs[0], "BS")
     assert any(e["action"] == "exclude" for e in mem._data["audit_log"])
 
 

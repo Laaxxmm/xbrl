@@ -14,9 +14,9 @@ Store: data/clients/<CIN>/mappings.json. Keys are "<statement>|<normalized
 label>" so a mapping keeps matching across spacing/case/punctuation
 variation, and the same caption on two statements ("Trade payables" on the
 balance sheet AND in the cash flow) are two decisions, not one. Records
-written before statements were part of the key (caption only) still replay
-on the balance sheet / P&L when the element's period type fits there —
-never on the cash flow, where such captions denote a movement.
+written before statements were part of the key (caption only) are offered
+as an amber proposal on the balance sheet / P&L where the element's period
+type fits — never in the cash flow — and file nothing until re-confirmed.
 """
 
 import os
@@ -104,15 +104,22 @@ class ClientMemory:
                 return None
         return rec
 
-    def lookup(self, label: str, section: str = None) -> dict:
+    def lookup(self, label: str, section: str = None, legacy: bool = False) -> dict:
         """Confirmed mapping record for a line of a statement, or None.
-        Normalization-insensitive."""
+        Normalization-insensitive. legacy=True also returns a caption-only
+        record from before statement keys (where it fits) — as a PROPOSAL
+        only: such records were made without knowing the statement (and many
+        by the old bulk confirm of amber rows), so they are never filed until
+        the CS confirms the line again."""
         maps = self._data["mappings"]
         if not section:
             return maps.get(normalize_label(label))
         if self._key(label, section) in self._data.get("excluded", {}):
             return None                    # "not filed" on this statement wins
-        return maps.get(self._key(label, section)) or self._legacy(maps, label, section)
+        rec = maps.get(self._key(label, section))
+        if rec is None and legacy:
+            rec = self._legacy(maps, label, section)
+        return rec
 
     def element_for(self, label: str, section: str = None) -> str:
         rec = self.lookup(label, section)
@@ -182,7 +189,7 @@ class ClientMemory:
             self.save()
         return rec
 
-    def confirm_derived(self, element: str, *, confirmed_by: str,
+    def confirm_derived(self, element: str, *, confirmed_by: str, values: dict = None,
                         timestamp: str = None, save: bool = True) -> dict:
         """The CS's decision that a required total the workbook doesn't print
         (e.g. TaxExpense) is filed as the sum of its confirmed parts (calc
@@ -192,7 +199,7 @@ class ClientMemory:
         if self.db is not None and self.db.element(element) is None:
             raise LookupError(f"refusing to derive {element!r}: not in taxonomy.db")
         rec = {"source": "manual", "confirmed_by": confirmed_by,
-               "timestamp": timestamp or _utc_now_iso()}
+               "timestamp": timestamp or _utc_now_iso(), "values": values or {}}
         self._data.setdefault("derived", {})[element] = rec
         self._data["audit_log"].append({"action": "confirm_derived",
                                         "element": element, "provenance": rec})
@@ -200,15 +207,15 @@ class ClientMemory:
             self.save()
         return rec
 
-    def derived_confirmed(self, element: str) -> bool:
-        return element in self._data.get("derived", {})
+    def derived_confirmed(self, element: str, values: dict = None) -> bool:
+        """Confirmed — and, given the values computed now, for exactly those
+        values (a derived total that changed needs confirming again)."""
+        rec = self._data.get("derived", {}).get(element)
+        return rec is not None and (values is None or rec.get("values") == values)
 
     def is_excluded(self, label: str, section: str = None) -> bool:
         ex = self._data.get("excluded", {})
-        if not section:
-            return normalize_label(label) in ex
-        return self._key(label, section) in ex or (
-            section in self._LEGACY_PERIOD and normalize_label(label) in ex)
+        return (self._key(label, section) if section else normalize_label(label)) in ex
 
     def remove(self, label: str, *, confirmed_by: str = None,
                timestamp: str = None, save: bool = True,

@@ -155,10 +155,15 @@
         <td><strong>{{ d.label }}</strong><div class="src">{{ d.element }}</div></td>
         <td class="num">{{ '{:,}'.format(cy) if cy is not none else '' }}</td>
         <td class="num">{{ '{:,}'.format(py) if py is not none else '' }}</td>
-        <td class="hint">{% for c, v in parts %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %} + {% endif %}{% endfor %}</td>
+        <td class="hint">{% for c, v in parts %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %} + {% endif %}{% endfor %}
+          {% set subs = d['subtotals'].get('I_CY', d['subtotals'].get('D_CY', [])) %}
+          {% if subs %}<div>Also filed (sub-totals it rests on): {% for c, v in subs %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+          {% set pparts = d['parts'].get('I_PY', d['parts'].get('D_PY', [])) %}
+          {% if pparts %}<div>Previous year: {% for c, v in pparts %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %} + {% endif %}{% endfor %}</div>{% endif %}</td>
         <td>
           {% if d.confirmed %}<span class="badge green">✓ filed as derived</span>
           {% else %}
+          {% if d.changed %}<div class="badge amber" style="margin-bottom:4px">changed since you confirmed it</div>{% endif %}
           <form method="post" action="{{ url_for('wizard.confirm_derived') }}" style="margin:0">
             <input type="hidden" name="element" value="{{ d.element }}">
             <button class="btn secondary" type="submit">Confirm total</button>

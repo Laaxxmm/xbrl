@@ -458,7 +458,9 @@ def review():
         derived = services.derive_totals(filed, db, services._required_numeric(
             db, _open_statements(rows)))
         for d in derived:
-            d["confirmed"] = mem.derived_confirmed(d["element"])
+            d["confirmed"] = mem.derived_confirmed(
+                d["element"], services.derived_values_key(d["values"]))
+            d["changed"] = not d["confirmed"] and mem.derived_confirmed(d["element"])
     return render_template("step4_review.html", step=4, sections=titled,
                            total=len(rows), confirmed=n_confirmed,
                            reused=n_reused, has_api=has_api,
@@ -489,10 +491,12 @@ def confirm_derived():
         r["confirmed_element"] = mem.element_for(r["label"], r["section"])
         r["excluded"] = mem.is_excluded(r["label"], r["section"])
     filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
-    if element not in {d["element"] for d in services.derive_totals(
-            filed, db, services._required_numeric(db, _open_statements(rows)))}:
+    found = {d["element"]: d for d in services.derive_totals(
+        filed, db, services._required_numeric(db, _open_statements(rows)))}
+    if element not in found:
         abort(400, "not a derivable required total")
-    mem.confirm_derived(element, confirmed_by=_cs())
+    mem.confirm_derived(element, confirmed_by=_cs(),
+                        values=services.derived_values_key(found[element]["values"]))
     con = _con()
     appdb.log_audit(con, cin, fy, "confirm_derived", element=element,
                     source="manual", confirmed_by=_cs())

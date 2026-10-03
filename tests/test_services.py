@@ -109,7 +109,7 @@ def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     assert sc.from_memory is False                      # year 1: nothing reused
     # year 1 confirmation lands in this client's memory
     mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
-    mem.confirm(sc.label, "ShareCapital", confirmed_by="laxman")
+    mem.confirm(sc.label, "ShareCapital", confirmed_by="laxman", section="BS")
     # year 2: the same line resolves straight from memory
     rows = process_filing(XLSX, db, mem)
     r2 = next(r for r in rows if r.label == sc.label)
@@ -342,7 +342,8 @@ def _ltb_confirmed_memory(tmp_path, db):
     lab = next(l for li, l in zip(items, review_labels(items))
                if li.section == "BS" and "long-term borrowings" in li.label.lower())
     mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
-    mem.confirm(lab, "LongTermBorrowings", source="manual", confirmed_by="test")
+    mem.confirm(lab, "LongTermBorrowings", source="manual", confirmed_by="test",
+                section="BS")
     return mem
 
 
@@ -392,7 +393,7 @@ def test_confirmed_unnamed_total_reaches_the_filing(tmp_path, db):
     li = next(i for i in extract_statements(XLSX).with_values()
               if not (i.label and i.label.strip()) and i.section == "BS")
     mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
-    mem.confirm(review_label(li), "ShareholdersFunds", confirmed_by="t")
+    mem.confirm(review_label(li), "ShareholdersFunds", confirmed_by="t", section="BS")
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     assert any(f.element == "ShareholdersFunds" for f in out["facts"])
 
@@ -671,7 +672,13 @@ def test_derived_total_filed_only_once_the_cs_confirms_it(tmp_path, db):
     assert not any(f.code == "MANDATORY_MISSING" and f.element == "TaxExpense"
                    for f in out["report"].errors)
     assert "TaxExpense" not in {f.element for f in out["facts"]}
-    mem.confirm_derived("TaxExpense", confirmed_by="cs")
+    from app.services import (derive_totals, derived_values_key, confirmed_line_values,
+                              _required_numeric)
+    shown = next(d for d in derive_totals(confirmed_line_values(XLSX, db, mem), db,
+                                          _required_numeric(db, {"BS", "CFS"}))
+                 if d["element"] == "TaxExpense")
+    mem.confirm_derived("TaxExpense", confirmed_by="cs",
+                        values=derived_values_key(shown["values"]))
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     tax = [f for f in out["facts"] if f.element == "TaxExpense"]
     assert {f.context_id for f in tax} == {"D_CY", "D_PY"}
@@ -725,3 +732,36 @@ def test_negative_subtract_only_element_is_a_sign_error(db, golden_facts=None):
     ok = Fact("PurchaseOfTangibleAssetsClassifiedAsInvestingActivities", "D_CY",
               value="10553000", unit_id="INR", decimals="-1")
     assert "SIGN_CONVENTION" not in [f.code for f in validate_all([ok], ctxs, db).errors]
+
+
+def test_derived_total_files_the_subtotals_it_rests_on_and_binds_to_its_value(db, tmp_path):
+    """Audit re-run R2-1: HPL's derived NoncurrentAssets rested on a computed
+    FixedAssets sub-total that was never filed, so the calc check saw parts
+    that didn't add up. R2-5: a confirmation is for the value shown."""
+    from app.services import derive_totals, derived_values_key
+    filed = {("TangibleAssets", "I_CY"): "800", ("IntangibleAssets", "I_CY"): "38",
+             ("NoncurrentInvestments", "I_CY"): "100"}
+    nca = next(d for d in derive_totals(filed, db, ["NoncurrentAssets"]))
+    subs = dict(nca["subtotals"]["I_CY"])
+    assert nca["values"]["I_CY"] == Decimal("938")
+    assert any(v == Decimal("838") for v in subs.values())     # the fixed-assets layer
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    key = derived_values_key(nca["values"])
+    mem.confirm_derived("NoncurrentAssets", confirmed_by="cs", values=key)
+    assert mem.derived_confirmed("NoncurrentAssets", key)
+    assert not mem.derived_confirmed("NoncurrentAssets", {"I_CY": "900"})   # changed
+
+
+def test_near_duplicate_captions_in_one_statement_are_separate_lines(db):
+    """Audit re-run R2-2: HPL's cash flow has 'Short-term loans and advances'
+    (0) and 'Short Term Loans and advances' (-17,588,298); normalised they
+    are one memory key, so excluding one and confirming the other collided."""
+    from decimal import Decimal as D
+    from extraction.model import LineItem
+    from app.services import review_labels
+    items = [LineItem("Short-term loans and advances", "CFS", D(0), row=18),
+             LineItem("Short Term Loans and advances", "CFS", D(-17588298), row=33),
+             LineItem("Short-term loans and advances", "BS", D(5), row=40)]
+    a, b, c = review_labels(items)
+    assert a != b and a.endswith("CFS row 18") and b.endswith("CFS row 33")
+    assert c == "Short-term loans and advances"                  # other statement

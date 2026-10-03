@@ -179,7 +179,7 @@ def test_primary_monetary_facts_rounded_to_thousands(db, tmp_path):
     from app.services import generate_from_confirmed
     mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
     mem.confirm("(b) Reserves and surplus", "ReservesAndSurplus",
-                confirmed_by="laxman")
+                confirmed_by="laxman", section="BS")
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     root = etree.fromstring(out["xml"])
     INGAAP = "http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap"

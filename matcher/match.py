@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 from matcher.retrieve import Retriever
 from matcher.classify import Classifier
-from matcher.confidence import compute_confidence, Confidence, GREEN
+from matcher.confidence import compute_confidence, Confidence, GREEN, AMBER
 
 
 @dataclass
@@ -42,10 +42,15 @@ class Matcher:
         # memory_label: the row's unique review key when the printed label
         # repeats in one statement (two "TOTAL" rows must not share a mapping)
         if self.memory is not None:
-            rec = self.memory.lookup(memory_label or label, section)
+            rec = self.memory.lookup(memory_label or label, section, legacy=True)
             if rec is not None:
-                conf = Confidence(GREEN, 1.0, ["confirmed mapping (memory)"],
-                                  {"element": rec["element"], "source": "memory"})
+                old = section is not None and "section" not in rec
+                conf = (Confidence(AMBER, 0.5, ["confirmed in an earlier filing, before "
+                                                "statement-aware memory — confirm again"],
+                                   {"element": rec["element"], "source": "memory"})
+                        if old else
+                        Confidence(GREEN, 1.0, ["confirmed mapping (memory)"],
+                                   {"element": rec["element"], "source": "memory"}))
                 return MatchResult(
                     label=label, element=rec["element"], confidence=conf,
                     source="memory", candidates=[], classify=None,

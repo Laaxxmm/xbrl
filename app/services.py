@@ -243,8 +243,12 @@ def review_labels(items) -> list:
     generation MUST both use this, or confirmations miss their rows."""
     from collections import Counter
     base = [review_label(li) for li in items]
-    seen = Counter((li.section, b) for li, b in zip(items, base))
-    return [f"{b} · {li.section} row {li.row}" if seen[(li.section, b)] > 1 else b
+    # captions that differ only in case/spacing/hyphens normalise to ONE memory
+    # key — so they count as repeats too ("Short-term loans and advances" vs
+    # "Short Term Loans and advances" in one cash flow are two lines)
+    seen = Counter((li.section, normalize_label(b)) for li, b in zip(items, base))
+    return [f"{b} · {li.section} row {li.row}"
+            if seen[(li.section, normalize_label(b))] > 1 else b
             for li, b in zip(items, base)]
 
 
@@ -881,22 +885,39 @@ def derive_totals(filed: dict, db, wanted) -> list:
                            [(c, w * v) for c, w, v in best]) if best else (None, None))
         return memo[(e, ctx)]
 
+    def subtotals(e, ctx):
+        """Computed (not filed) sub-totals the derivation of e rests on — they
+        are filed with it, or the calc check sees parts that don't add up."""
+        found = []
+        for c, _ in memo.get((e, ctx), (None, []))[1] or []:
+            if (c, ctx) not in filed and memo.get((c, ctx), (None, None))[1]:
+                found.append((c, memo[(c, ctx)][0]))
+                found += subtotals(c, ctx)
+        return found
+
     out = []
     for e in wanted:
         el = db.element(e)
         ctxs = _BASE[el["period_type"]]
         if any((e, c) in filed for c in ctxs):
             continue
-        vals, parts = {}, {}
+        vals, parts, subs = {}, {}, {}
         for c in ctxs:
             v, p = value(e, c)
             if v is not None and p:
-                vals[c], parts[c] = v, p
+                vals[c], parts[c], subs[c] = v, p, subtotals(e, c)
         if ctxs[0] in vals:
             label = next((l["label"] for l in db.labels(e)
                           if l["role"] == "label" and l["lang"] == "en"), e)
-            out.append({"element": e, "label": label, "values": vals, "parts": parts})
+            out.append({"element": e, "label": label, "values": vals, "parts": parts,
+                        "subtotals": subs})
     return out
+
+
+def derived_values_key(values: dict) -> dict:
+    """Canonical {context: "123000"} of a derived total — what the CS saw and
+    confirmed; a later change needs a new confirmation."""
+    return {c: format(Decimal(v).normalize(), "f") for c, v in sorted(values.items())}
 
 
 def confirmed_line_values(xlsx_path: str, db, memory, overrides=None) -> dict:
@@ -1169,15 +1190,20 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # required totals the workbook doesn't print: filed as the sum of their
     # confirmed parts once the CS has confirmed that (Review), else reported
     filed = {(f.element, f.context_id): f.value for f in facts}
-    derivable = []
+    derivable, emitted = [], set(filed)
     for d in derive_totals(filed, db, _required_numeric(db, set(pending))):
-        if not memory.derived_confirmed(d["element"]):
+        if not memory.derived_confirmed(d["element"], derived_values_key(d["values"])):
             derivable.append(d)
             continue
-        unit_id, decimals = derive_unit(db.element(d["element"])["data_type"])
         for ctx, v in d["values"].items():
-            facts.append(Fact(element=d["element"], context_id=ctx, value=str(v),
-                              unit_id=unit_id, decimals=decimals))
+            for el, val in [(d["element"], v)] + d["subtotals"].get(ctx, []):
+                if (el, ctx) in emitted:
+                    continue
+                emitted.add((el, ctx))
+                unit_id, decimals = derive_unit(db.element(el)["data_type"])
+                facts.append(Fact(element=el, context_id=ctx,
+                                  value=format(Decimal(val).normalize(), "f"),
+                                  unit_id=unit_id, decimals=decimals))
 
     # nil-able disclosures (investments note, aged receivables): filed only
     # when the statements or the CS make them known — after the primaries
@@ -1233,9 +1259,11 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             f.code == "MANDATORY_MISSING" and f.element in names)]
         for d in derivable:
             cy = next(iter(d["values"].values()))
+            again = (" It changed since you confirmed it."
+                     if memory.derived_confirmed(d["element"]) else "")
             report.add("TOTAL_NOT_CONFIRMED", Severity.ERROR,
                        f"{d['label']} isn't printed in the workbook; from your "
-                       f"confirmed lines it is {cy:,}. Confirm it under "
+                       f"confirmed lines it is {cy:,}.{again} Confirm it under "
                        f"\u201cTotals the workbook doesn't print\u201d on Review.",
                        element=d["element"])
     for section, labs in pending.items():

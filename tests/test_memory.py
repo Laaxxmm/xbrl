@@ -139,9 +139,12 @@ def test_same_caption_on_two_statements_is_two_decisions(tmp_path, db):
     assert m.element_for("Trade payables", "CFS") == "AdjustmentsForIncreaseDecreaseInTradePayables"
 
     m.confirm("Revenue from operations", "RevenueFromOperations", confirmed_by="cs")
-    assert m.element_for("Revenue from operations", "PL") == "RevenueFromOperations"
-    assert m.element_for("Revenue from operations", "BS") is None    # period misfit
-    assert m.element_for("Revenue from operations", "CFS") is None   # never legacy
+    # a caption-only (pre-statement) record is a PROPOSAL, never filed as-is
+    assert m.element_for("Revenue from operations", "PL") is None
+    assert m.lookup("Revenue from operations", "PL", legacy=True)["element"] == \
+        "RevenueFromOperations"
+    assert m.lookup("Revenue from operations", "BS", legacy=True) is None   # misfit
+    assert m.lookup("Revenue from operations", "CFS", legacy=True) is None  # never
 
     m.exclude("Trade payables", confirmed_by="cs", section="BS")
     assert m.element_for("Trade payables", "BS") is None
