@@ -302,6 +302,13 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
             and m.element and db.element(m.element)["period_type"] == "instant"):
         level = "amber"
         reasons.append("cash-flow line proposed as a balance (instant) element")
+    if (level == "green" and m.source != "memory"
+            and m.provenance.get("model") == OFFLINE_MODEL
+            and not any("agrees with last year" in r for r in reasons)):
+        # without the AI model a proposal is only the closest search hit —
+        # audit #2: 3 of 17 offline greens were wrong
+        level = "amber"
+        reasons.append("proposed without the AI model (offline) — confirm by eye")
     return m, level, reasons
 
 

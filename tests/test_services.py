@@ -765,3 +765,29 @@ def test_near_duplicate_captions_in_one_statement_are_separate_lines(db):
     a, b, c = review_labels(items)
     assert a != b and a.endswith("CFS row 18") and b.endswith("CFS row 33")
     assert c == "Short-term loans and advances"                  # other statement
+
+
+def test_offline_proposals_are_never_green_unless_last_year_agrees(db):
+    """Audit #2 NEW-4: offline (no AI) a proposal is only retrieval #1 and 3
+    of 17 offline greens were wrong; they cap at amber — unless last year's
+    accepted filing used the same element for this figure."""
+    from decimal import Decimal as D
+    from types import SimpleNamespace as NS
+    from extraction.model import LineItem
+    from matcher.classify import OFFLINE_MODEL
+    from matcher.confidence import Confidence
+    from app.services import propose_for_line
+
+    class Offline:                       # what the offline matcher returns at its best
+        def match(self, label, prior_year_element=None, **kw):
+            reasons = ["gap 0.90 >= 0.15"] + (["agrees with last year's filing"]
+                                              if prior_year_element else [])
+            return NS(element="ShareCapital", source="matcher", candidates=[],
+                      confidence=Confidence("green", 0.9, reasons),
+                      provenance={"model": OFFLINE_MODEL})
+    li = LineItem("Share capital", "BS", D(51000000), py_value=D(51000000), row=3,
+                  side="liabilities")
+    _, level, reasons = propose_for_line(Offline(), db, li)
+    assert level == "amber" and any("offline" in r for r in reasons)
+    _, level, _ = propose_for_line(Offline(), db, li, prior={"ShareCapital"})
+    assert level == "green"
