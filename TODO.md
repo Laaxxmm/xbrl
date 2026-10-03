@@ -339,10 +339,11 @@ Ordered build list for sample-client readiness:
       CFS never green as an instant element) live greens are 10/10 right,
       reds 11/11 genuinely wrong, amber 89% right. Eval harness:
       scratchpad matcher_eval.py (not in repo).
-- [ ] claude-sonnet-5-5 rejects forced tool_choice ("type tool/any not
-      supported") — the breaker fell back to offline as designed. Staying on
-      claude-sonnet-4-6; a newer model needs tool_choice auto + the same
-      index validation (_validate_choice) before switching.
+- [x] Newer models: the classifier falls back to tool_choice auto when a
+      model refuses forced tool_choice (index still validated). Model is a
+      setting: XBRL_MATCHER_MODEL in .env (default claude-sonnet-4-6).
+      Same 108 lines: sonnet-4-6 87, opus-4-6 88 (1.8x slower), opus-5-5 82
+      (16 no-tool replies -> red); every model's greens 100% right.
 - [ ] MCA V5.1 run on one generated XML (ThinkPad) — also settles rounding.
 
 ### Still open (V5.1-gated / judgment)

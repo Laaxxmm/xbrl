@@ -23,12 +23,16 @@ is created lazily on first real call, and tests inject a `decide_fn` seam
 (prompt -> raw model text) so the whole pipeline is exercisable offline.
 """
 
+import os
 import re
 import json
 import hashlib
 from dataclasses import dataclass
 
 # Matcher classification model + decoding params (HANDOFF Section 3 stack).
+# Override with XBRL_MATCHER_MODEL in .env. Measured 3 Oct 2026 on 108 lines
+# with accepted-filing ground truth: sonnet-4-6 87, opus-4-6 88 (1.8x
+# slower), opus-5-5 82 — all greens right; offline top-1 79.
 DEFAULT_MODEL = "claude-sonnet-4-6"
 # provenance label when no model decided (no API key, or the circuit breaker
 # fell back to retrieval #1) — the audit trail must never credit the AI
@@ -61,7 +65,7 @@ class ClassifyResult:
 
 class Classifier:
     def __init__(self, client=None, decide_fn=None,
-                 model: str = DEFAULT_MODEL,
+                 model: str = None,
                  max_retries: int = DEFAULT_MAX_RETRIES):
         """
         client    : an Anthropic client (optional; created lazily if needed)
@@ -70,7 +74,7 @@ class Classifier:
         """
         self._client = client
         self._decide_fn = decide_fn
-        self.model = model
+        self.model = model or os.environ.get("XBRL_MATCHER_MODEL") or DEFAULT_MODEL
         self.max_retries = max_retries
 
     # ---- prompt --------------------------------------------------------

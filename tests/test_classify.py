@@ -271,3 +271,12 @@ def test_models_without_forced_tool_choice_still_answer_by_index_only():
                    model="claude-x", max_retries=2)
     r = c.classify("Share capital", cands)
     assert r.element is None and r.status == "parse_failed"
+
+
+def test_matcher_model_is_a_setting(monkeypatch):
+    from matcher.classify import Classifier, DEFAULT_MODEL
+    monkeypatch.delenv("XBRL_MATCHER_MODEL", raising=False)
+    assert Classifier().model == DEFAULT_MODEL
+    monkeypatch.setenv("XBRL_MATCHER_MODEL", "claude-opus-4-6")
+    assert Classifier().model == "claude-opus-4-6"
+    assert Classifier(model="x").model == "x"
