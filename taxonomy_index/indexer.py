@@ -114,6 +114,18 @@ def build_db(db_path: str) -> sqlite3.Connection:
             definition TEXT
         );
 
+        -- restriction facets of the taxonomy's custom item types (e.g. the
+        -- enumerated IndustryType, the PANNumber pattern) — what a value of
+        -- an element with that data_type may be; feeds input dropdowns and
+        -- format checks
+        CREATE TABLE type_facets (
+            type_name TEXT NOT NULL,         -- matches elements.data_type
+            facet TEXT NOT NULL,             -- enumeration | pattern | length...
+            value TEXT NOT NULL,
+            ord INTEGER NOT NULL
+        );
+        CREATE INDEX idx_tf_type ON type_facets(type_name);
+
         -- FTS index over names + labels for the matcher's retrieval stage
         CREATE VIRTUAL TABLE element_search USING fts5(
             element_name, standard_label, all_labels, documentation
@@ -200,6 +212,15 @@ def parse_xsd(path: str, con: sqlite3.Connection):
         # rowcount is 0 when OR IGNORE skipped a duplicate name — a shadowing
         # collision the stats must not hide
         count += cur.rowcount
+    for ct in root.iter("{%s}complexType" % NS["xsd"]):
+        tname = ct.get("name")
+        rst = ct.find("{%s}simpleContent/{%s}restriction" % (NS["xsd"], NS["xsd"]))
+        if not tname or rst is None:
+            continue
+        for i, fc in enumerate(x for x in rst if isinstance(x.tag, str)):
+            con.execute("INSERT INTO type_facets(type_name,facet,value,ord) "
+                        "VALUES(?,?,?,?)",
+                        (tname, localname(fc.tag), fc.get("value", ""), i))
     # roleTypes (ELR definitions) can live in the schema too
     for rt in root.iter("{%s}roleType" % NS["link"]):
         uri = rt.get("roleURI")

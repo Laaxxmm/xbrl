@@ -93,9 +93,20 @@ class TaxonomyDB:
                              (name,)).fetchone()
         return dict(r) if r else None
 
+    def type_facets(self, type_name: str) -> dict:
+        """Restriction facets of a custom item type, e.g. IndustryType ->
+        {"enumeration": [...]}, PANNumber -> {"length": ["10"], "pattern":
+        [...]}. Empty for built-in XBRL types."""
+        out = {}
+        for r in self.con.execute(
+                "SELECT facet, value FROM type_facets WHERE type_name=? "
+                "ORDER BY ord", (type_name,)):
+            out.setdefault(r["facet"], []).append(r["value"])
+        return out
+
     def stats(self):
         s = {}
         for t in ("elements", "labels", "presentation", "calculation",
-                  "dimensions", "elrs", "typed_domains"):
+                  "dimensions", "elrs", "typed_domains", "type_facets"):
             s[t] = self.con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0]
         return s

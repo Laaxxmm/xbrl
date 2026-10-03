@@ -206,3 +206,16 @@ def test_abstract_elements_not_in_search(db):
         "       ELSE LENGTH(s.element_name) END)) "
         "WHERE e.abstract=1").fetchone()[0]
     assert row == 0, f"{row} abstract elements leaked into search index"
+
+
+def test_type_facets_indexed(db):
+    """Custom item types carry their restriction facets (verified in
+    taxonomy/IN-CA/in-ca-types-2016-03-31.xsd): enumerations feed the company
+    screen's dropdowns, patterns/lengths its format checks."""
+    nature = db.type_facets(db.element("NatureOfReportStandaloneConsolidated")["data_type"])
+    assert nature == {"enumeration": ["Standalone", "Consolidated"]}
+    assert "Commercial and Industrial" in db.type_facets("IndustryType")["enumeration"]
+    pan = db.type_facets("PANNumber")
+    assert pan["length"] == ["10"] and pan["pattern"]
+    assert db.type_facets("stringItemType") == {}          # built-in: no facets
+    assert db.stats()["type_facets"] > 0
