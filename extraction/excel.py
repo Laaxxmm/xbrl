@@ -201,13 +201,13 @@ def extract_sheet(ws, document: str, section: str) -> list:
     def _row_label(r):
         v = ws.cell(r, label_col).value
         if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
-            return v.strip()
+            return " ".join(v.split())           # in-cell line breaks too
         for c in range(first_val_col - 1, 0, -1):
             if c in (label_col, note_col):
                 continue                     # note refs ("B", "3a") aren't labels
             v = ws.cell(r, c).value
             if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
-                return v.strip()
+                return " ".join(v.split())
         v = ws.cell(r, label_col).value          # only an outline marker here
         return v.strip() if isinstance(v, str) else ""
 
@@ -387,4 +387,64 @@ def section_sheet_candidates(xlsx_path: str) -> dict:
                 "suggested": 1 if divisor > 1 else (hint.get("factor") or 1)})
     finally:
         wb.close()
+    return out
+
+
+# ---- labels wrapped over two rows ----------------------------------------
+_CONNECTORS = {"and", "or", "of", "to", "for", "from", "with", "in", "on", "&"}
+_LINE_REF = re.compile(r"^\(?\s*[ivxlc]+\s*(?:[-+/]\s*[ivxlc]+\s*)*\)?$", re.I)
+_STOPWORDS = {"and", "of", "the", "in", "on", "for", "to", "a", "an", "from", "or"}
+_HAS_LINE_REF = re.compile(r"\(\s*[ivxlc]+\s*[-+/]\s*[ivxlc]+\s*\)", re.I)
+
+
+def label_key(text: str) -> tuple:
+    """A label's content words in order — stopwords and line references like
+    "(III-IV)" dropped — the form a wrapped label shares with its taxonomy
+    label ("…Work-in-progress" + "and Stock-in-Trade")."""
+    return tuple(t for t in normalize_label(text).split()
+                 if t not in _STOPWORDS and not re.fullmatch(r"[ivx]+|\d+", t))
+
+
+def _figures(li):
+    return [v for v in (li.cy_value, li.py_value) if v not in (None, 0)]
+
+
+def _continues(prev, cur, known) -> bool:
+    if _figures(prev) and _figures(cur):
+        return False                        # two real lines, each with figures
+    p, c = prev.label.strip(), cur.label.strip()
+    if not p or not c:
+        return False
+    if c.split()[0].lower() in _CONNECTORS or _LINE_REF.match(c):
+        return True                         # "and Stock-in-Trade", "(III-IV)"
+    if p[-1] in ",-&" or p.split()[-1].lower() in _CONNECTORS:
+        return True                         # "Finished goods, " / "… and"
+    heading = p.endswith(":") or p.isupper()
+    if not prev.has_value() and not heading and _HAS_LINE_REF.search(c):
+        return True     # "Profit before Exceptional Extraordinary" / "Items and tax (III-IV)"
+    # together they ARE a taxonomy label — only when the second row sits in the
+    # figure columns (a bare heading below a total, "TOTAL" / "ASSETS", never)
+    return cur.has_value() and label_key(f"{p} {c}") in known
+
+
+def merge_wrapped_labels(items: list, known_labels=frozenset()) -> list:
+    """Join a line item's label that the workbook wrapped over two rows into
+    one line, keeping the row that carries the figures (the audit: Syeds'
+    "…Work-in-progress" / "and Stock-in-Trade" split mapped the 297,980,292
+    to the wrong element). Rows merge only when adjacent, in one statement,
+    at most one carries a non-zero figure, and the second plainly continues
+    the first — or the two together spell a taxonomy label (known_labels:
+    label_key()s of the taxonomy's labels). Run before with_values() so
+    figure-less first rows still count."""
+    from dataclasses import replace
+    out = []
+    for li in items:
+        prev = out[-1] if out else None
+        if (prev is not None and prev.section == li.section and prev.row
+                and li.row == prev.row + 1 and _continues(prev, li, known_labels)):
+            keep = li if (_figures(li) or (not _figures(prev) and li.has_value())) \
+                else prev
+            out[-1] = replace(keep, label=f"{prev.label.strip()} {li.label.strip()}")
+        else:
+            out.append(li)
     return out

@@ -335,3 +335,58 @@ def test_real_skynet_workbook_matches_its_accepted_filing():
     cy = [li.cy_value for li in res.line_items if li.cy_value]
     assert len(cy) >= 30
     assert sum(_round_thousands(v) in filed for v in cy) / len(cy) >= 0.85   # 36/40 today
+
+
+# ------------------------------------------------ labels wrapped over two rows
+def _li(row, label, cy=None, py=None, section="PL"):
+    from extraction.model import LineItem, SourceRef
+    return LineItem(label=label, section=section, cy_value=cy, py_value=py, row=row,
+                    cy_source=SourceRef("t.xlsx", section, f"E{row}") if cy is not None else None)
+
+
+def test_wrapped_labels_join_onto_the_row_with_the_figures():
+    """Audit HIGH: Syeds' '…Work-in-progress' / 'and Stock-in-Trade' split
+    sent 297,980,292 to the wrong element; HPL's 'Profit before Exceptional
+    Extraordinary' / 'Items and tax (III-IV)' became ExtraordinaryItems."""
+    from extraction.excel import merge_wrapped_labels, label_key
+    D = Decimal
+    out = merge_wrapped_labels([
+        _li(19, "Changes in inventories of finished goods, Work-in-progress", D(0), D(0)),
+        _li(20, "and Stock-in-Trade", D("297980291.94"), D(-21282845)),
+        _li(21, "Employee benefits expense", D(1500000), D(1379800))])
+    assert [li.label for li in out] == [
+        "Changes in inventories of finished goods, Work-in-progress and Stock-in-Trade",
+        "Employee benefits expense"]
+    assert out[0].cy_value == D("297980291.94") and out[0].cy_source.cell == "E20"
+
+    out = merge_wrapped_labels([_li(23, "Profit before Exceptional Extraordinary"),
+                                _li(24, "Items and tax ( III-IV )", D(58000), D(4783400))])
+    assert out[0].label == "Profit before Exceptional Extraordinary Items and tax ( III-IV )"
+
+    out = merge_wrapped_labels([_li(28, "Profit before tax", D(5), D(6)), _li(29, "(III-IV)")])
+    assert len(out) == 1 and out[0].label == "Profit before tax (III-IV)"
+
+    # the taxonomy as oracle: the two rows together ARE a taxonomy label
+    known = {label_key("Changes in inventories of finished goods, work-in-progress "
+                       "and stock-in-trade"), label_key("Total assets")}
+    out = merge_wrapped_labels([_li(15, "Changes in inventories of Finished Goods", D(-1789133)),
+                                _li(16, "Work-in-Progress and Stock-in-Trade", D(0))], known)
+    assert len(out) == 1 and out[0].cy_value == D(-1789133)
+
+
+def test_wrapped_label_guards_keep_separate_lines_apart():
+    from extraction.excel import merge_wrapped_labels, label_key
+    D = Decimal
+    known = {label_key("Total assets")}
+    # a liabilities total followed by the ASSETS heading is not "Total assets"
+    rows = [_li(24, "TOTAL", D(1068440805), section="BS"), _li(25, "ASSETS", section="BS")]
+    assert len(merge_wrapped_labels(rows, known)) == 2
+    # two lines that each carry figures are two lines
+    rows = [_li(1, "Revenue from operations", D(10)), _li(2, "and other income", D(20))]
+    assert len(merge_wrapped_labels(rows)) == 2
+    # a heading ending ':' never joins the computed line below it
+    rows = [_li(26, "Exceptional Items:"), _li(27, "Profit before tax (V-VI)", D(9))]
+    assert len(merge_wrapped_labels(rows)) == 2
+    # non-adjacent rows never join
+    rows = [_li(5, "Profit before"), _li(7, "and tax (III-IV)", D(1))]
+    assert len(merge_wrapped_labels(rows)) == 2

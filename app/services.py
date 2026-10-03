@@ -206,15 +206,33 @@ def review_labels(items) -> list:
             for li, b in zip(items, base)]
 
 
+_LABEL_KEYS = {}
+
+
+def statement_items(xlsx_path: str, db, overrides=None) -> list:
+    """The valued primary-statement line items, with labels the workbook
+    wrapped over two rows joined (see extraction.excel.merge_wrapped_labels).
+    The one source for Review (process) and Generate, so both see the same
+    lines under the same labels."""
+    from extraction.excel import merge_wrapped_labels, label_key
+    path = db.con.execute("PRAGMA database_list").fetchone()[2]
+    if path not in _LABEL_KEYS:
+        _LABEL_KEYS[path] = frozenset(
+            label_key(r[0]) for r in db.con.execute(
+                "SELECT label FROM labels WHERE lang='en'"))
+    result = extract_statements(xlsx_path, overrides)
+    return [li for li in merge_wrapped_labels(result.line_items, _LABEL_KEYS[path])
+            if li.has_value()]
+
+
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                    overrides=None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
     item. Returns review rows ordered by statement. overrides = the CS's
     sheet/scale picks (see extraction.excel.extract_statements)."""
     matcher = matcher or make_matcher(db, memory)
-    result = extract_statements(xlsx_path, overrides)
     rows = []
-    items = result.with_values()
+    items = statement_items(xlsx_path, db, overrides)
     for li, lab in zip(items, review_labels(items)):
         has_label = bool(li.label and li.label.strip())
         m = matcher.match(li.label, memory_label=lab) if has_label else None
@@ -655,8 +673,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # ponytail: the CS's scale picks apply to the primary statements only;
     # note-schedule sheets keep their own scale (per-note config if a workbook
     # ever mixes them)
-    result = extract_statements(xlsx_path, overrides)
-    items = result.with_values()
+    items = statement_items(xlsx_path, db, overrides)
     misfits = []
     for li, lab in zip(items, review_labels(items)):
         element = memory.element_for(lab)
