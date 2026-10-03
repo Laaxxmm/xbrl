@@ -69,33 +69,94 @@ def test_note_drives_schedule_facts_matching_golden(db):
 
 
 def test_extract_reserves_reconciles_to_golden():
-    n = extract_reserves(XLSX)
-    assert n is not None
+    [n] = extract_reserves(XLSX)
     assert "surplus" in n.component_label.lower()
     assert n.opening == Decimal("29154221")
     assert n.profit == Decimal("11860588.589663114")
     assert n.closing == Decimal("41014809.58966312")
+    assert n.py == {"opening": Decimal("16404398"), "profit": Decimal("12749823"),
+                    "closing": Decimal("29154221")}
     assert n.source.sheet == "Note BS-Liab" and n.source.cell == "G115"
+    assert abs(n.rollforward_gap()) < 1                 # the note adds up
 
 
 def test_reserves_note_drives_schedule_facts_matching_golden(db):
-    n = extract_reserves(XLSX)
+    [n] = extract_reserves(XLSX)
     member = reserve_component_member(n.component_label, db)
     assert member == "SurplusMember"
     profile = {"cin": CIN, "reserves_components": [n.as_schedule_entry(member)]}
     rp = reporting_period_from_fy(FY)
     contexts, facts = explicit_schedule_facts(profile, db, rp)
-    by_el = {f.element: f for f in facts}
+    by = {(f.element, f.context_id): f.value for f in facts}
     # monetary facts rounded to the filing's '000 -> equal the golden exactly
-    assert by_el["Reserves"].value == "41015000"
-    assert by_el["Reserves"].context_id == "SurplusMember_I_CY"
-    assert by_el["ProfitLossForPeriod"].value == "11861000"
-    assert by_el["ProfitLossForPeriod"].context_id == "SurplusMember_D_CY"
-    assert by_el["AdditionsToReserves"].value == "11861000"
-    assert by_el["ChangesInReserves"].value == "11861000"
+    assert by[("Reserves", "SurplusMember_I_CY")] == "41015000"
+    assert by[("ProfitLossForPeriod", "SurplusMember_D_CY")] == "11861000"
+    assert by[("AdditionsToReserves", "SurplusMember_D_CY")] == "11861000"
+    assert by[("ChangesInReserves", "SurplusMember_D_CY")] == "11861000"
+    # last year's movement and the balance a year before that, as filed
+    assert by[("Reserves", "SurplusMember_I_PY")] == "29154000"
+    assert by[("AdditionsToReserves", "SurplusMember_D_PY")] == "12750000"
+    assert by[("Reserves", "SurplusMember_I_PPY")] == "16404000"
     golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
     for c in contexts:
         assert c.signature() in golden_sigs, c.id
+
+
+def test_reserves_note_layouts_beyond_syeds(tmp_path, db):
+    """Skynet: a block per component (opening / profit / 'Transferred to:'
+    / closing), notes under the balance sheet; the accepted filing files
+    'Other reserves' as a signed other addition. HPL: a list of components
+    with balances only — the year's change is closing - opening."""
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Notes"
+    rows = {1: ("", "Particulars", "", "31.03.2025", "31.03.2024"),
+            2: ("Reserves and Surplus :", "", "", None, None),
+            3: ("Revaluation Reserve", "", "", None, None),
+            4: ("", "Revaluation Reserve as per last Balance Sheet", "", None, None),
+            5: ("General Reserve :", "", "", None, None),
+            6: ("", "General Reserve as per last Balance Sheet", "", 500, 400),
+            7: ("", "Add: Transferred from Profit & Loss Account", "", 100, 100),
+            8: ("", "Closing balance", "", 600, 500),
+            9: ("Profit & Loss Account :", "", "", None, None),
+            10: ("", "Opening balance", "", -270687281, -837009210),
+            11: ("", "Add : Profit / (Loss) for the year", "", 68763251, 566321929),
+            12: ("", "Less :  Interim dividend", "", 1000, None),
+            13: ("", "Transferred to :", "", None, None),
+            14: ("", "- General reserve", "", 100, 100),
+            15: ("", "- Other reserves ", "", -54012084, None),
+            16: ("", "Closing balance", "", -147911945, -270687281),
+            18: ("", "Particulars", "", "As at", "As at")}
+    for r, vals in rows.items():
+        for c, v in enumerate(vals, 2):
+            if v not in ("", None):
+                ws.cell(r, c, v)
+    p = tmp_path / "rsv.xlsx"; wb.save(p)
+    general, surplus = extract_reserves(str(p))
+    assert general.component_label == "General Reserve"
+    assert general.cy == {"opening": 500, "other": 100, "closing": 600}
+    assert reserve_component_member(surplus.component_label, db) == "SurplusMember"
+    e = surplus.as_schedule_entry("SurplusMember")
+    assert e["other_additions"] == -54012084 and e["dividend"] == 1000
+    assert e["transfer_general_reserve"] == 100 and e["appropriations_dividend"] == 1100
+    assert e["additions"] == 68763251 - 54012084
+    assert e["changes"] == 68763251 - 54012084 - 1100
+    assert e["ppy"] == {"reserves_closing": -837009210}
+    assert surplus.rollforward_gap() not in (None, 0)     # Skynet's note doesn't add up
+    assert general.rollforward_gap() == 0
+    # HPL: balances only, three year columns
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Notes 1-9"
+    ws["A1"] = "Reserves and Surplus"
+    ws["C2"] = "Figures as at the end of 31/03/2024"; ws["D2"] = "Figures as at the end of 31/03/2023"
+    ws["E2"] = "Figures as at the end of 31/03/2021"
+    for r, (lab, cy, py) in enumerate((("Capital Reserves", 0, 0),
+                                       ("Surplus", 116251984, 116477672)), 3):
+        ws.cell(r, 1, lab); ws.cell(r, 3, cy); ws.cell(r, 4, py); ws.cell(r, 5, 1)
+    ws["B6"] = "Total"; ws["C6"] = 116251984; ws["D6"] = 116477672
+    p = tmp_path / "hpl.xlsx"; wb.save(p)
+    [s] = extract_reserves(str(p))
+    e = s.as_schedule_entry("SurplusMember")
+    assert e["reserves_closing"] == 116251984 and e["changes"] == -225688
+    assert "profit" not in e and e["py"] == {"reserves_closing": 116477672}
 
 
 def test_inventories_note_reconciles_and_drives_schedule(db):
@@ -249,3 +310,99 @@ def test_real_hpl_share_capital_note_is_read():
              if f.startswith("financials_") and f.endswith(".xlsx"))
     sc = extract_share_capital(x)
     assert sc.authorised_value == 110000000 and sc.issued_value == 108585310
+
+
+def _grid(ws, rows):
+    for r, vals in rows.items():
+        for c, v in enumerate(vals, 1):
+            if v not in ("", None):
+                ws.cell(r, c, v)
+
+
+def test_ppe_schedule_layouts_beyond_syeds(tmp_path, db):
+    """Skynet: 'Description' header, COST / DEPRECIATION bands over 'As on
+    1st April 2024' columns, Roman-numbered classes, intangibles below.
+    HPL: 'As at 31 March 2023' / 'Depreciation till 31/03/2023' headers,
+    rate and net columns, numbered classes, a class with no taxonomy member."""
+    import openpyxl
+    from extraction.notes import extract_ppe_schedule
+    from engine.profile import ppe_class_member
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "PPE"
+    _grid(ws, {
+        3: ("Sch No. : F - Property, Plant and Equipment",),
+        5: ("", "COST", "", "", "", "", "", "DEPRECIATION", "", "", "", "NET BLOCK"),
+        6: ("Description", "As on 1st", "Additions", "Deductions", "Acquired", "Revaluations",
+            "As on 31st", "As on 1st", "for the year", "Adjustments", "Upto 31st", "As at 31st", "As at 31st"),
+        7: ("", "April", "during the", "during the", "through", "(Impairments)", "March,",
+            "April", "", "during the", "March,", "March,", "March,"),
+        8: ("", 2024, "year", "year", "business", "", 2025, 2024, "", "year", 2025, 2025, 2024),
+        12: ("I. TANGIBLE ASSETS",),
+        14: ("I) Computer", 18633089, 5645353, 0, 0, 0, 24278442, 16526804, 2332576, 0, 18859380, 5419062, 2106285),
+        16: ("II) Electrical Equipment", 3836622, 1540753, 0, 0, 0, 5377375, 3156629, 415237, 0, 3571867, 1805508, 679992),
+        26: ("II. INTANGIBLE ASSETS",),
+        30: ("I) Computer Software", 2160406, 0, 0, 0, 0, 2160406, 2052386, 0, 0, 2052386, 108020, 108020)})
+    p = tmp_path / "sk.xlsx"; wb.save(p)
+    comp, elec = extract_ppe_schedule(str(p))
+    assert (comp.label, comp.gross_opening, comp.additions, comp.gross_closing) == \
+        ("Computer", 18633089, 5645353, 24278442)
+    assert (comp.accumulated_opening, comp.depreciation, comp.accumulated_closing) == \
+        (16526804, 2332576, 18859380)
+    assert comp.source.cell == "G14"
+    assert ppe_class_member(elec.label, db) == "OtherTangibleAssetsMember"   # as filed
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "10. F A"
+    _grid(ws, {
+        2: ("", "Fixed Assets"),
+        3: ("", "Particulars", "As at 31 March 2023", "Adjustments", "", "Gross Value at the year end 31/03/2024",
+            "Depreciation", "", "", "", "", "", "Net Value as on 31/03/2023", "Net Value as on 31/03/2024"),
+        4: ("", "", "", "Additions", "Deletions", "", "Rate (%)", "Depreciation till  31/03/2023",
+            "Depreciation for the Year 2023-24", "Depreciation on sale", "Adjusted with retained Earnings",
+            "Depreciation up to 31/03/2024"),
+        7: ("", "1.Sanitary & Plumbing", 9742523, 0, 0, 9742523, None, 9742522.63, 0, 0, 0, 9742522.63, 0.37, 0.37),
+        8: ("", "2.Plant & Machinery", 45745641, 0, 0, 45745641, None, 44520685.46, 298381.81, 0, 0,
+            44819067.27, 1224955.54, 926573.73),
+        14: ("", "Total", 55488164, 0, 0, 55488164, None, 54263208.09, 298381.81, 0, 0, 54561589.9),
+        22: ("", "Particulars", "Date Put", "W D V As", "Additions")})
+    p = tmp_path / "hpl.xlsx"; wb.save(p)
+    san, pm = extract_ppe_schedule(str(p))
+    assert (pm.label, pm.gross_opening, pm.gross_closing) == ("Plant & Machinery", 45745641, 45745641)
+    assert (pm.accumulated_opening, pm.depreciation, pm.accumulated_closing) == \
+        (Decimal("44520685.46"), Decimal("298381.81"), Decimal("44819067.27"))
+    assert pm.additions == 0 and pm.disposals == 0
+    assert ppe_class_member(san.label, db) is None
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    assert any(f.code == "NOTE_CLASS_UNMAPPED" and "Sanitary" in f.message
+               for f in out["report"].warnings)
+
+
+def test_shareholders_over_five_percent_are_read_from_the_note(tmp_path):
+    """HPL writes holdings as 81.95 (percent) with family holders under 5%;
+    Skynet as fractions with an unlabelled total and a holder at exactly 5%
+    (not 'more than'). Both: this year's columns only."""
+    import openpyxl
+    from extraction.notes import extract_shareholders
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Notes 1-9"
+    _grid(ws, {
+        19: ("Class Of shres/Name of Shareholders", "", "As at 31 March 2024", "", "", "As at 31 March 2023"),
+        20: ("", "", "No of Shares Held ", "% Share Holding", "", "No of Shares Held ", "% Share Holding"),
+        21: ("Equity Shares with voting rights",),
+        23: ("", "Ramesh S Jannu", 8899005, 81.95404148130166, "", 8899005, 81.95),
+        24: ("", "Rekha R Jannu", 604175, 5.564058342698474, "", 604175, 5.56),
+        25: ("", "Pooja R Jannu", 14800, 0.1362983630106135, "", 14800, 0.14),
+        31: ("", "Total", 10858531, 100, "", 10858531, 100)})
+    p = tmp_path / "hpl.xlsx"; wb.save(p)
+    got = [(h.name, h.shares, h.percentage) for h in extract_shareholders(str(p))]
+    assert got == [("Ramesh S Jannu", 8899005, Decimal("0.8195")),
+                   ("Rekha R Jannu", 604175, Decimal("0.0556"))]
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Notes"
+    _grid(ws, {
+        92: ("3", "Shareholding Pattern"),
+        93: ("", "", "Name of the Share holders", "As at 31st March, 2025", "", "As at 31st March, 2024"),
+        94: ("", "", "", "No. of Shares held", "% Holding ", "No. of Shares held", "% Holding "),
+        95: ("", "", "Mr.Yang Zhijun", 9500000, 0.95, 9500000, 0.95),
+        96: ("", "", "Ms.Qian Yan", 500000, 0.05, 500000, 0.05),
+        97: ("", "", "", 10000000, 1, 10000000, 1)})
+    p = tmp_path / "sk.xlsx"; wb.save(p)
+    [h] = extract_shareholders(str(p))
+    assert (h.name, h.shares, h.percentage, h.source.cell) == \
+        ("Mr.Yang Zhijun", 9500000, Decimal("0.95"), "E95")

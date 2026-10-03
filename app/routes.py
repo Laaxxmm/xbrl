@@ -531,7 +531,9 @@ def disclosures():
             return redirect(url_for("wizard.disclosures", saved=1))
         page = services.disclosure_page(db, services.load_profile(mem), posted=request.form)
         return render_template("step_disclosures.html", step=4, page=page, errors=errors)
-    page = services.disclosure_page(db, services.load_profile(mem))
+    xlsx = _financials_path(cin, fy)
+    prefill = services.workbook_prefill(xlsx, _sheet_config(cin, fy)) if xlsx else {}
+    page = services.disclosure_page(db, services.load_profile(mem), prefill=prefill)
     return render_template("step_disclosures.html", step=4, page=page,
                            saved=request.args.get("saved"))
 

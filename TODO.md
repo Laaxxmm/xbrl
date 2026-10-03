@@ -400,9 +400,19 @@ P2 — format robustness (3 Oct, all built):
       Real find: Skynet's FY 2024-25 cash flow is the sheet "AnnxA".
 - [x] Notes beyond Syeds: indented labels, notes annexed under the chosen
       statement sheets, shared year header above, year-in-description guard.
-- [ ] Notes still open: Skynet-style reserves (revaluation/general reserve
-      components), PPE schedules outside Syeds' layout, auto-reading the
-      shareholders >5% table into Disclosures.
+- [x] Notes beyond Syeds (3 Oct): reserves note read per component, both
+      years + the opening a year earlier (Syeds 19/19, Skynet 19/20 accepted
+      facts; HPL's balances-only note gives closing + the year's change);
+      fixed-assets schedules read by what each column header says (HPL and
+      Skynet now file every class: HPL 27/27, Skynet 46/46 equal); >5%
+      shareholders read from the share-capital note and offered on
+      Disclosures until the CS saves them (all three match the filings).
+      New warnings: NOTE_CLASS_UNMAPPED (HPL 'Sanitary & Plumbing'),
+      NOTE_ROLLFORWARD (Skynet's reserves note is 108,024,169 off).
+- [ ] PPE generator gap (all clients, V5.1-gated): accepted filings also
+      carry ChangesInTangibleAssets, net-level movements, parent+child class
+      duplicates (Plant+Factory, Vehicles+Motor vehicles) and the balance a
+      year before last. Shareholder PY facts likewise.
 Audit re-run #3 fixes (3 Oct): R2-1 derived sub-totals filed, R2-2 near-
 duplicate captions, R2-4 speed, R2-5 value-bound derived totals, old
 caption-only mappings are proposals only, R3-1/2/3 signs (zero rows,

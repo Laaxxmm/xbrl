@@ -855,6 +855,18 @@ def test_undecided_block_follows_its_statements_style(db):
     conv = [L(35, "Purchase of PPE", 100, 50), L(36, "Sale of PPE", 30, 10),
             L(37, "Net cash used in investing", -70, -40)]
     assert presentation_signs(op + conv, op_els + inv_els, db) == {}
+    # never a P&L: Skynet's 'Add/(Less): Deferred tax' block shows effects,
+    # but 'Total expenses' (shown positive, subtracted) is an amount
+    P = lambda r, label, cy, py: LineItem(label, "PL", D(cy), D(py), row=r)
+    pl = [P(17, "Revenue from operations", 14900, 13400),
+          P(27, "Total expenses", 14831, 12865),
+          P(29, "Profit before exceptional items", 69, 535),
+          P(38, "Profit before tax", 69, 570), P(40, "Less: Current tax", 0, 0),
+          P(41, "Add / (Less): Deferred tax", 0, -4), P(50, "Profit for the period", 69, 566)]
+    pl_els = [None, "Expenses", "ProfitBeforePriorPeriodItemsExceptionalItemsExtraordinaryItemsAndTax",
+              "ProfitBeforeTax", None, "DeferredTax", "ProfitLossForPeriod"]
+    flips = presentation_signs(pl, pl_els, db)
+    assert flips.get(5, (None,))[0] == -1 and 1 not in flips
 
 
 def test_sign_unverified_skips_totals_and_flags_paid_or_refund_lines(tmp_path, db):

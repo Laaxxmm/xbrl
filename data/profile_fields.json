@@ -299,6 +299,62 @@
     {
       "label": "surplus",
       "member": "SurplusMember"
+    },
+    {
+      "label": "profit and loss account",
+      "member": "SurplusMember"
+    },
+    {
+      "label": "balance in statement of profit and loss",
+      "member": "SurplusMember"
+    },
+    {
+      "label": "general reserve",
+      "member": "GeneralReserveMember"
+    },
+    {
+      "label": "revaluation reserve",
+      "member": "RevaluationReserveMember"
+    },
+    {
+      "label": "revaluation reserves",
+      "member": "RevaluationReserveMember"
+    },
+    {
+      "label": "capital reserve",
+      "member": "CapitalReservesMember"
+    },
+    {
+      "label": "capital reserves",
+      "member": "CapitalReservesMember"
+    },
+    {
+      "label": "capital redemption reserve",
+      "member": "CapitalRedemptionReservesMember"
+    },
+    {
+      "label": "capital redemption reserves",
+      "member": "CapitalRedemptionReservesMember"
+    },
+    {
+      "label": "securities premium",
+      "member": "SecuritiesPremiumAccountMember"
+    },
+    {
+      "label": "securities premium account",
+      "member": "SecuritiesPremiumAccountMember"
+    },
+    {
+      "label": "securities premium reserve",
+      "member": "SecuritiesPremiumAccountMember"
+    },
+    {
+      "label": "debenture redemption reserve",
+      "member": "DebentureRedemptionReserveMember"
+    },
+    {
+      "label": "other reserves",
+      "member": "OtherReservesMember"
     }
   ],
   "inventory_class_members": [
@@ -331,6 +387,26 @@
     {
       "label": "furniture and fixtures",
       "member": "FurnitureAndFixturesMember"
+    },
+    {
+      "label": "furnitures and fixtures",
+      "member": "FurnitureAndFixturesMember"
+    },
+    {
+      "label": "furniture",
+      "member": "FurnitureAndFixturesMember"
+    },
+    {
+      "label": "office equipments",
+      "member": "OfficeEquipmentMember"
+    },
+    {
+      "label": "electrical equipment",
+      "member": "OtherTangibleAssetsMember"
+    },
+    {
+      "label": "electrical equipments",
+      "member": "OtherTangibleAssetsMember"
     },
     {
       "label": "vehicle",
@@ -434,6 +510,10 @@
         {
           "field": "appropriation_bonus",
           "element": "AppropriationTowardsBonusShares"
+        },
+        {
+          "field": "dividend",
+          "element": "DividendAppropriation"
         }
       ]
     },
@@ -704,6 +784,10 @@
       {
         "field": "percentage",
         "element": "PercentageOfShareholdingInCompany"
+      },
+      {
+        "field": "shares",
+        "element": "NumberOfSharesHeldInCompany"
       }
     ]
   },

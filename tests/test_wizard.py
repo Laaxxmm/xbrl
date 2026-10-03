@@ -694,6 +694,27 @@ def test_review_shows_derivable_totals_and_confirms_them(tmp_path):
     con.close()
 
 
+def test_disclosures_offer_the_workbooks_shareholders_until_saved(tmp_path):
+    """The >5% shareholders are read from the share-capital note and offered
+    on Disclosures — never filed until the CS saves the list."""
+    from app import services
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    html = c.get("/disclosures").get_data(as_text=True)
+    assert "not saved yet" in html and 'value="Syed Hidayath Ulla"' in html
+    mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
+    assert not services.load_profile(mem).get("shareholders")
+    c.post("/disclosures", data={"shareholders-0-name": "Syed Hidayath Ulla",
+                                 "shareholders-0-percentage": "0.5"})
+    assert services.load_profile(mem)["shareholders"][0]["name"] == "Syed Hidayath Ulla"
+    assert "not saved yet" not in c.get("/disclosures").get_data(as_text=True)
+
+
 def test_disclosures_page_saves_answers_and_coverage_shows_gaps(tmp_path):
     """Audit #2 NEW-5: everything beyond the statements had no input screen
     and 'no errors' read as 'complete'. The Disclosures page captures it

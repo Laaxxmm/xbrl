@@ -605,11 +605,14 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
     capital by class) from the profile's schedule lists. Each fact is routed to
     the instant or duration member context per the element's period type, so a
     schedule mixing both (ShareCapital instant + ParValuePerShare duration)
-    lands in the right contexts. Member QNames come from taxonomy.db. Returns
-    (contexts, facts)."""
-    base_for = {"instant": "I_CY", "duration": "D_CY"}
-    period_for = {"instant": ("instant", rp.cy_end),
-                  "duration": ("duration", rp.cy_start, rp.cy_end)}
+    lands in the right contexts. Member QNames come from taxonomy.db. An entry
+    may carry the prior year's figures under "py" and a balance a year
+    earlier still under "ppy" (instant only). Returns (contexts, facts)."""
+    from engine.contexts import base_periods
+    periods = base_periods(rp)
+    years = (("cy", {"instant": "I_CY", "duration": "D_CY"}),
+             ("py", {"instant": "I_PY", "duration": "D_PY"}),
+             ("ppy", {"instant": "I_PPY"}))
     contexts, facts = {}, []
     for s in load_explicit_schedules(fields_path, db):
         axis_q = db.element(s["axis"])["qname"]
@@ -618,20 +621,25 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
             me = db.element(member)
             if me is None:
                 raise LookupError(f"schedule member {member!r} not in taxonomy.db")
-            for m in s["fields"]:
-                e = db.element(m["element"])
-                cid = f"{member}_{base_for[e['period_type']]}"
-                val = entry.get(m["field"])
-                # note figures are full-rupee; the filing rounds money to '000
-                if val is not None and e["data_type"] == "monetaryItemType":
-                    val = _round_thousands(val)
-                f = _fact_for(m, val, db, cid)
-                if f is None:
-                    continue
-                if cid not in contexts:
-                    contexts[cid] = Context(
-                        id=cid, entity_cin=profile.get("cin", ""),
-                        period=period_for[e["period_type"]],
-                        dims=(ExplicitDim(axis=axis_q, member=me["qname"]),))
-                facts.append(f)
+            for year, base_for in years:
+                values = entry if year == "cy" else entry.get(year) or {}
+                for m in s["fields"]:
+                    e = db.element(m["element"])
+                    base = base_for.get(e["period_type"])
+                    val = values.get(m["field"])
+                    if base is None or val is None:
+                        continue
+                    cid = f"{member}_{base}"
+                    # note figures are full-rupee; the filing rounds money to '000
+                    if e["data_type"] == "monetaryItemType":
+                        val = _round_thousands(val)
+                    f = _fact_for(m, val, db, cid)
+                    if f is None:
+                        continue
+                    if cid not in contexts:
+                        contexts[cid] = Context(
+                            id=cid, entity_cin=profile.get("cin", ""),
+                            period=periods[base],
+                            dims=(ExplicitDim(axis=axis_q, member=me["qname"]),))
+                    facts.append(f)
     return list(contexts.values()), facts

@@ -116,6 +116,18 @@ FRIENDLY_ERRORS = {
         "fix": "On Review, pick the version of the element classified as "
                "operating / investing / financing activities, and confirm "
                "the other lines of its total."},
+    "NOTE_CLASS_UNMAPPED": {
+        "what": "A line of a note schedule (a reserve component, an asset "
+                "class) matches no taxonomy member in the binding, so it "
+                "isn't filed.",
+        "fix": "If it carries a real balance, add its caption to the "
+               "member binding in data/profile_fields.json, or ask for it "
+               "to be added."},
+    "NOTE_ROLLFORWARD": {
+        "what": "The note's closing balance isn't its opening balance plus "
+                "the year's movements — the workbook's note doesn't add up.",
+        "fix": "Check the note in the workbook; the filing carries the "
+               "figures as the workbook shows them."},
     "SIGN_NORMALISED": {
         "what": "The workbook shows this line with the sign of its effect (an "
                 "outflow in brackets); MCA files the amount in the taxonomy's "
@@ -728,23 +740,24 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
                 {"label": f"{n.class_label} — authorised capital",
                  "value": str(n.authorised_value), "source": _src(n.source), "member": m},
             ]})
-    n = _try(lambda: extract_reserves(xlsx_path, stmts))
-    if n:
+    rows = []
+    for n in _try(lambda: extract_reserves(xlsx_path, stmts)) or []:
         m = reserve_component_member(n.component_label, db)
+        rows.append({"label": f"{n.component_label} — closing", "value": str(n.closing),
+                     "source": _src(n.source), "member": m})
+        if n.profit is not None:
+            rows.append({"label": f"{n.component_label} — profit for the year",
+                         "value": str(n.profit), "source": _src(n.source), "member": m})
+    if rows:
         sections.append({"title": "Reserves & surplus", "member_axis": "reserve component",
-            "rows": [
-                {"label": f"{n.component_label} — closing", "value": str(n.closing),
-                 "source": _src(n.source), "member": m},
-                {"label": f"{n.component_label} — profit for the year",
-                 "value": str(n.profit), "source": _src(n.source), "member": m},
-            ]})
+                         "rows": rows})
     n = _try(lambda: extract_inventories(xlsx_path, stmts))
     if n:
         m = inventory_class_member(n.component_label, db)
         sections.append({"title": "Inventories", "member_axis": "inventory class",
             "rows": [{"label": n.component_label, "value": str(n.value),
                       "source": _src(n.source), "member": m}]})
-    ppe = _try(lambda: extract_ppe_schedule(xlsx_path)) or []
+    ppe = _try(lambda: extract_ppe_schedule(xlsx_path, stmts)) or []
     if ppe:
         rows = []
         for a in ppe:
@@ -1006,10 +1019,10 @@ def presentation_signs(items, elements, db) -> dict:
     between) — if their PLAIN sum ties to the total and the taxonomy-
     weighted sum doesn't, the workbook shows effects, so lines the taxonomy
     subtracts on the way to that total are flipped. If the weighted sum
-    ties, figures are already in convention. A block too short to decide
-    (its neighbour unfiled) follows the rest of its statement when every
-    decided block there shows effects. Fallback: a subtract-only element
-    shown negative is filed as its amount."""
+    ties, figures are already in convention. A bracketed cash-flow line in
+    a block too short to decide (its neighbour unfiled) follows the rest of
+    the cash flow when every decided block there shows effects. Fallback: a
+    subtract-only element shown negative is filed as its amount."""
     from decimal import Decimal as D
     out, style, open_runs = {}, {}, {}
     for i, li in enumerate(items):
@@ -1055,7 +1068,11 @@ def presentation_signs(items, elements, db) -> dict:
             for k, w in zip(run, ws):
                 open_runs.setdefault(k, (w, li.label.strip()))
     for k, (w, total) in open_runs.items():
-        if k not in out and w == -1 and style.get(items[k].section) == {"effects"}:
+        # cash flows only (a P&L mixes 'Less: expenses' amounts with
+        # 'Add/(Less)' effects — Skynet) and only a bracketed outflow
+        if (k not in out and w == -1 and items[k].section == "CFS"
+                and style.get("CFS") == {"effects"}
+                and any(v is not None and v < 0 for v in (items[k].cy_value, items[k].py_value))):
             out[k] = (-1, f"the rest of this statement shows each line's effect on "
                           f"its total; the taxonomy subtracts it in '{total}', so "
                           f"the amount is filed")
@@ -1113,12 +1130,24 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         if member:
             profile["share_capital_classes"] = [scn.as_schedule_entry(member)]
 
-    # reserves-and-surplus schedule from the note (Surplus component movement)
-    rsv = extract_reserves(xlsx_path, stmts)
-    if rsv is not None:
-        member = reserve_component_member(rsv.component_label, db)
+    # reserves-and-surplus schedule: every component of the note, both years
+    note_issues, rsv_entries = [], []
+    for n in extract_reserves(xlsx_path, stmts):
+        member = reserve_component_member(n.component_label, db)
         if member:
-            profile["reserves_components"] = [rsv.as_schedule_entry(member)]
+            rsv_entries.append(n.as_schedule_entry(member))
+        else:
+            note_issues.append(("NOTE_CLASS_UNMAPPED", f"Reserves note: "
+                                f"'{n.component_label}' matches no reserve component "
+                                f"in the taxonomy binding, so it isn't filed."))
+        for y, year in (("cy", "this year"), ("py", "last year")):
+            gap = n.rollforward_gap(y)
+            if gap is not None and abs(gap) > 1:
+                note_issues.append(("NOTE_ROLLFORWARD", f"Reserves note, "
+                                    f"'{n.component_label}' ({year}): the closing balance "
+                                    f"is {gap:,.0f} off opening + the year's movements."))
+    if rsv_entries:
+        profile["reserves_components"] = rsv_entries
 
     # inventories schedule from the note (stock-in-trade class)
     inv = extract_inventories(xlsx_path, stmts)
@@ -1131,7 +1160,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     from engine.profile import ppe_class_member, ppe_facts, ppe_movement_facts
     from extraction.notes import extract_ppe_schedule
     ppe_classes, ppe_moves = [], []
-    for a in extract_ppe_schedule(xlsx_path):
+    for a in extract_ppe_schedule(xlsx_path, stmts):
         member = ppe_class_member(a.label, db)
         if member:
             ppe_classes.append({"member": member, "gross": a.gross_closing,
@@ -1140,6 +1169,10 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                               "additions": a.additions, "disposals": a.disposals,
                               "accumulated_opening": a.accumulated_opening,
                               "depreciation": a.depreciation})
+        elif a.gross_closing or a.accumulated_closing:
+            note_issues.append(("NOTE_CLASS_UNMAPPED", f"Fixed-assets schedule: "
+                                f"'{a.label}' matches no asset class in the taxonomy "
+                                f"binding, so it isn't filed."))
     if ppe_classes:
         for gen, arg in ((ppe_facts, ppe_classes), (ppe_movement_facts, ppe_moves)):
             gctx, gfacts = gen(arg, db, rp, cin)
@@ -1291,6 +1324,8 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
     report.extend(fidelity_findings(xml, facts))
+    for code, msg in note_issues:
+        report.add(code, Severity.WARNING, msg)
     if last_year_xml:
         try:
             report.extend(prior_year_findings(facts, contexts, rp, last_year_xml))
@@ -1506,16 +1541,37 @@ def _entity_sections(db, cfg, key, mandatory=frozenset()) -> list:
     return out
 
 
-def _section_rows(ent, profile, posted):
+def _section_rows(ent, profile, posted, prefill=None):
+    read_from = None
     if posted is not None:
         rows = [{f["field"]: posted.get(f"{ent['source']}-{i}-{f['field']}", "")
                  for f in ent["fields"]} for i in range(_posted_rows(posted, ent))]
     else:
         rows = list(profile.get(ent["source"], []))
+        if not rows and prefill:              # nothing saved: offer the workbook's
+            rows, read_from = prefill["rows"], prefill["from"]
     rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
     rows.append({})
-    return {**ent, "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]]
-                            for r in rows]}
+    return {**ent, "read_from": read_from,
+            "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]] for r in rows]}
+
+
+def workbook_prefill(xlsx_path, overrides=None) -> dict:
+    """Disclosure lists the workbook itself carries — today the shareholders
+    holding more than 5% (share-capital note) — offered on the Disclosures
+    page until the CS saves the list. {source: {"rows", "from"}}."""
+    from extraction.notes import extract_shareholders
+    try:
+        holders = extract_shareholders(xlsx_path, _statement_sheets(xlsx_path, overrides))
+    except Exception:                          # unreadable: the CS enters them
+        return {}
+    if not holders:
+        return {}
+    src = holders[0].source
+    return {"shareholders": {
+        "rows": [{"name": h.name, "shares": h.shares, "percentage": h.percentage}
+                 for h in holders],
+        "from": f"{src.sheet.strip()}!{src.cell}"}}
 
 
 def _parse_section(form, ent, errors):
@@ -1686,7 +1742,7 @@ def _caro_options(db, axis) -> list:
     return out
 
 
-def disclosure_page(db, profile: dict, posted=None) -> dict:
+def disclosure_page(db, profile: dict, posted=None, prefill=None) -> dict:
     """Everything a filing carries beyond the statements and company details,
     as inputs built from profile_fields.json + the taxonomy (like Company
     details): general disclosures (yes/no, dates, choices, narratives), the
@@ -1721,7 +1777,7 @@ def disclosure_page(db, profile: dict, posted=None) -> dict:
     return {"general": [scalar(m["element"], "disclosures") for m in cfg["disclosures"]],
             "notes": [scalar(m["element"], "note_textblocks") for m in cfg["note_textblocks"]],
             "caro": caro,
-            "sections": [_section_rows(ent, profile, posted)
+            "sections": [_section_rows(ent, profile, posted, (prefill or {}).get(ent["source"]))
                          for ent in _entity_sections(db, cfg, "disclosure_entities")]}
 
 

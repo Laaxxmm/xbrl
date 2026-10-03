@@ -155,64 +155,143 @@ def extract_share_capital(xlsx_path: str, statement_sheets=()) -> Optional[Share
 
 
 # ---------------------------------------------------------------- reserves
+_MOVES = ("profit", "other", "dividend", "transfer_gr", "bonus")
+
+
 @dataclass
 class ReservesNote:
+    """One reserve component (Surplus, General reserve…) of the reserves note:
+    {kind: figure} per year — opening, profit, other (signed effect),
+    dividend / transfer_gr / bonus (appropriated amounts), closing."""
     component_label: str             # e.g. "Surplus in the Statement of Profit and Loss"
-    opening: Optional[Decimal]
-    profit: Optional[Decimal]
-    closing: Optional[Decimal]
+    cy: dict
+    py: dict
     source: SourceRef
 
-    @property
-    def changes(self):
-        if self.closing is None or self.opening is None:
+    opening = property(lambda self: self.cy.get("opening"))
+    profit = property(lambda self: self.cy.get("profit"))
+    closing = property(lambda self: self.cy.get("closing"))
+
+    @staticmethod
+    def _year(y: dict) -> dict:
+        out = {"reserves_closing": y.get("closing")}
+        if any(k in y for k in _MOVES):
+            p, oa, d, t, b = (y.get(k, 0) for k in _MOVES)
+            out.update(profit=y.get("profit"), additions=p + oa, other_additions=oa,
+                       other_appropriations=0, transfer_general_reserve=t,
+                       dividend=d or None, appropriations_dividend=d + t,
+                       appropriation_bonus=b, changes=p + oa - d - t - b)
+        elif y.get("closing") is not None and y.get("opening") is not None:
+            out["changes"] = y["closing"] - y["opening"]     # balances only (HPL)
+        return out
+
+    def rollforward_gap(self, year="cy"):
+        """closing - (opening + the year's movements), when the note shows
+        all three; None otherwise. Non-zero = the note doesn't add up."""
+        y = getattr(self, year)
+        e = self._year(y)
+        if y.get("opening") is None or y.get("closing") is None or "additions" not in e:
             return None
-        return self.closing - self.opening
+        return y["closing"] - y["opening"] - e["changes"]
 
     def as_schedule_entry(self, member: str) -> dict:
-        return {
-            "member": member,
-            "reserves_closing": self.closing,
-            "profit": self.profit,
-            "additions": self.profit,            # additions to surplus = profit
-            "changes": self.changes,
-            "other_additions": 0, "other_appropriations": 0,
-            "transfer_general_reserve": 0, "appropriations_dividend": 0,
-            "appropriation_bonus": 0,
-        }
+        entry = {"member": member, **self._year(self.cy), "py": self._year(self.py)}
+        if self.py.get("opening") is not None:              # balance a year earlier
+            entry["ppy"] = {"reserves_closing": self.py["opening"]}
+        return entry
 
 
-def _extract_reserves_from_sheet(ws, start=1) -> Optional[ReservesNote]:
+def _reserve_kind(text: str, transfer_ctx: bool):
+    """What a reserves-note row is: a movement kind, 'transfer_heading',
+    or None (a component heading)."""
+    if any(w in text for w in ("opening", "as per last balance sheet", "beginning",
+                               "brought forward")):
+        return "opening"
+    if any(w in text for w in ("closing", "balance at the end", "carried forward")):
+        return "closing"
+    if ("profit" in text or "loss" in text) and ("year" in text or "period" in text) \
+            and "transferred from" not in text:
+        return "profit"
+    if "dividend" in text:
+        return "dividend"
+    if "bonus" in text:
+        return "bonus"
+    if "general reserve" in text and (transfer_ctx or ("transfer" in text and "from" not in text)):
+        return "transfer_gr"
+    if re.fullmatch(r"(transferred|transfer) to", text):
+        return "transfer_heading"
+    if transfer_ctx or text.split()[0] in ("add", "less", "transferred", "transfer"):
+        return "other"
+    return None
+
+
+def _extract_reserves_from_sheet(ws, start=1) -> Optional[list]:
+    """Every reserve component of the note, both years. Reads three layouts:
+    one Surplus block closed by its Total (Syeds); a block per component
+    with opening / profit / transfers / closing rows (Skynet); a list of
+    components with their balances (HPL)."""
     note_row, note_col = _find_title(ws, "reserves and surplus", start)
     if note_row is None:
         return None
-    cy_col, _ = _note_value_columns(ws, note_row)
+    cy_col, py_col = _note_value_columns(ws, note_row)
     if cy_col is None:
         return None
-
-    component = opening = profit = closing = None
-    src = None
-    for r in range(note_row, min(note_row + 15, ws.max_row) + 1):
+    comps, cur, transfer_ctx = [], None, False
+    for r in range(note_row + 1, min(note_row + 60, ws.max_row) + 1):
         raw, text = _row_text(ws, r, note_col)
-        if component is None and r > note_row and "surplus" in text \
-                and text != "reserves and surplus":
-            component = raw
-        if opening is None and "opening" in text:
-            opening, _ = _value_near(ws, r, cy_col, lookahead=1)
-        if profit is None and "profit" in text and "year" in text:
-            profit, _ = _value_near(ws, r, cy_col, lookahead=1)
-        if closing is None and text == "total":
-            closing, src = _value_near(ws, r, cy_col, lookahead=1)
-    if closing is None and profit is None:
-        return None
-    return ReservesNote(
-        component_label=component or "Surplus in the Statement of Profit and Loss",
-        opening=opening, profit=profit, closing=closing, source=src)
+        if not text:
+            continue
+        if text == "particulars" or re.match(r"(note|sch)\b", text):
+            if comps:
+                break                        # the next note's header
+            continue
+        vals = {"cy": parse_decimal(ws.cell(r, cy_col).value),
+                "py": parse_decimal(ws.cell(r, py_col).value) if py_col else None}
+        src = SourceRef(document=None, sheet=ws.title,
+                        cell=f"{get_column_letter(cy_col)}{r}")
+        if text.startswith("total"):         # one block: its total is its closing
+            if len(comps) == 1 and "closing" not in cur["cy"]:
+                for y in ("cy", "py"):
+                    if vals[y] is not None:
+                        cur[y]["closing"] = vals[y]
+                cur["src"] = src
+            break
+        kind = _reserve_kind(text, transfer_ctx)
+        if kind == "transfer_heading":
+            transfer_ctx = True
+            continue
+        if kind is None:                     # a component heading (+ balance, HPL)
+            cur = {"label": raw.strip().rstrip(":").strip(), "cy": {}, "py": {}, "src": None}
+            comps.append(cur)
+            transfer_ctx = False
+            kind = "closing"
+        if cur is None:
+            continue
+        for y, v in vals.items():
+            if v is None:
+                continue
+            if kind == "other" and (transfer_ctx or text.startswith("less")):
+                v = -abs(v)                  # transferred out / less: reduces it
+            elif kind in ("dividend", "transfer_gr", "bonus"):
+                v = abs(v)                   # appropriated amounts
+            cur[y][kind] = cur[y].get(kind, 0) + v if kind in _MOVES else v
+        if kind == "closing" and any(v is not None for v in vals.values()):
+            cur["src"] = src
+            transfer_ctx = False
+    out = []
+    for c in comps:
+        if not any(c["cy"].values()) and not any(c["py"].values()):
+            continue                         # an empty component (no reserve)
+        if "opening" not in c["cy"] and "closing" in c["py"]:
+            c["cy"]["opening"] = c["py"]["closing"]
+        out.append(ReservesNote(c["label"], c["cy"], c["py"], c["src"]))
+    return out or None
 
 
-def extract_reserves(xlsx_path: str, statement_sheets=()) -> Optional[ReservesNote]:
-    """Find and read the reserves-and-surplus note from any sheet."""
-    return _scan(xlsx_path, _extract_reserves_from_sheet, statement_sheets)
+def extract_reserves(xlsx_path: str, statement_sheets=()) -> list:
+    """Every reserve component of the reserves-and-surplus note, from any
+    sheet ([] when there is none)."""
+    return _scan(xlsx_path, _extract_reserves_from_sheet, statement_sheets) or []
 
 
 # ---------------------------------------------------------------- inventories
@@ -269,85 +348,227 @@ class PPEAssetClass:
     depreciation: Optional[Decimal] = None
 
 
-def _ppe_columns(ws, header_top, header_bot):
-    """Locate the columns of the PPE movement grid by their header phrases
-    (concatenated across the banded header rows). Returns a dict of column
-    indices; gross-closing and accumulated-closing are required, the rest of
-    the movement (opening / additions / disposals / depreciation) is optional."""
-    cols = {}
-    phrases = [("gross_close", "balances as on 31"), ("gross_open", "balances as on 01"),
-               ("additions", "additions during"), ("disposals", "deletions during"),
-               ("acc_close", "upto 31"), ("acc_open", "upto 01"),
-               ("depreciation", "for the y")]
-    for c in range(1, ws.max_column + 1):
-        text = normalize_label(" ".join(
-            str(ws.cell(r, c).value) for r in range(header_top, header_bot + 1)
-            if ws.cell(r, c).value not in (None, "")))
-        for key, phrase in phrases:
-            if key not in cols and phrase in text:
-                cols[key] = c
-    return cols
+_YEAR_WORD = re.compile(r"\b((?:19|20)\d{2})\b")
+_LABEL_HEADS = ("particulars", "description", "assets", "asset", "name of asset",
+                "name of the asset", "class of assets", "nature of assets")
+_ENUM = re.compile(r"^\s*\(?(?:[ivxlc]+|\d+|[a-z])\s*[).]\s*", re.I)
 
 
-def extract_ppe_schedule(xlsx_path: str) -> list:
-    """Asset-class rows of the PPE/fixed-assets movement note: closing gross
-    block and closing accumulated depreciation per class, with source cells.
-    Net is derived (gross - accumulated) at generation so it ties at '000."""
-    import os
-    from extraction.excel import _SECTION_ALIASES
-    primary = {normalize_label(a) for al in _SECTION_ALIASES.values() for a in al}
-    wb = open_book(xlsx_path)
-    try:
-        for ws in wb.worksheets:
-            if normalize_label(ws.title) in primary:
-                continue
-            # header band: the row with 'Particulars', through ~4 rows
-            hr = None
-            for r in range(1, min(15, ws.max_row) + 1):
-                for c in range(1, min(ws.max_column, 4) + 1):
-                    v = ws.cell(r, c).value
-                    if isinstance(v, str) and normalize_label(v) == "particulars":
-                        hr = r
-                        break
-                if hr:
-                    break
-            if hr is None:
-                continue
-            cols = _ppe_columns(ws, hr, hr + 4)
-            label_col = next((c for c in range(1, 5)
-                              if normalize_label(
-                                  ws.cell(hr, c).value if isinstance(ws.cell(hr, c).value, str) else "")
-                              == "particulars"), None)
-            if not (cols.get("gross_close") and cols.get("acc_close") and label_col):
-                continue
-            rows = []
-            for r in range(hr + 1, min(hr + 40, ws.max_row) + 1):
-                raw = ws.cell(r, label_col).value
-                text = normalize_label(raw if isinstance(raw, str) else "")
-                if text == "total":
-                    break
-                if not text or text in ("particulars", "rs"):
-                    continue
-                def _col(key):
-                    c = cols.get(key)
-                    return parse_decimal(ws.cell(r, c).value) if c else None
-                gross = _col("gross_close")
-                if gross is None:
-                    continue
-                rows.append(PPEAssetClass(
-                    label=raw.strip(), gross_closing=gross,
-                    accumulated_closing=_col("acc_close") or Decimal(0),
-                    gross_opening=_col("gross_open"), additions=_col("additions"),
-                    disposals=_col("disposals"),
-                    accumulated_opening=_col("acc_open"),
-                    depreciation=_col("depreciation"),
-                    source=SourceRef(os.path.basename(xlsx_path), ws.title,
-                                     f"{get_column_letter(cols['gross_close'])}{r}")))
+def _header_text(v) -> str:
+    """Header cell as text; a year typed as a number (2024) counts."""
+    if isinstance(v, str):
+        return normalize_label(v)
+    if hasattr(v, "year"):                       # a real date cell
+        return str(v.year)
+    if isinstance(v, int) and 1990 <= v <= 2100:
+        return str(v)
+    return ""
+
+
+def _ppe_role(own: str, band: str):
+    """(kind, role) of a schedule column from its own header text, the band
+    over it (COST / DEPRECIATION / NET BLOCK) breaking ties: kind 'gross' or
+    'acc'; role additions / disposals / depreciation / ('balance', key) — or
+    None for a column the filing doesn't take (net, rates, adjustments)."""
+    has = lambda t, *ws: any(w in t for w in ws)
+    if re.search(r"\bnet\b", own):
+        return None
+    if has(own, "deprec", "amorti", "upto", "up to", "till"):
+        kind = "acc"
+    elif has(own, "gross", "cost"):
+        kind = "gross"
+    elif re.search(r"\bnet\b", band):
+        return None
+    else:
+        kind = "acc" if has(band, "deprec", "amorti") else "gross"
+    if has(own, "rate", "useful", "life", "method"):
+        return None
+    if "addition" in own:
+        return kind, "additions" if kind == "gross" else "depreciation"
+    if has(own, "deletion", "deduction", "disposal", "sale", "sold", "discard",
+           "withdraw", "written off"):
+        return kind, "disposals" if kind == "gross" else None
+    if has(own, "adjust", "revaluation", "impairment", "business combination",
+           "acquired", "transfer", "reclass", "retained"):
+        return None
+    if kind == "acc" and has(own, "for the year", "for the period", "charge",
+                             "during the year", "provided"):
+        return kind, "depreciation"
+    years = [int(y) for y in _YEAR_WORD.findall(own)]
+    if years:
+        return kind, ("balance", max(years))
+    if has(own, "opening", "beginning"):
+        return kind, ("balance", float("-inf"))
+    if has(own, "closing", "end of"):
+        return kind, ("balance", float("inf"))
+    return None
+
+
+def _extract_ppe_from_sheet(ws, start=1) -> Optional[list]:
+    """The fixed-assets schedule on a sheet, found by its header (a column of
+    additions and a depreciation band), each column read by what its own
+    header says — 'Balances as on 31/03/2025' (Syeds), 'As on 1st April
+    2024' under COST (Skynet), 'Depreciation till 31/03/2023' (HPL). Classes
+    run to the Total (intangible assets and CWIP are other schedules)."""
+    ncol = min(ws.max_column, 30)
+    texts = lambda r: [(c, _header_text(ws.cell(r, c).value)) for c in range(1, ncol + 1)]
+    for add_row in range(start, min(start + 200, ws.max_row) + 1):
+        if any("addition" in t for _, t in texts(add_row)):
+            rows = _ppe_grid(ws, start, add_row, ncol, texts)
             if rows:
                 return rows
-    finally:
-        wb.close()
-    return []
+    return None
+
+
+def _ppe_grid(ws, start, add_row, ncol, texts):
+    band_words = ("gross", "cost", "deprec", "block", *_LABEL_HEADS)
+    hr = add_row
+    for r in range(add_row - 1, max(start, add_row - 3) - 1, -1):
+        if any(any(w in t for w in band_words) for _, t in texts(r)):
+            hr = r
+    if not any("deprec" in t for r in range(hr, add_row + 3) for _, t in texts(r)):
+        return None
+    label_col = next((c for r in range(hr, add_row + 3) for c, t in texts(r)
+                      if t in _LABEL_HEADS), None)
+    if label_col is None:
+        return None
+
+    def is_data(r):
+        lab = ws.cell(r, label_col).value
+        return isinstance(lab, str) and lab.strip() and sum(
+            parse_decimal(ws.cell(r, c).value) is not None
+            for c in range(label_col + 1, ncol + 1)) >= 2
+    first = next((r for r in range(add_row + 1, min(add_row + 15, ws.max_row) + 1)
+                  if is_data(r)), None)
+    if first is None:
+        return None
+    cols, balances = {}, {"gross": [], "acc": []}
+    for c in range(label_col + 1, ncol + 1):
+        own = " ".join(t for t in (_header_text(ws.cell(r, c).value)
+                                   for r in range(hr, first)) if t)
+        if not own:
+            continue
+        band = []
+        for r in range(hr, first):                # the band cell over this column
+            for cc in range(c, label_col, -1):
+                t = _header_text(ws.cell(r, cc).value)
+                if t:
+                    band.append(t)
+                    break
+        role = _ppe_role(own, " ".join(band))
+        if role is None or role[1] is None:
+            continue
+        kind, what = role
+        if isinstance(what, tuple):
+            balances[kind].append((what[1], c))
+        else:
+            cols.setdefault(what, c)
+    for kind in ("gross", "acc"):
+        b = sorted(balances[kind])
+        if b:
+            cols[f"{kind}_close"] = b[-1][1]
+            if len(b) > 1:
+                cols[f"{kind}_open"] = b[0][1]
+    if not (cols.get("gross_close") and cols.get("acc_close")):
+        return None
+    rows = []
+    for r in range(first, min(first + 60, ws.max_row) + 1):
+        raw = ws.cell(r, label_col).value
+        text = normalize_label(raw if isinstance(raw, str) else "")
+        if text.startswith("total") or "intangible" in text or "capital work" in text:
+            break
+        if not text:
+            continue
+        get = lambda key: parse_decimal(ws.cell(r, cols[key]).value) if key in cols else None
+        gross = get("gross_close")
+        if gross is None:
+            continue
+        rows.append(PPEAssetClass(
+            label=_ENUM.sub("", raw).strip(), gross_closing=gross,
+            accumulated_closing=get("acc_close") or Decimal(0),
+            gross_opening=get("gross_open"), additions=get("additions"),
+            disposals=get("disposals"), accumulated_opening=get("acc_open"),
+            depreciation=get("depreciation"),
+            source=SourceRef(None, ws.title, f"{get_column_letter(cols['gross_close'])}{r}")))
+    return rows or None
+
+
+def extract_ppe_schedule(xlsx_path: str, statement_sheets=()) -> list:
+    """Asset-class rows of the PPE/fixed-assets movement note: closing gross
+    block and closing accumulated depreciation per class (plus the movement
+    columns the schedule has), with source cells. Net is derived (gross -
+    accumulated) at generation so it ties at '000."""
+    return _scan(xlsx_path, _extract_ppe_from_sheet, statement_sheets) or []
+
+
+# ---------------------------------------------------------------- shareholders
+_HOLDERS_TITLE = re.compile(r"name of (the )?share ?holders?|share ?holders? holding more than"
+                            r"|shareholding pattern|(details|particulars) of share ?holders")
+
+
+@dataclass
+class Shareholder:
+    name: str
+    shares: Optional[Decimal]
+    percentage: Decimal              # a fraction of the company: 0.8195
+    source: SourceRef                # the holding-% cell
+
+
+def _extract_holders_from_sheet(ws, start=1) -> Optional[list]:
+    """Shareholders holding more than 5% (Schedule III), this year's
+    columns: the table under 'Name of Shareholders' / 'Shareholding pattern'
+    / 'Particulars of shareholders holding more than 5%'. Percentages
+    written as 81.95 are read as the fraction 0.8195."""
+    ncol = min(ws.max_column, 20)
+    for t in range(start, ws.max_row + 1):
+        hit = next((c for c in range(1, ncol + 1) if isinstance(ws.cell(t, c).value, str)
+                    and _HOLDERS_TITLE.search(normalize_label(ws.cell(t, c).value))), None)
+        if hit is None:
+            continue
+        pct, shares = {}, {}                      # year -> column
+        for r in range(t, t + 5):
+            for c in range(hit + 1, ncol + 1):
+                v = ws.cell(r, c).value
+                if not isinstance(v, str):
+                    continue
+                low = v.lower()
+                years = []
+                for rr in range(t, r + 1):        # the column's dated header
+                    for cc in range(c, hit, -1):
+                        h = ws.cell(rr, cc).value
+                        if isinstance(h, str) and _YEAR_WORD.search(h):
+                            years += [int(y) for y in _YEAR_WORD.findall(h)]
+                            break
+                y = max(years) if years else 0
+                if "%" in low or "percent" in low or low.strip().endswith("holding"):
+                    pct.setdefault(y, c)
+                elif "shares" in low and ("no" in low or "number" in low or "held" in low):
+                    shares.setdefault(y, c)
+        if not pct:
+            continue
+        year = max(pct)
+        pc, sc = pct[year], shares.get(year)
+        rows = []
+        for r in range(t + 1, min(t + 40, ws.max_row) + 1):
+            raw, text = _row_text(ws, r, hit)
+            p = parse_decimal(ws.cell(r, pc).value)
+            if text.startswith("total") or (p is not None and not text):
+                break                             # the total (labelled or not)
+            if p is None or not text:
+                continue                          # header / share-class heading
+            rows.append([raw.strip(), parse_decimal(ws.cell(r, sc).value) if sc else None,
+                         p, SourceRef(None, ws.title, f"{get_column_letter(pc)}{r}")])
+        scale = 100 if rows and max(p for _, _, p, _ in rows) > 1 else 1
+        holders = [Shareholder(n, s, (p / scale).quantize(Decimal("0.0001")), src)
+                   for n, s, p, src in rows if p / scale > Decimal("0.05")]
+        if holders:
+            return holders
+    return None
+
+
+def extract_shareholders(xlsx_path: str, statement_sheets=()) -> list:
+    """Shareholders holding more than 5%, from the share-capital note."""
+    return _scan(xlsx_path, _extract_holders_from_sheet, statement_sheets) or []
 
 
 # ---------------------------------------------------------------- generic note lines
@@ -450,10 +671,11 @@ def _scan(xlsx_path, extractor, statement_sheets=()):
                 start = _below_statement(ws)
             note = extractor(ws, start)
             if note is not None:
-                if note.source:
-                    note.source = SourceRef(
-                        document=os.path.basename(xlsx_path),
-                        sheet=note.source.sheet, cell=note.source.cell)
+                for n in note if isinstance(note, list) else [note]:
+                    if getattr(n, "source", None):
+                        n.source = SourceRef(
+                            document=os.path.basename(xlsx_path),
+                            sheet=n.source.sheet, cell=n.source.cell)
                 return note
     finally:
         wb.close()
