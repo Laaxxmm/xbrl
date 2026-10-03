@@ -620,10 +620,10 @@ def test_incomplete_extraction_blocks_generation(tmp_path, db):
     from app.services import generate_from_confirmed
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Balance Sheet"
     for c, h in enumerate(("Particulars", "31.03.2025", "31.03.2024", None,
-                           "Particulars", "31.03.2025", "31.03.2024"), 1):
-        ws.cell(1, c, h)
+                           None, "31.03.2025", "31.03.2024"), 1):
+        ws.cell(1, c, h)                     # a right block with no labels at all
     ws["A2"] = "Share capital"; ws["B2"] = 100000; ws["C2"] = 100000
-    ws["E2"] = "Fixed assets"; ws["F2"] = 100000; ws["G2"] = 100000
+    ws["F2"] = 100000; ws["G2"] = 100000
     p = tmp_path / "t.xlsx"; wb.save(p)
     mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
     out = generate_from_confirmed(str(p), FY, CIN, mem, db)

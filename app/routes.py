@@ -303,7 +303,8 @@ def _needs_sheet_picker(xlsx, fy) -> bool:
         return False
     fy_end = int(fy[:4]) + 1
     every = [c for v in cands.values() for c in v]
-    return (any(len(v) > 1 for v in cands.values())
+    return (not cands["BS"] or not cands["PL"]        # can't tell: let the CS pick
+            or any(len(v) > 1 for v in cands.values())
             or any(c["suggested"] != 1 for c in every)
             or any(c["years"] and fy_end not in c["years"] for c in every))
 
@@ -317,19 +318,20 @@ def sheets():
     if not xlsx:
         return redirect(url_for("wizard.upload"))
     cands = services.section_sheet_candidates(xlsx)
+    from extraction.grid import open_book
+    all_sheets = open_book(xlsx).sheetnames
     if request.method == "POST":
         config, errors = {}, []
         for sec in _SECTIONS:
-            titles = {c["sheet"] for c in cands[sec]}
             sheet = request.form.get("sheet_" + sec) or None
-            if sheet not in titles:            # only sheets that exist, ever
+            if sheet not in all_sheets:        # only sheets that exist, ever
                 sheet = None
             years = next((c["years"] for c in cands[sec] if c["sheet"] == sheet), [])
             if sheet and years and int(fy[:4]) + 1 not in years:
                 errors.append(f"“{sheet}” is dated {'/'.join(map(str, years))}, not this "
                               f"filing's year (FY {fy}) — its figures would be filed as "
                               f"this year's. Upload this year's workbook.")
-            if sheet is None and sec != "CFS" and titles:
+            if sheet is None and sec != "CFS":
                 errors.append(f"Choose which sheet is the "
                               f"{services.SECTION_TITLE[sec]}.")
             try:
@@ -344,7 +346,7 @@ def sheets():
                                    candidates=cands, scales=_SCALE_CHOICES,
                                    titles=services.SECTION_TITLE,
                                    sections=_SECTIONS, config=config,
-                                   fy_end=int(fy[:4]) + 1)
+                                   fy_end=int(fy[:4]) + 1, all_sheets=all_sheets)
         with open(os.path.join(_filing_dir(cin, fy), "sheet_config.json"), "w") as fh:
             json.dump(config, fh)
         return redirect(url_for("wizard.process"))
@@ -363,7 +365,8 @@ def sheets():
             "scale": (best or {}).get("suggested") or 1}
     return render_template("step_sheets.html", step=3, candidates=cands,
                            scales=_SCALE_CHOICES, titles=services.SECTION_TITLE,
-                           sections=_SECTIONS, config=config, fy_end=fy_end)
+                           sections=_SECTIONS, config=config, fy_end=fy_end,
+                           all_sheets=all_sheets)
 
 
 # ---- Step 3: auto-process ---------------------------------------------

@@ -319,7 +319,10 @@ def test_real_skynet_workbook_matches_its_accepted_filing():
     cands = section_sheet_candidates(xlsx)
     pick = {sec: next(c for c in cands[sec] if 2025 in c["years"]) for sec in ("BS", "PL")}
     assert all(c["suggested"] == 1 for c in pick.values())
-    assert not any(2025 in c["years"] for c in cands["CFS"])   # only a FY22-23 CFS
+    # the FY 2024-25 cash flow is the sheet named "AnnxA" — found by its
+    # headings (14 of its 20 figures equal the accepted filing's cash flow)
+    cfs = [c for c in cands["CFS"] if 2025 in c["years"]]
+    assert [(c["sheet"], c["detected"]) for c in cfs] == [("AnnxA", "contents")]
     res = extract_statements(xlsx, {**{sec: {"sheet": c["sheet"], "scale": c["suggested"]}
                                        for sec, c in pick.items()},
                                     "CFS": {"sheet": None, "scale": 1}})
@@ -470,19 +473,28 @@ def _t_format_bs(tmp_path):
     return str(p)
 
 
-def test_side_by_side_balance_sheet_is_never_reported_complete(tmp_path):
-    """The comparative is the newest OLDER year — a second '2025' column is
-    another block, not the prior year — and that block's figures count as
-    missed (they used to be ignored as 'older comparatives': silent loss of
-    the whole assets side)."""
+def test_side_by_side_balance_sheet_is_read_both_sides(tmp_path):
+    """Old Schedule VI 'T' balance sheet: the comparative is the newest OLDER
+    year (a second '2025' column is another block), and the right block —
+    its own labels and year columns — is read as more balance-sheet lines.
+    If a right block has no labels to read, its figures count as missed:
+    never a silent 'complete'."""
+    import openpyxl
     from extraction.tieout import tieout_report
     p = _t_format_bs(tmp_path)
-    sc = extract_statements(p).find("BS", "share capital")
+    res = extract_statements(p)
+    sc = res.find("BS", "share capital")
     assert sc.cy_source.cell == "B2" and sc.py_source.cell == "C2"
+    fa = res.find("BS", "fixed assets")
+    assert fa.cy_value == 150000 and fa.cy_source.cell == "F2" and fa.py_source.cell == "G2"
+    assert tieout_report(p)["complete"]
+    wb = openpyxl.load_workbook(p); ws = wb.active
+    for r in range(1, 4):
+        ws.cell(r, 5).value = None                     # right block: no heading, no labels
+    wb.save(p)
     rep = tieout_report(p)
     assert not rep["complete"]
-    missed = {m["cell"] for m in rep["sheets"][0]["missed"]}
-    assert {"F2", "G2", "F3", "G3"} <= missed
+    assert {"F2", "G2"} <= {m["cell"] for m in rep["sheets"][0]["missed"]}
 
 
 def test_formulas_without_saved_results_are_not_read_as_empty(tmp_path):
@@ -498,3 +510,73 @@ def test_formulas_without_saved_results_are_not_read_as_empty(tmp_path):
     rep = tieout_report(str(p))
     assert not rep["complete"]
     assert {"B2", "C2", "B3", "C3"} <= set(rep["sheets"][0]["uncached"])
+
+
+# -------------------------------------- statements found by their contents
+def _statements_wb(tmp_path, name, layout):
+    """BS / PL / CFS blocks, laid out as {sheet title: [blocks]} with
+    optional rows above each header (layout[title] = (pad, [sections]))."""
+    import openpyxl
+    blocks = {
+        "BS": [("EQUITY AND LIABILITIES", None, None), ("Share capital", 100, 90),
+               ("Trade payables", 50, 40), ("TOTAL", 150, 130), ("ASSETS", None, None),
+               ("Inventories", 70, 60), ("Cash and cash equivalents", 80, 70),
+               ("TOTAL", 150, 130)],
+        "PL": [("Revenue from operations", 500, 400), ("Total expenses", 450, 380),
+               ("Profit before tax", 50, 20), ("Profit for the period", 40, 15)],
+        "CFS": [("Cash flows from operating activities", None, None), ("Net cash from operating", 30, 10),
+                ("Cash flows from investing activities", None, None), ("Purchase of assets", -20, -5),
+                ("Net increase in cash", 10, 5)]}
+    wb = openpyxl.Workbook(); wb.remove(wb.active)
+    for title, (pad, secs) in layout.items():
+        ws = wb.create_sheet(title); r = 1
+        for sec in secs:
+            for k in range(pad):
+                ws.cell(r, 1, f"Company line {k}"); r += 1
+            ws.cell(r, 1, "Particulars"); ws.cell(r, 2, "31 March 2025"); ws.cell(r, 3, "31 March 2024")
+            r += 1
+            for label, cy, py in blocks[sec]:
+                ws.cell(r, 1, label)
+                if cy is not None:
+                    ws.cell(r, 2, cy); ws.cell(r, 3, py)
+                r += 1
+            r += 2
+    p = tmp_path / name; wb.save(p)
+    return str(p)
+
+
+def test_statements_on_unnamed_sheets_are_found_by_their_headings(tmp_path):
+    from extraction.excel import section_sheet_candidates
+    p = _statements_wb(tmp_path, "names.xlsx", {"Sheet1": (0, ["BS"]), "Sheet2": (0, ["PL"]),
+                                                "Sheet3": (0, ["CFS"])})
+    res = extract_statements(p)
+    assert res.meta["sections"] == {"BS": "Sheet1", "PL": "Sheet2", "CFS": "Sheet3"}
+    assert res.find("PL", "revenue from operations").cy_value == 500
+    c = section_sheet_candidates(p)
+    assert c["BS"][0]["sheet"] == "Sheet1" and c["BS"][0]["detected"] == "contents"
+
+
+def test_header_below_a_long_address_block_is_found(tmp_path):
+    p = _statements_wb(tmp_path, "deep.xlsx", {"Balance Sheet": (25, ["BS"])})
+    assert extract_statements(p).find("BS", "share capital").cy_value == 100
+
+
+def test_one_sheet_holding_all_three_statements(tmp_path):
+    from extraction.tieout import tieout_report
+    p = _statements_wb(tmp_path, "all.xlsx", {"Financial Statements": (2, ["BS", "PL", "CFS"])})
+    res = extract_statements(p)
+    assert set(res.meta["sections"]) == {"BS", "PL", "CFS"}
+    assert res.find("BS", "share capital").cy_value == 100
+    assert res.find("PL", "profit before tax").cy_value == 50
+    assert res.find("CFS", "purchase of assets").cy_value == -20
+    assert "revenue from operations" not in {li.norm_label for li in res.line_items
+                                             if li.section == "BS"}
+    rep = tieout_report(p)
+    assert rep["complete"] and not rep["missing_sections"]
+
+
+def test_any_sheet_can_be_assigned_to_a_statement(tmp_path):
+    """The CS's pick wins whatever the sheet is called."""
+    p = _statements_wb(tmp_path, "odd.xlsx", {"FS-2025 final": (0, ["BS"])})
+    res = extract_statements(p, {"BS": {"sheet": "FS-2025 final", "scale": 1}})
+    assert res.meta["sections"] == {"BS": "FS-2025 final"}

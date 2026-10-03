@@ -129,7 +129,8 @@ def tieout_report(xlsx_path: str, overrides=None) -> dict:
             ws = by_title.get(title)
             if ws is None:
                 continue
-            header_row, label_col = _find_header_row(ws)
+            header_row, label_col = (result.meta.get("headers", {}).get(section)
+                                     or _find_header_row(ws))   # its block's header
             if header_row is None:
                 continue
             rep = _scan_sheet(ws, section, captured, header_row, label_col)

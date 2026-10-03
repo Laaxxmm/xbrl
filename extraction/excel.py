@@ -38,8 +38,57 @@ _HEADER_LABELS = {"particulars", "particular", "description", "descriptions",
 _CY_WORDS = ("current year", "current period", "this year", "as at current")
 _PY_WORDS = ("previous year", "prior year", "preceding year", "last year",
              "comparative")
-_HEADER_SCAN_ROWS = 15
+_HEADER_SCAN_ROWS = 40          # long company-address blocks sit above it
 _MIN_NUMERIC_FOR_VALUE_COL = 3      # numeric cells needed to treat a col as values
+
+
+# what each statement's own headings say, for sheets whose NAME doesn't
+# ("Sheet1", "B-S 31.03.2025"): every group needs one phrase present
+_CONTENT_SIGNS = {
+    "BS": (("equity and liabilities", "sources of funds", "liabilities"),
+           ("assets", "application of funds")),
+    "PL": (("profit before tax", "profit before taxation", "profit loss before tax"),
+           ("revenue from operations", "total income", "total revenue", "total expenses")),
+    "CFS": (("operating activities",), ("investing activities", "financing activities")),
+}
+_EXACT_HEADING = {"BS"}      # BS phrases must BE a heading row, not inside a line
+
+
+def content_section(ws, start=1, end=None):
+    """The statement a block of a sheet is, judged by its own headings —
+    or None. BS needs heading rows 'Equity and liabilities' + 'Assets'; P&L
+    'profit before tax' + a revenue/expenses line; cash flow operating +
+    investing/financing activities."""
+    end = min(end or ws.max_row, ws.max_row)
+    texts = set()
+    for r in range(start, end + 1):
+        for c in range(1, min(ws.max_column, 10) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and v.strip():
+                texts.add(normalize_label(v))
+    hits = []
+    for sec, groups in _CONTENT_SIGNS.items():
+        def found(phrase):
+            return phrase in texts if sec in _EXACT_HEADING else any(
+                phrase in t for t in texts)
+        if all(any(found(ph) for ph in g) for g in groups):
+            hits.append(sec)
+    return hits[0] if len(hits) == 1 else None
+
+
+def sheet_blocks(ws) -> list:
+    """[(header_row, label_col, statement or None)] — a sheet split at each
+    header row, every block judged by its own headings (title rows above its
+    header included). One sheet can hold all three statements."""
+    out, start = [], 1
+    while start <= ws.max_row:
+        hr, lc = _find_header_row(ws, start)
+        if hr is None:
+            break
+        end = _statement_end(ws, hr)
+        out.append((hr, lc, content_section(ws, start, end)))
+        start = end + 1
+    return out
 
 
 def _section_for_sheet(title: str) -> str:
@@ -67,17 +116,18 @@ def _amount_header_cols(ws, header_row, after_col=0) -> list:
                                      + (" ₹" if "₹" in _header_text(ws, header_row, c) else ""))]
 
 
-def _find_header_row(ws):
+def _find_header_row(ws, start=1):
     """(header row, label column). The row with the 'Particulars'-style cell;
     failing that (HPL's cash flow has none), the first row heading an amount
     column ("Amount (Rs.)"), with the leftmost column of label text below it
     as the label column."""
-    for r in range(1, min(_HEADER_SCAN_ROWS, ws.max_row) + 1):
+    stop = min(start + _HEADER_SCAN_ROWS - 1, ws.max_row)
+    for r in range(start, stop + 1):
         for c in range(1, ws.max_column + 1):
             v = ws.cell(r, c).value
             if isinstance(v, str) and normalize_label(v) in _HEADER_LABELS:
                 return r, c
-    for r in range(1, min(_HEADER_SCAN_ROWS, ws.max_row) + 1):
+    for r in range(start, stop + 1):
         amt = [c for c in range(1, ws.max_column + 1)          # this row only
                if isinstance(ws.cell(r, c).value, str)
                and _AMOUNT_HEADER.search(normalize_label(ws.cell(r, c).value)
@@ -172,6 +222,29 @@ def _statement_end(ws, header_row) -> int:
     return ws.max_row
 
 
+def _second_block(ws, header_row, cy, py):
+    """A side-by-side ("T") balance sheet: liabilities on the left, assets on
+    the right, each with its own labels and year columns. The right block is
+    a label column followed by columns dated the SAME years as cy/py.
+    Returns {label, cy, py} or None."""
+    years = dict(_year_columns(ws, header_row))
+    if not cy or cy not in years:
+        return None
+    right = max(c for c in (cy, py) if c)
+    cy2 = next((c for c in sorted(years) if c > right and years[c] == years[cy]), None)
+    if cy2 is None:
+        return None
+    py2 = next((c for c in sorted(years) if c > cy2 and py and years[c] == years[py]), None)
+    end = _statement_end(ws, header_row)
+    for lab in range(cy2 - 1, right, -1):          # nearest label column left of cy2
+        head = ws.cell(header_row, lab).value
+        texts = sum(1 for r in range(header_row + 1, end + 1)
+                    if isinstance(ws.cell(r, lab).value, str) and ws.cell(r, lab).value.strip())
+        if (isinstance(head, str) and normalize_label(head) in _HEADER_LABELS) or texts >= 2:
+            return {"label": lab, "cy": cy2, "py": py2}
+    return None
+
+
 def statement_columns(ws, header_row, label_col) -> dict:
     """Where each kind of figure sits on a statement sheet — the single source
     for extraction AND the tie-out gate, so the gate can never be scoped by a
@@ -180,6 +253,7 @@ def statement_columns(ws, header_row, label_col) -> dict:
     note = _note_column(ws, header_row)
     taken = {cy, py, note}
     return {"cy": cy, "py": py, "note": note,
+            "block2": _second_block(ws, header_row, cy, py),
             "last_row": _statement_end(ws, header_row),
             "cy_inner": _inner_column(ws, header_row, label_col, cy, taken)
             # one-year statement: no PY column, so no CY − PY working column
@@ -220,9 +294,10 @@ def _note_column(ws, header_row):
     return None
 
 
-def extract_sheet(ws, document: str, section: str) -> list:
-    """Extract one statement worksheet into LineItems with coordinates."""
-    header_row, label_col = _find_header_row(ws)
+def extract_sheet(ws, document: str, section: str, header=None) -> list:
+    """Extract one statement worksheet (or, given header=(row, col), the block
+    of a sheet starting there) into LineItems with coordinates."""
+    header_row, label_col = header or _find_header_row(ws)
     if header_row is None:
         return []
     cols = statement_columns(ws, header_row, label_col)
@@ -272,6 +347,23 @@ def extract_sheet(ws, document: str, section: str) -> list:
                                 f"{get_column_letter(py_c)}{r}") if py is not None else None,
             note_ref=str(note).strip() if note not in (None, "") else None,
             row=r))
+    b2 = cols["block2"]
+    for r in range(header_row + 1, cols["last_row"] + 1) if b2 else ():
+        v = ws.cell(r, b2["label"]).value
+        label = " ".join(v.split()) if isinstance(v, str) else ""
+        if _OUTLINE.match(label):
+            label = ""
+        cy, cy_c = _figure(r, b2["cy"], None)
+        py, py_c = _figure(r, b2["py"], None)
+        if not label and cy is None and py is None:
+            continue
+        items.append(LineItem(
+            label=label, section=section, cy_value=cy, py_value=py,
+            cy_source=SourceRef(document, ws.title,
+                                f"{get_column_letter(cy_c)}{r}") if cy is not None else None,
+            py_source=SourceRef(document, ws.title,
+                                f"{get_column_letter(py_c)}{r}") if py is not None else None,
+            row=r))
     return items
 
 
@@ -289,19 +381,43 @@ def extract_statements(xlsx_path: str, overrides=None) -> ExtractionResult:
     document = os.path.basename(xlsx_path)
     wb = open_book(xlsx_path)
     line_items, sections_found = [], {}
+    picked = {}                                  # sheet title -> sections picked
+    for sec, o in overrides.items():
+        if o and o.get("sheet"):
+            picked.setdefault(o["sheet"], []).append(sec)
+    headers = {}
     try:
         for ws in wb.worksheets:
-            section = _section_for_sheet(ws.title)
-            if section is None:
-                continue
-            pick = overrides.get(section)
-            if pick is not None:
-                if ws.title != pick.get("sheet"):
-                    continue                           # CS picked another / none
-            elif section in sections_found:
-                continue                               # one sheet per section
-            items = extract_sheet(ws, document, section)
-            if items:
+            # the CS's pick wins whatever the sheet is called; else its name;
+            # else (no name match) what its blocks' own headings say, for a
+            # section no named sheet has supplied
+            targets = []
+            if ws.title in picked:
+                secs = picked[ws.title]
+                if len(secs) == 1 and _section_for_sheet(ws.title):
+                    targets = [(secs[0], None)]
+                else:
+                    blocks = sheet_blocks(ws)
+                    for sec in secs:
+                        hdr = next(((hr, lc) for hr, lc, bs in blocks if bs == sec), None)
+                        if hdr is None and len(secs) == 1 and blocks:
+                            hdr = blocks[0][:2]
+                        if hdr:
+                            targets.append((sec, hdr))
+            else:
+                sec = _section_for_sheet(ws.title)
+                if sec is not None:
+                    if sec not in overrides and sec not in sections_found:
+                        targets = [(sec, None)]
+                elif not overrides:
+                    for hr, lc, bs in sheet_blocks(ws):
+                        if bs and bs not in sections_found and all(bs != t for t, _ in targets):
+                            targets.append((bs, (hr, lc)))
+            for section, hdr in targets:
+                pick = overrides.get(section)
+                items = extract_sheet(ws, document, section, hdr)
+                if not items:
+                    continue
                 scale = int((pick or {}).get("scale") or 1)
                 if scale != 1:
                     for li in items:
@@ -310,11 +426,12 @@ def extract_statements(xlsx_path: str, overrides=None) -> ExtractionResult:
                         if li.py_value is not None:
                             li.py_value *= scale
                 sections_found[section] = ws.title
+                headers[section] = hdr
                 line_items.extend(items)
     finally:
         wb.close()
     return ExtractionResult(document=document, line_items=line_items,
-                            meta={"sections": sections_found})
+                            meta={"sections": sections_found, "headers": headers})
 
 
 # Declared presentation scale -> factor to absolute rupees. XBRL must be filed
@@ -407,32 +524,41 @@ def section_sheet_candidates(xlsx_path: str) -> dict:
     wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
-            section = _section_for_sheet(ws.title)
-            if section is None or {"note", "notes"} & set(
-                    normalize_label(ws.title).split()):
-                continue
-            hint = sheet_scale_hint(ws) or {}
-            header_row, label_col = _find_header_row(ws)
-            years = sorted({y for _, y in _year_columns(ws, header_row)},
-                           reverse=True) if header_row else []
-            if not years:                   # "…year ended 31st March 2023" title
-                years = sorted({int(y) for r in range(1, (header_row or 13))
-                                for c in range(1, 11)
-                                if isinstance(ws.cell(r, c).value, str)
-                                for y in _YEAR.findall(ws.cell(r, c).value)},
-                               reverse=True)[:1]
-            divisor = _sheet_display_divisor(ws, header_row, label_col) \
-                if header_row else 1
-            out[section].append({
-                "sheet": ws.title, "factor": hint.get("factor"),
-                "phrase": hint.get("phrase"), "years": years,
-                "display_divisor": divisor,
-                # what the CELLS hold: Excel display scaling ('#,##0,') shows
-                # thousands while storing full rupees — read those as-is
-                "suggested": 1 if divisor > 1 else (hint.get("factor") or 1)})
+            if {"note", "notes"} & set(normalize_label(ws.title).split()):
+                continue                            # note schedules, never a statement
+            named = _section_for_sheet(ws.title)
+            found = ([(named, "name", None)] if named else
+                     [(bs, "contents", (hr, lc)) for hr, lc, bs in sheet_blocks(ws) if bs])
+            for section, detected, hdr in found:
+                _add_candidate(out, ws, section, detected, hdr)
     finally:
         wb.close()
     return out
+
+
+def _add_candidate(out, ws, section, detected, hdr):
+    """One sheet (or block of a sheet) offered for a statement, with its
+    years, declared scale and the scale its cells are actually in."""
+    if any(c["sheet"] == ws.title for c in out[section]):
+        return
+    hint = sheet_scale_hint(ws) or {}
+    header_row, label_col = hdr or _find_header_row(ws)
+    years = sorted({y for _, y in _year_columns(ws, header_row)},
+                   reverse=True) if header_row else []
+    if not years:                   # "…year ended 31st March 2023" title
+        years = sorted({int(y) for r in range(1, (header_row or 13))
+                        for c in range(1, 11)
+                        if isinstance(ws.cell(r, c).value, str)
+                        for y in _YEAR.findall(ws.cell(r, c).value)},
+                       reverse=True)[:1]
+    divisor = _sheet_display_divisor(ws, header_row, label_col) if header_row else 1
+    out[section].append({
+        "sheet": ws.title, "detected": detected, "factor": hint.get("factor"),
+        "phrase": hint.get("phrase"), "years": years,
+        "display_divisor": divisor,
+        # what the CELLS hold: Excel display scaling ('#,##0,') shows
+        # thousands while storing full rupees — read those as-is
+        "suggested": 1 if divisor > 1 else (hint.get("factor") or 1)})
 
 
 # ---- labels wrapped over two rows ----------------------------------------

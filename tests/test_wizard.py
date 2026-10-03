@@ -275,7 +275,9 @@ def test_duplicate_statement_sheets_route_through_sheet_picker(tmp_path):
     html = c.get("/sheets").get_data(as_text=True)
     assert "Balance Sheet In Lakh" in html and "2025/2024" in html
     assert "Not present in this workbook" in html          # CFS only
-    assert "Note BS-Liab" not in html                      # note sheet, not a statement
+    # a note sheet is never a suggested candidate — only listed among all
+    # the workbook's sheets, which the CS may assign deliberately
+    assert html.index("Note BS-Liab") > html.index("Other sheets in this workbook")
 
     r = c.post("/sheets", data={"sheet_BS": "Balance Sheet ", "scale_BS": "1000",
                                 "sheet_PL": "Profit And Loss", "scale_PL": "1000",
@@ -769,3 +771,29 @@ def test_a_sheet_for_another_year_cannot_be_forced(tmp_path):
                                 "scale_BS": "1", "scale_PL": "1", "sheet_CFS": ""})
     body = r.get_data(as_text=True)
     assert r.status_code == 200 and "not this filing" in body
+
+
+def test_sheet_step_asks_and_accepts_any_sheet_when_a_statement_isnt_found(tmp_path):
+    import openpyxl
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Test CS", "cin": CIN, "name": "X", "fy": FY,
+                           "taxonomy": "C&I"})
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Data 2025"
+    ws["A1"] = "Particulars"; ws["B1"] = "31 March 2025"; ws["C1"] = "31 March 2024"
+    ws["A2"] = "Share capital"; ws["B2"] = 100; ws["C2"] = 90
+    pl = wb.create_sheet("Profit and Loss")
+    for r, row in enumerate((("Particulars", "31 March 2025", "31 March 2024"),
+                             ("Revenue from operations", 5, 4)), 1):
+        for col, v in enumerate(row, 1):
+            pl.cell(r, col, v)
+    p = tmp_path / "odd.xlsx"; wb.save(p)
+    with open(p, "rb") as fx:
+        r = c.post("/upload", content_type="multipart/form-data",
+                   data={"financials": (fx, "fs.xlsx")})
+    assert r.headers["Location"].endswith("/sheets")             # BS not found: ask
+    html = c.get("/sheets").get_data(as_text=True)
+    assert "Other sheets in this workbook" in html and 'value="Data 2025"' in html
+    r = c.post("/sheets", data={"sheet_BS": "Data 2025", "sheet_PL": "Profit and Loss",
+                                "scale_BS": "1", "scale_PL": "1", "sheet_CFS": ""})
+    assert r.status_code == 302

@@ -31,7 +31,11 @@
           {% if sec == 'CFS' %}<span class="badge" style="background:#eef1f5;color:var(--muted)">Optional</span>
           {% else %}<span class="badge amber">Required</span>{% endif %}
         </div>
-        {% if cands %}
+        {% if not cands %}
+          <p class="hint">No sheet's name or headings look like the {{ titles[sec] }} —
+          pick the sheet that holds it{% if sec == 'CFS' %}, or leave it as not present{% endif %}.</p>
+        {% endif %}
+        {% if true %}
           <label for="sheet_{{ sec }}">Sheet to read</label>
           <select id="sheet_{{ sec }}" name="sheet_{{ sec }}" onchange="suggestScale(this, '{{ sec }}')">
             {% if sec != 'CFS' and not picked.sheet %}
@@ -39,9 +43,14 @@
             {% endif %}
             {% for c in cands %}
               <option value="{{ c.sheet }}" data-suggested="{{ c.suggested }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
-                {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}
+                {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}{% if c.detected == 'contents' %} · recognised from its headings{% endif %}
               </option>
             {% endfor %}
+            {% set listed = cands | map(attribute='sheet') | list %}
+            {% set others = all_sheets | reject('in', listed) | list %}
+            {% if others %}<optgroup label="Other sheets in this workbook">
+              {% for t in others %}<option value="{{ t }}" {% if t == picked.sheet %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </optgroup>{% endif %}
             {% if sec == 'CFS' %}
               <option value="" {% if not picked.sheet %}selected{% endif %}>Not present in this workbook</option>
             {% endif %}
@@ -59,10 +68,6 @@
           </select>
           <p class="hint">Anything other than “Rupees (as-is)” multiplies every
           figure on this sheet up to full rupees before tagging.</p>
-        {% else %}
-          <p class="hint">No sheet in this workbook looks like the {{ titles[sec] }}.
-          {% if sec == 'CFS' %}It will be reported as not filed.
-          {% else %}Check your upload — the statement can't be tagged without it.{% endif %}</p>
         {% endif %}
       </div>
     {% endfor %}
