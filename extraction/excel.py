@@ -15,11 +15,11 @@ from a "Note" header.
 
 import re
 
-import openpyxl
 from openpyxl.utils import get_column_letter
 
 from extraction.model import LineItem, SourceRef, ExtractionResult, parse_decimal
 from matcher.normalize import normalize_label
+from extraction.grid import open_book
 
 # sheet-name aliases -> section code. Matched case-insensitively, longest first.
 _SECTION_ALIASES = {
@@ -99,6 +99,51 @@ def _value_columns(ws, header_row, label_col):
     return None, None
 
 
+def _inner_column(ws, header_row, label_col, year_col, taken):
+    """The header-less column just left of a year column that carries that
+    year's line items while the year column carries only subtotals (Indian
+    layouts put item amounts one column in). None unless it is unheaded, not
+    already a value/note column, and holds real amounts (not note numbers)."""
+    c = year_col - 1
+    if not year_col or c <= label_col or c in taken or \
+            normalize_label(_header_text(ws, header_row, c)):
+        return None
+    vals = [parse_decimal(ws.cell(r, c).value)
+            for r in range(header_row + 1, _statement_end(ws, header_row) + 1)]
+    vals = [abs(v) for v in vals if v is not None]
+    if len(vals) >= _MIN_NUMERIC_FOR_VALUE_COL and any(
+            v > 100 or v != v.to_integral_value() for v in vals):
+        return c                               # amounts, not note/serial numbers
+    return None
+
+
+_OUTLINE = re.compile(r"^\(?(?:[A-Za-z]|[ivxlcdmIVXLCDM]{1,5}|\d{1,2})[).]?$")
+
+
+def _statement_end(ws, header_row) -> int:
+    """Last row of the statement: sheets often carry the notes underneath as
+    another table, which starts with its own 'Particulars' header row."""
+    for r in range(header_row + 2, ws.max_row + 1):
+        for c in range(1, min(ws.max_column, 10) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and normalize_label(v) in _HEADER_LABELS:
+                return r - 1
+    return ws.max_row
+
+
+def statement_columns(ws, header_row, label_col) -> dict:
+    """Where each kind of figure sits on a statement sheet — the single source
+    for extraction AND the tie-out gate, so the gate can never be scoped by a
+    layout reading the extractor didn't also use."""
+    cy, py = _value_columns(ws, header_row, label_col)
+    note = _note_column(ws, header_row)
+    taken = {cy, py, note}
+    return {"cy": cy, "py": py, "note": note,
+            "last_row": _statement_end(ws, header_row),
+            "cy_inner": _inner_column(ws, header_row, label_col, cy, taken),
+            "py_inner": _inner_column(ws, header_row, label_col, py, taken)}
+
+
 def _header_text(ws, header_row, col):
     """Concatenate a column's header text across the header row and the row
     below (filings often split 'As at' / '31 March 2025' over two rows)."""
@@ -135,41 +180,51 @@ def extract_sheet(ws, document: str, section: str) -> list:
     header_row, label_col = _find_header_row(ws)
     if header_row is None:
         return []
-    cy_col, py_col = _value_columns(ws, header_row, label_col)
-    note_col = _note_column(ws, header_row)
+    cols = statement_columns(ws, header_row, label_col)
+    cy_col, py_col, note_col = cols["cy"], cols["py"], cols["note"]
 
     # label may sit right of the "Particulars" header column (indented layouts
     # put section heads in one column and line items 1-2 columns further in),
     # so fall back to the rightmost text cell left of the value columns
-    first_val_col = min(c for c in (cy_col, py_col) if c) if (cy_col or py_col) \
-        else ws.max_column + 1
+    first_val_col = min(c for c in (cy_col, py_col, cols["cy_inner"],
+                                     cols["py_inner"]) if c) \
+        if (cy_col or py_col) else ws.max_column + 1
+
+    def _figure(r, col, inner):
+        """(value, column) — the year column's cell, else its inner column's."""
+        for c in (col, inner):
+            v = parse_decimal(ws.cell(r, c).value) if c else None
+            if v is not None:
+                return v, c
+        return None, col
 
     def _row_label(r):
         v = ws.cell(r, label_col).value
-        if isinstance(v, str) and v.strip():
+        if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
             return v.strip()
         for c in range(first_val_col - 1, 0, -1):
-            if c == label_col:
-                continue
+            if c in (label_col, note_col):
+                continue                     # note refs ("B", "3a") aren't labels
             v = ws.cell(r, c).value
-            if isinstance(v, str) and v.strip():
+            if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
                 return v.strip()
-        return ""
+        v = ws.cell(r, label_col).value          # only an outline marker here
+        return v.strip() if isinstance(v, str) else ""
 
     items = []
-    for r in range(header_row + 1, ws.max_row + 1):
+    for r in range(header_row + 1, cols["last_row"] + 1):
         label = _row_label(r)
-        cy = parse_decimal(ws.cell(r, cy_col).value) if cy_col else None
-        py = parse_decimal(ws.cell(r, py_col).value) if py_col else None
+        cy, cy_c = _figure(r, cy_col, cols["cy_inner"])
+        py, py_c = _figure(r, py_col, cols["py_inner"])
         note = ws.cell(r, note_col).value if note_col else None
         if not label and cy is None and py is None:
             continue                                  # blank spacer row
         items.append(LineItem(
             label=label, section=section, cy_value=cy, py_value=py,
             cy_source=SourceRef(document, ws.title,
-                                f"{get_column_letter(cy_col)}{r}") if cy is not None else None,
+                                f"{get_column_letter(cy_c)}{r}") if cy is not None else None,
             py_source=SourceRef(document, ws.title,
-                                f"{get_column_letter(py_col)}{r}") if py is not None else None,
+                                f"{get_column_letter(py_c)}{r}") if py is not None else None,
             note_ref=str(note).strip() if note not in (None, "") else None,
             row=r))
     return items
@@ -187,7 +242,7 @@ def extract_statements(xlsx_path: str, overrides=None) -> ExtractionResult:
     import os
     overrides = overrides or {}
     document = os.path.basename(xlsx_path)
-    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    wb = open_book(xlsx_path)
     line_items, sections_found = [], {}
     try:
         for ws in wb.worksheets:
@@ -251,7 +306,7 @@ def detect_scale_hint(xlsx_path: str):
     {"phrase": <as written>, "factor": <int>} when the figures are declared in
     anything other than absolute rupees, else None. A hint only — never applied
     automatically (see note above)."""
-    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
             if _section_for_sheet(ws.title) is None:
@@ -264,6 +319,30 @@ def detect_scale_hint(xlsx_path: str):
     return None
 
 
+def display_divisor(number_format: str) -> int:
+    """How much Excel shrinks a number for display: each comma directly after
+    the last digit placeholder divides by 1000 ('#,##0,' shows 303,974,723 as
+    303,975). The cell still STORES the full value."""
+    sec = (number_format or "").split(";")[0]
+    sec = re.sub(r'"[^"]*"|\\.|[_*].', "", sec)     # literals, escapes, padding
+    m = re.search(r"[0#?](,+)[^0#?]*$", sec)
+    return 1000 ** len(m.group(1)) if m else 1
+
+
+def _sheet_display_divisor(ws, header_row, label_col) -> int:
+    """The display divisor most of a statement's amount cells use."""
+    from collections import Counter
+    cols = statement_columns(ws, header_row, label_col)
+    votes = Counter()
+    for c in {cols[k] for k in ("cy", "py", "cy_inner", "py_inner")} - {None}:
+        for r in range(header_row + 1, cols["last_row"] + 1):
+            cell = ws.cell(r, c)
+            v = parse_decimal(cell.value)
+            if v is not None and abs(v) >= 1000:
+                votes[display_divisor(cell.number_format)] += 1
+    return votes.most_common(1)[0][0] if votes else 1
+
+
 def section_sheet_candidates(xlsx_path: str) -> dict:
     """Every sheet that could BE each statement, for the CS to choose from.
 
@@ -273,11 +352,14 @@ def section_sheet_candidates(xlsx_path: str) -> dict:
     the same aliases ("Note PL") but are never a primary statement — they are
     read by extraction/notes.py — so they are excluded here.
 
-    {"BS": [{"sheet", "factor", "phrase", "years"}, ...], "PL": [...], "CFS": [...]}
+    {"BS": [{"sheet", "factor", "phrase", "years", "display_divisor",
+             "suggested"}, ...], "PL": [...], "CFS": [...]}
     factor/phrase are the sheet's own declared scale (None when undeclared);
-    years are the 4-digit years in its column headers, newest first."""
+    years are the 4-digit years in its column headers (else its title rows),
+    newest first; suggested is the scale the CELLS are in (see
+    display_divisor) — the default the CS confirms."""
     out = {"BS": [], "PL": [], "CFS": []}
-    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
             section = _section_for_sheet(ws.title)
@@ -285,11 +367,24 @@ def section_sheet_candidates(xlsx_path: str) -> dict:
                     normalize_label(ws.title).split()):
                 continue
             hint = sheet_scale_hint(ws) or {}
-            header_row, _ = _find_header_row(ws)
+            header_row, label_col = _find_header_row(ws)
             years = sorted({y for _, y in _year_columns(ws, header_row)},
                            reverse=True) if header_row else []
-            out[section].append({"sheet": ws.title, "factor": hint.get("factor"),
-                                 "phrase": hint.get("phrase"), "years": years})
+            if not years:                   # "…year ended 31st March 2023" title
+                years = sorted({int(y) for r in range(1, (header_row or 13))
+                                for c in range(1, 11)
+                                if isinstance(ws.cell(r, c).value, str)
+                                for y in _YEAR.findall(ws.cell(r, c).value)},
+                               reverse=True)[:1]
+            divisor = _sheet_display_divisor(ws, header_row, label_col) \
+                if header_row else 1
+            out[section].append({
+                "sheet": ws.title, "factor": hint.get("factor"),
+                "phrase": hint.get("phrase"), "years": years,
+                "display_divisor": divisor,
+                # what the CELLS hold: Excel display scaling ('#,##0,') shows
+                # thousands while storing full rupees — read those as-is
+                "suggested": 1 if divisor > 1 else (hint.get("factor") or 1)})
     finally:
         wb.close()
     return out

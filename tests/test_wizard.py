@@ -482,3 +482,51 @@ def test_company_screen_directors_and_auditor(tmp_path):
 
     c.post("/company", data=ident)                           # no section keys posted
     assert json.load(open(path))["directors"][0]["name"] == "A Director"
+
+
+def _one_sheet_wb(tmp_path, name, banner, years, fmt="General", value=51000):
+    import openpyxl
+    wb = openpyxl.Workbook(); wb.remove(wb.active)
+    for title in ("Balance Sheet", "Profit and Loss"):
+        ws = wb.create_sheet(title)
+        ws["A1"] = banner
+        ws["A2"] = "Particulars"
+        ws["B2"] = f"31 March {years[0]}"; ws["C2"] = f"31 March {years[1]}"
+        for r, label in ((3, "Share capital"), (4, "Reserves"), (5, "Trade payables")):
+            ws.cell(r, 1, label)
+            for c in (2, 3):
+                ws.cell(r, c, value * r).number_format = fmt
+    p = tmp_path / name; wb.save(p)
+    return str(p)
+
+
+def test_sheet_picker_asks_only_when_reading_as_is_could_be_wrong(tmp_path):
+    """Straight to processing when cells hold rupees for this year (even if
+    headed 'In Thousands' via Excel display scaling); the picker when cells
+    hold thousands (a multiply the CS must confirm) or the sheet is dated for
+    another year (no default then — the CS must choose)."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"})
+
+    def upload(path):
+        with open(path, "rb") as fx:
+            return c.post("/upload", content_type="multipart/form-data",
+                          data={"financials": (fx, "fs.xlsx")})
+
+    shown_thousands = _one_sheet_wb(tmp_path, "a.xlsx", "In Thousands", (2025, 2024),
+                                    fmt="#,##0,", value=51000000)
+    assert upload(shown_thousands).headers["Location"].endswith("/process")
+
+    stored_thousands = _one_sheet_wb(tmp_path, "b.xlsx", "In Thousands", (2025, 2024))
+    assert upload(stored_thousands).headers["Location"].endswith("/sheets")
+    html = c.get("/sheets").get_data(as_text=True)
+    assert '<option value="1000" selected>' in html          # confirm the multiply
+
+    last_year = _one_sheet_wb(tmp_path, "c.xlsx", "", (2024, 2023), value=51000000)
+    assert upload(last_year).headers["Location"].endswith("/sheets")
+    html = c.get("/sheets").get_data(as_text=True)
+    assert "— Choose the FY 2024-25 sheet —" in html and "not this year" in html
+    r = c.post("/sheets", data={"sheet_BS": "", "sheet_PL": "", "scale_BS": "1",
+                                "scale_PL": "1", "sheet_CFS": ""})
+    assert "Choose which sheet is the" in r.get_data(as_text=True)

@@ -297,12 +297,20 @@ Ordered build list for sample-client readiness:
       Directors/KMP + statutory auditor cards on the same page, from the
       dimensional_groups bindings (strictest binding wins: KMP designation
       enumeration, DIN/PAN/SRN formats); config key company_entities.
-- [ ] BLOCKER Scale safety: Skynet "In Thousands" sheet holds rupees -> x1000
-      figures; default to as-is unless magnitudes confirm. Tie-out must scan
-      ALL numeric columns (it passed while BS CY in un-headed col E was unread).
-- [ ] BLOCKER Performance: read each sheet once into a grid cached on
-      path+mtime (read_only + random ws.cell is O(rows^2); Skynet /notes
-      >22 min, generate 160-293 s).
+- [x] BLOCKER Scale safety. Root cause: "In Thousands" sheets store full
+      rupees and only DISPLAY thousands (Excel format '#,##0,' — Syeds too).
+      Default scale now comes from the cells (display_divisor), not the
+      header; picker asks when cells hold a scaled unit, a sheet is for
+      another year (no default — CS must choose), or a statement has several
+      sheets. Unheaded inner amount column read (Skynet col E); note column
+      and outline markers ("A", "ii") never used as labels; statement ends
+      at the next "Particulars" table (notes on the same sheet). Tie-out
+      scans EVERY amount column of the statement body; columns right of it
+      listed (CY − PY working columns recognised). Skynet: 36/40 CY figures
+      equal the accepted filing; remaining 4 are filer classification.
+- [x] BLOCKER Performance: extraction/grid.py reads each sheet once into an
+      in-memory grid, cached per file version (path+mtime+size). Skynet
+      candidates + extraction + tie-out: >10 min -> ~2 s.
 - [ ] HIGH Bulk confirm greens only + a generated-fact datatype/period
       validator (confirm-time guard exists; old memories can still misfit).
 - [ ] HIGH nilable_monetary_facts files NoncurrentInvestments=0 for every

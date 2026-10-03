@@ -13,7 +13,7 @@
     <summary>What to do here</summary>
     <ol>
       <li>For each statement, choose the sheet for <strong>this</strong> financial year (the year headings are shown).</li>
-      <li>Set the scale the sheet's figures are in — we pre-select what the sheet declares, but you decide.</li>
+      <li>Set the scale the sheet's figures are in — we pre-select what its cells actually hold (a sheet headed “In Thousands” often stores full rupees), but you decide.</li>
       <li>If the workbook has no usable cash-flow statement, choose <em>Not present in this workbook</em>.</li>
     </ol>
   </details>
@@ -33,16 +33,24 @@
         </div>
         {% if cands %}
           <label for="sheet_{{ sec }}">Sheet to read</label>
-          <select id="sheet_{{ sec }}" name="sheet_{{ sec }}">
+          <select id="sheet_{{ sec }}" name="sheet_{{ sec }}" onchange="suggestScale(this, '{{ sec }}')">
+            {% if sec != 'CFS' and not picked.sheet %}
+              <option value="" selected>— Choose the FY {{ fy_end - 1 }}-{{ '%02d' % (fy_end % 100) }} sheet —</option>
+            {% endif %}
             {% for c in cands %}
-              <option value="{{ c.sheet }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
-                {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}
+              <option value="{{ c.sheet }}" data-suggested="{{ c.suggested }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
+                {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}
               </option>
             {% endfor %}
             {% if sec == 'CFS' %}
               <option value="" {% if not picked.sheet %}selected{% endif %}>Not present in this workbook</option>
             {% endif %}
           </select>
+          {% for c in cands if c.display_divisor > 1 %}
+            <p class="hint">“{{ c.sheet }}” says {{ scale_labels.get(c.factor, 'a scale') if c.factor else 'nothing' }}, but its cells
+            store full rupees — Excel only <em>displays</em> them ÷{{ '{:,}'.format(c.display_divisor) }}. Read it as
+            <strong>Rupees (as-is)</strong>.</p>
+          {% endfor %}
           <label for="scale_{{ sec }}">Figures on that sheet are in</label>
           <select id="scale_{{ sec }}" name="scale_{{ sec }}">
             {% for value, label in scales %}
@@ -62,4 +70,10 @@
     <p style="margin-top:6px"><button class="btn" type="submit">Continue →</button></p>
   </form>
 </div>
+<script>
+  function suggestScale(sel, sec){
+    var o = sel.options[sel.selectedIndex], v = o && o.getAttribute('data-suggested');
+    if (v) document.getElementById('scale_' + sec).value = v;
+  }
+</script>
 {% endblock %}

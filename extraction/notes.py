@@ -17,11 +17,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Optional
 
-import openpyxl
 from openpyxl.utils import get_column_letter
 
 from extraction.model import SourceRef, parse_decimal
 from matcher.normalize import normalize_label
+from extraction.grid import open_book
 
 _YEAR = re.compile(r"(?:19|20)\d{2}")
 _PAR = re.compile(r"(?:face value|par value)\s*of\s*rs\.?\s*([\d,]+)", re.I)
@@ -289,7 +289,7 @@ def extract_ppe_schedule(xlsx_path: str) -> list:
     import os
     from extraction.excel import _SECTION_ALIASES
     primary = {normalize_label(a) for al in _SECTION_ALIASES.values() for a in al}
-    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
             if normalize_label(ws.title) in primary:
@@ -394,7 +394,7 @@ def extract_note_lines(xlsx_path: str, note_title: str) -> list:
     from extraction.excel import _SECTION_ALIASES
     primary = {normalize_label(a) for al in _SECTION_ALIASES.values() for a in al}
     nt = normalize_label(note_title)
-    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
             if normalize_label(ws.title) in primary:
@@ -421,7 +421,7 @@ def _scan(xlsx_path, extractor):
     from extraction.excel import _SECTION_ALIASES
     primary = {normalize_label(a) for aliases in _SECTION_ALIASES.values()
                for a in aliases}
-    wb = openpyxl.load_workbook(xlsx_path, data_only=True, read_only=True)
+    wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
             if normalize_label(ws.title) in primary:   # skip BS/PL/CFS exactly

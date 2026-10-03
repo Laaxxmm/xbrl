@@ -27,9 +27,9 @@
   {% if tieout.complete %}
   <div class="card" style="border-left:4px solid var(--green)">
     <strong>✓ Extraction check passed.</strong>
-    Every non-zero figure in the current/previous-year columns of
+    Every non-zero figure in every amount column of
     {% for s in tieout.sheets %}{{ s.sheet }} ({{ s.scanned_cols|join(', ') }}){% if not loop.last %}, {% endif %}{% endfor %}
-    was captured — nothing missed.
+    was captured — nothing missed inside the statements.
     {% for s in tieout.sheets %}{% for ic in s.ignored_year_cols %}
       <span class="hint">Column {{ ic.col }} on {{ s.sheet }} ({{ ic.year }}) is an
       older-year comparative and is not filed.</span>
@@ -44,6 +44,19 @@
     {% for s in tieout.sheets %}{% for m in s.missed %}
       <li><span class="src">{{ s.sheet }}!{{ m.cell }}</span> holds {{ m.value }}</li>
     {% endfor %}{% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  {% set extras = [] %}{% for s in tieout.sheets %}{% for x in s.extra_cols or [] %}{% set _ = extras.append((s.sheet, x)) %}{% endfor %}{% endfor %}
+  {% if extras %}
+  <div class="card" style="border-left:4px solid var(--amber)">
+    <strong>Check: figures to the right of the statement columns were not read.</strong>
+    <ul style="margin:6px 0 0">
+    {% for sheet, x in extras %}
+      <li><span class="src">{{ sheet }}</span> column {{ x.col }} ({{ x.count }} figure{{ 's' if x.count != 1 }})
+        — {% if x.kind == 'difference' %}a current − previous year working column; not filed.
+        {% else %}no heading. Make sure it isn't part of the statement.{% endif %}</li>
+    {% endfor %}
     </ul>
   </div>
   {% endif %}

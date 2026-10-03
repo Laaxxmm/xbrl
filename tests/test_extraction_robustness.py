@@ -1,7 +1,11 @@
 """Extraction beyond the exact Syed layout: variant headers, no year in the
 column headers, and the clean downloadable template."""
 
+import os
+from decimal import Decimal
+
 import openpyxl
+import pytest
 
 from extraction.excel import extract_statements
 from extraction.template import build_template, template_version, TEMPLATE_VERSION
@@ -105,7 +109,7 @@ def test_tieout_gate_golden_complete_and_detector_fires(tmp_path):
     the seam that guarantees a future extraction regression cannot pass."""
     import os
     from extraction.tieout import tieout_report, _scan_sheet
-    from extraction.excel import _find_header_row, _value_columns, _year_columns
+    from extraction.excel import _find_header_row
     import openpyxl
     REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     XLSX = os.path.join(REPO, "data", "clients", "U51909KA2021PTC153732",
@@ -119,8 +123,7 @@ def test_tieout_gate_golden_complete_and_detector_fires(tmp_path):
     wb = openpyxl.load_workbook(XLSX, data_only=True, read_only=True)
     ws = next(w for w in wb.worksheets if w.title == "BS")
     hr, lc = _find_header_row(ws)
-    cy, py = _value_columns(ws, hr, lc)
-    flagged = _scan_sheet(ws, "BS", set(), cy, py, hr, _year_columns(ws, hr))
+    flagged = _scan_sheet(ws, "BS", set(), hr, lc)
     wb.close()
     assert len(flagged.missed) > 20
 
@@ -210,3 +213,125 @@ def test_tieout_reports_missing_statement_sections(tmp_path):
     rep = tieout_report(str(p))
     assert rep["missing_sections"] == ["CFS", "PL"]
     assert rep["complete"] is True                    # what WAS found is complete
+
+
+# ------------------------------------- display-scaled sheets + inner columns
+def test_display_divisor_reads_excel_thousands_formats():
+    from extraction.excel import display_divisor
+    assert display_divisor("#,##0,") == 1000            # shows 303,975 for 303,974,723
+    assert display_divisor("#,##0.0,,") == 1000000
+    assert display_divisor('#,##0,"K"') == 1000
+    for plain in ("General", "#,##0", "0.00_);\\(0.00\\)",
+                  '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"_);_(@_)'):
+        assert display_divisor(plain) == 1
+
+
+def _skynet_shaped_wb(tmp_path):
+    """Real 'Skynet' layout: headed 'In Thousands' but cells store full rupees
+    (Excel format '#,##0,'); outline letters in the Particulars column, labels
+    further right; line items in an UNHEADED column left of the CY year column
+    (which holds only subtotals); a CY − PY working column; the notes table
+    under the statement on the same sheet."""
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Balance Sheet "
+    ws["A1"] = "Balance Sheet as at 31st March, 2025          In Thousands"
+    ws["A2"] = "Particulars"; ws["F2"] = "As at"; ws["G2"] = "As at"
+    ws["D3"] = "Note No."; ws["F3"] = "31.03.2025"; ws["G3"] = "31.03.2024"
+    rows = [("A", "Shareholders' Funds", None, None, None, None),
+            (None, "Share Capital", "B", 100000000, None, 100000000),
+            (None, "Reserves And Surplus", "C", -147911945.24, None, -270687281.35),
+            (None, None, None, None, -47911945.24, -170687281.35),
+            ("B", "Current Liabilities", "E", None, None, None),
+            (None, "Trade Payables", None, 2379073839.22, None, 2087590069.35),
+            (None, "Other Current Liabilities", None, 2478936174.07, None, 2356150272.57),
+            (None, None, None, None, 4858010013.29, 4443740341.92)]
+    for i, (mark, label, note, inner, total, py) in enumerate(rows, start=4):
+        ws.cell(i, 1, mark); ws.cell(i, 3, label); ws.cell(i, 4, note)
+        for col, v in ((5, inner), (6, total), (7, py)):
+            if v is not None:
+                ws.cell(i, col, v).number_format = "#,##0,"
+        cy = inner if inner is not None else total
+        if cy is not None and py is not None:
+            ws.cell(i, 8, cy - py)                       # working column
+    ws.cell(14, 3, "Particulars"); ws.cell(14, 6, "31.03.2025")   # notes table
+    ws.cell(15, 3, "Equity shares of Rs 10"); ws.cell(15, 5, 100000000)
+    p = tmp_path / "skynet_shaped.xlsx"; wb.save(p)
+    return str(p)
+
+
+def test_display_scaled_sheet_is_read_as_rupees(tmp_path):
+    from extraction.excel import section_sheet_candidates
+    c = section_sheet_candidates(_skynet_shaped_wb(tmp_path))["BS"][0]
+    assert c["factor"] == 1000 and c["display_divisor"] == 1000
+    assert c["suggested"] == 1                          # never x1000 these cells
+
+
+def test_inner_amount_column_labels_and_statement_boundary(tmp_path):
+    p = _skynet_shaped_wb(tmp_path)
+    res = extract_statements(p, {"BS": {"sheet": "Balance Sheet ", "scale": 1}})
+    sc = res.find("BS", "share capital")
+    assert sc.cy_value == 100000000 and sc.cy_source.cell == "E5"   # inner column
+    assert sc.py_value == 100000000 and sc.py_source.cell == "G5"
+    sub = [li for li in res.line_items if li.row == 7][0]
+    assert sub.cy_value == Decimal("-47911945.24") and sub.cy_source.cell == "F7"
+    labels = [li.label for li in res.line_items]
+    assert "Shareholders' Funds" in labels and "A" not in labels and "B" not in labels
+    assert "Equity shares of Rs 10" not in labels       # notes table excluded
+
+
+def test_tieout_scans_every_body_column_and_names_extra_columns(tmp_path):
+    """The gate scans every amount column of the statement body — a figure
+    extraction never read can't hide in a column it didn't choose — and lists
+    figures right of the statement (here a CY − PY working column)."""
+    import openpyxl
+    from extraction.tieout import tieout_report
+    p = _skynet_shaped_wb(tmp_path)
+    ov = {"BS": {"sheet": "Balance Sheet ", "scale": 1}}
+    rep = tieout_report(p, ov)
+    sh = rep["sheets"][0]
+    assert rep["complete"] and sh["scanned_cols"] == ["E", "F", "G"]
+    assert sh["extra_cols"] == [{"col": "H", "count": 6, "kind": "difference"}]
+    # a second unheaded amount column further in is NOT read -> must be a miss
+    wb = openpyxl.load_workbook(p); ws = wb.active
+    ws["B6"] = 5000000; wb.save(p)
+    rep = tieout_report(p, ov)
+    assert not rep["complete"]
+    assert {"cell": "B6", "value": "5000000"} in rep["sheets"][0]["missed"]
+
+
+SKYNET = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                      "data", "clients", "U51909KA2015PTC085050", "filings", "2024-25",
+                      "uploads")
+
+
+@pytest.mark.skipif(not os.path.isdir(SKYNET), reason="client files not present")
+def test_real_skynet_workbook_matches_its_accepted_filing():
+    """E2E blocker: the 'In Thousands' sheets store rupees, CY items sit in an
+    unheaded column. With the suggested scale, the current-year figures equal
+    the MCA-accepted filing's values (rounded to '000)."""
+    from extraction.excel import section_sheet_candidates
+    from engine.load import parse_instance
+    from engine.profile import _round_thousands
+    xlsx = next(os.path.join(SKYNET, f) for f in os.listdir(SKYNET)
+                if f.startswith("financials_") and f.endswith(".xlsx"))
+    xml = next(os.path.join(SKYNET, f) for f in os.listdir(SKYNET)
+               if f.startswith("last_year_xml_"))
+    cands = section_sheet_candidates(xlsx)
+    pick = {sec: next(c for c in cands[sec] if 2025 in c["years"]) for sec in ("BS", "PL")}
+    assert all(c["suggested"] == 1 for c in pick.values())
+    assert not any(2025 in c["years"] for c in cands["CFS"])   # only a FY22-23 CFS
+    res = extract_statements(xlsx, {**{sec: {"sheet": c["sheet"], "scale": c["suggested"]}
+                                       for sec, c in pick.items()},
+                                    "CFS": {"sheet": None, "scale": 1}})
+    _, ctx, _, facts, _ = parse_instance(xml)
+    nondim = {c.id for c in ctx if not c.dims}
+    filed = set()
+    for f in facts:
+        if f.context_id in nondim:
+            try:
+                filed.add(int(float(f.value)))
+            except (TypeError, ValueError):
+                pass
+    cy = [li.cy_value for li in res.line_items if li.cy_value]
+    assert len(cy) >= 30
+    assert sum(_round_thousands(v) in filed for v in cy) / len(cy) >= 0.85   # 36/40 today

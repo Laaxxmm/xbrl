@@ -10,6 +10,7 @@ plus a _meta sheet carrying the template version.
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
+from extraction.grid import open_book
 
 TEMPLATE_VERSION = "1.0"
 
@@ -78,8 +79,7 @@ def build_template() -> Workbook:
 
 def template_version(path: str):
     """Read the template version from a workbook's _meta sheet, or None."""
-    import openpyxl
-    wb = openpyxl.load_workbook(path, data_only=True, read_only=True)
+    wb = open_book(path)
     try:
         if "_meta" not in wb.sheetnames:
             return None

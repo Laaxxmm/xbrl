@@ -219,7 +219,7 @@ def upload():
             return render_template("step2_upload.html", step=2,
                                    errors=["Audited financials (Excel) are required."],
                                    uploaded=_uploaded(cin, fy))
-        if _needs_sheet_picker(_financials_path(cin, fy)):
+        if _needs_sheet_picker(_financials_path(cin, fy), fy):
             return redirect(url_for("wizard.sheets"))
         return redirect(url_for("wizard.process"))
     return render_template("step2_upload.html", step=2, uploaded=_uploaded(cin, fy))
@@ -283,11 +283,12 @@ def _sheet_config(cin, fy):
         return json.load(fh)
 
 
-def _needs_sheet_picker(xlsx) -> bool:
-    """Ask only when the workbook is genuinely ambiguous: a section with more
-    than one candidate sheet, or candidates that disagree about the scale.
-    A workbook with one sheet per statement all declaring the same scale goes
-    straight to processing exactly as before (no new friction, no multiply)."""
+def _needs_sheet_picker(xlsx, fy) -> bool:
+    """Ask the CS only when reading the workbook as-is could be wrong: a
+    statement with more than one candidate sheet, a sheet whose CELLS hold
+    a scaled unit (thousands/lakhs that must be multiplied — a header alone
+    proves nothing: '#,##0,' shows thousands while storing rupees), or a
+    sheet dated for another year. Otherwise straight to processing."""
     if not xlsx:
         return False
     try:
@@ -295,9 +296,11 @@ def _needs_sheet_picker(xlsx) -> bool:
     except Exception:                      # unreadable: /process reports it plainly
         current_app.logger.exception("sheet candidates failed for %s", xlsx)
         return False
-    if any(len(v) > 1 for v in cands.values()):
-        return True
-    return len({c["factor"] for v in cands.values() for c in v}) > 1
+    fy_end = int(fy[:4]) + 1
+    every = [c for v in cands.values() for c in v]
+    return (any(len(v) > 1 for v in cands.values())
+            or any(c["suggested"] != 1 for c in every)
+            or any(c["years"] and fy_end not in c["years"] for c in every))
 
 
 @bp.route("/sheets", methods=["GET", "POST"])
@@ -330,23 +333,27 @@ def sheets():
             return render_template("step_sheets.html", step=3, errors=errors,
                                    candidates=cands, scales=_SCALE_CHOICES,
                                    titles=services.SECTION_TITLE,
-                                   sections=_SECTIONS, config=config)
+                                   sections=_SECTIONS, config=config,
+                                   fy_end=int(fy[:4]) + 1)
         with open(os.path.join(_filing_dir(cin, fy), "sheet_config.json"), "w") as fh:
             json.dump(config, fh)
         return redirect(url_for("wizard.process"))
     saved = _sheet_config(cin, fy) or {}
+    fy_end = int(fy[:4]) + 1                  # "2024-25" -> 2025
     config = {}
     for sec in _SECTIONS:
-        # default: the candidate with the newest year headers (the statement
-        # for this filing, not an older working copy), at its declared scale
-        best = max(cands[sec], key=lambda c: max(c["years"] or [0]),
-                   default=None)
+        # default: the sheet for THIS filing's year (an undated sheet only if
+        # none is dated), at the scale its cells are in — never a statement
+        # for another year: no default then, the CS must choose
+        this_year = [c for c in cands[sec] if fy_end in c["years"]]
+        undated = [c for c in cands[sec] if not c["years"]]
+        best = (this_year or undated or [None])[0]
         config[sec] = saved.get(sec) or {
             "sheet": best["sheet"] if best else None,
-            "scale": (best or {}).get("factor") or 1}
+            "scale": (best or {}).get("suggested") or 1}
     return render_template("step_sheets.html", step=3, candidates=cands,
                            scales=_SCALE_CHOICES, titles=services.SECTION_TITLE,
-                           sections=_SECTIONS, config=config)
+                           sections=_SECTIONS, config=config, fy_end=fy_end)
 
 
 # ---- Step 3: auto-process ---------------------------------------------
