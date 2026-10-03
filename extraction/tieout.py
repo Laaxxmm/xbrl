@@ -133,9 +133,13 @@ def tieout_report(xlsx_path: str, overrides=None) -> dict:
             if header_row is None:
                 continue
             rep = _scan_sheet(ws, section, captured, header_row, label_col)
-            last = statement_columns(ws, header_row, label_col)["last_row"]
-            rep.uncached = sorted(f"{get_column_letter(c)}{r}"
-                                  for r, c in wb.uncached_formulas(title) if r <= last)
+            # formulas saved without results read as empty: a statement with
+            # no figures read at all is the symptom — only then pay for a
+            # second (formula) read of the workbook to say why
+            if not any(sh == title for sh, _ in captured):
+                last = statement_columns(ws, header_row, label_col)["last_row"]
+                rep.uncached = sorted(f"{get_column_letter(c)}{r}" for r, c
+                                      in wb.uncached_formulas(title) if r <= last)
             sheets.append(rep)
     finally:
         wb.close()
