@@ -36,7 +36,8 @@ class Matcher:
 
     def match(self, label: str, *, expected_period_type=None,
               expected_balance=None, limit: int = 15,
-              memory_label: str = None, numeric_only: bool = False) -> MatchResult:
+              memory_label: str = None, numeric_only: bool = False,
+              prior_year_element=None) -> MatchResult:
         # 1) confirmed memory outranks the model — deterministic replay.
         # memory_label: the row's unique review key when the printed label
         # repeats in one statement (two "TOTAL" rows must not share a mapping)
@@ -72,7 +73,8 @@ class Matcher:
             candidates=candidates, chosen_index=result.index,
             classify_status=result.status,
             expected_period_type=expected_period_type,
-            expected_balance=expected_balance)
+            expected_balance=expected_balance,
+            prior_year_element=prior_year_element)
 
         provenance = {
             "source": "matcher",

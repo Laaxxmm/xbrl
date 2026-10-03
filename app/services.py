@@ -24,6 +24,7 @@ from extraction.excel import (extract_statements, detect_scale_hint,  # noqa: F4
 from matcher.match import Matcher
 from matcher.classify import Classifier, OFFLINE_MODEL
 from matcher.memory import ClientMemory
+from matcher.normalize import normalize_label
 from engine.load import parse_instance
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
@@ -229,6 +230,12 @@ def review_labels(items) -> list:
 
 
 _LABEL_KEYS = {}
+# balance-sheet headings -> which side the lines below sit on (Schedule III
+# vertical form, and the older "sources / application of funds" form)
+_BS_SIDES = {"equity and liabilities": "liabilities", "liabilities": "liabilities",
+             "sources of funds": "liabilities", "assets": "assets",
+             "application of funds": "assets"}
+_SIDE_BALANCE = {"liabilities": "credit", "assets": "debit"}
 
 
 def statement_items(xlsx_path: str, db, overrides=None) -> list:
@@ -243,18 +250,29 @@ def statement_items(xlsx_path: str, db, overrides=None) -> list:
             label_key(r[0]) for r in db.con.execute(
                 "SELECT label FROM labels WHERE lang='en'"))
     result = extract_statements(xlsx_path, overrides)
-    return [li for li in merge_wrapped_labels(result.line_items, _LABEL_KEYS[path])
-            if li.has_value()]
+    merged = merge_wrapped_labels(result.line_items, _LABEL_KEYS[path])
+    side = {}
+    for li in merged:                       # BS side from its own headings
+        if li.section == "BS" and not li.has_value():
+            side["BS"] = _BS_SIDES.get(normalize_label(li.label), side.get("BS"))
+        li.side = side.get(li.section)
+    return [li for li in merged if li.has_value()]
 
 
-def propose_for_line(matcher, db, li, lab=None):
-    """(match, confidence level, reasons) for one statement line: numeric
-    candidates only (the line carries a figure), the statement's period type
-    as the confidence check (BS balances instant, P&L flows duration), and a
-    cash-flow line never auto-green as a balance (instant) element — only
-    opening/closing cash is one."""
+def propose_for_line(matcher, db, li, lab=None, prior=None):
+    """(match, confidence level, reasons) for one statement line. Green needs
+    every computed signal (Guardrail 5): numeric candidates only (the line
+    carries a figure); the statement's period type (BS instant, P&L duration
+    — a mismatch is red); the balance-sheet side from its headings (equity
+    and liabilities credit, assets debit); agreement with the element last
+    year's accepted filing used for this line's prior-year figure (prior);
+    and a cash-flow line is never auto-green as a balance (instant) element —
+    only opening/closing cash is one. (The sibling-rollup signal needs the
+    whole statement: see _rollup_signals.)"""
     m = matcher.match(li.label, memory_label=lab or li.label, numeric_only=True,
-                      expected_period_type=_STATEMENT_PERIOD.get(li.section))
+                      expected_period_type=_STATEMENT_PERIOD.get(li.section),
+                      expected_balance=_SIDE_BALANCE.get(li.side),
+                      prior_year_element=prior)
     level, reasons = m.confidence.level, list(m.confidence.reasons)
     if (li.section == "CFS" and level == "green" and m.source != "memory"
             and m.element and db.element(m.element)["period_type"] == "instant"):
@@ -263,18 +281,114 @@ def propose_for_line(matcher, db, li, lab=None):
     return m, level, reasons
 
 
+def last_year_elements(last_year_xml: str, rp) -> dict:
+    """{rounded figure: {elements}} from last year's accepted filing, when it
+    IS the previous year's (its current year == our prior year): a line whose
+    prior-year figure appears there tells us the element used for it."""
+    from engine.profile import _round_thousands
+    from validators.util import to_decimal
+    _, ctx, _, facts, _ = parse_instance(last_year_xml)
+    nondim = {c.id: c for c in ctx if not c.dims}
+    if not nondim or max(c.period[-1] for c in nondim.values()) != rp.py_end:
+        return {}
+    out = {}
+    for f in facts:
+        c = nondim.get(f.context_id)
+        v = to_decimal(f.value) if c and c.period[-1] == rp.py_end else None
+        if v not in (None, 0):
+            out.setdefault(int(v), set()).add(f.element)
+            out.setdefault(_round_thousands(v), set()).add(f.element)
+    return out
+
+
+def _prior_for(li, prior_map):
+    from engine.profile import _round_thousands
+    from decimal import ROUND_HALF_UP
+    v = li.py_value
+    if not prior_map or v in (None, 0):
+        return None
+    return (prior_map.get(int(Decimal(v).quantize(Decimal(1), ROUND_HALF_UP)))
+            or prior_map.get(_round_thousands(v)))
+
+
+def _descendants(db, element, _seen=None):
+    seen = _seen if _seen is not None else set()
+    for r in db.calc_children(element):
+        if r["child"] not in seen:
+            seen.add(r["child"])
+            _descendants(db, r["child"], seen)
+    return seen
+
+
+def _rollup_signals(items, elements, db) -> dict:
+    """{index: (ok, reason)} — the sibling-rollup check (Guardrail 5). When a
+    named line equals the sum of the run of rows directly above it, the
+    workbook says it totals them; then every row in that run must be
+    proposed as an element that rolls up into the total's element (calc
+    linkbase, any depth). A row that doesn't, and the total, lose green."""
+    out = {}
+    for i, li in enumerate(items):
+        parent = elements[i]
+        if not parent or not li.label.strip() or not li.cy_value:
+            continue                          # all-zero blocks "tie" trivially
+        run, total, j = [], Decimal(0), i - 1
+        while (j >= 0 and items[j].section == li.section and items[j].row is not None
+               and items[j].row == items[j + 1].row - 1 and items[j].cy_value is not None):
+            total += items[j].cy_value
+            run.append(j)
+            if len(run) >= 2 and abs(total - li.cy_value) <= 1:
+                break
+            j -= 1
+        else:
+            continue
+        if (abs(total - li.cy_value) > 1 or any(elements[k] is None for k in run)
+                or sum(1 for k in run if items[k].cy_value) < 2
+                or parent in {elements[k] for k in run}):
+            continue      # unproposed rows; or a roll-forward (opening + change
+                          # = closing of the SAME element), which isn't a calc
+        kids = _descendants(db, parent)
+        stray = [k for k in run if elements[k] not in kids]
+        if not stray:
+            out[i] = (True, f"ties with the {len(run)} lines above (rollup)")
+            continue
+        out[i] = (False, f"the {len(run)} lines above add up to this total, but "
+                         f"{len(stray)} of them don't roll into {parent}")
+        for k in stray:
+            out[k] = (False, f"adds into '{li.label.strip()}' ({parent}) but is "
+                             f"proposed as {elements[k]}, which doesn't roll into it")
+    return out
+
+
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
-                   overrides=None) -> List[ReviewRow]:
+                   overrides=None, fy: str = None,
+                   last_year_xml: str = None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
     item. Returns review rows ordered by statement. overrides = the CS's
-    sheet/scale picks (see extraction.excel.extract_statements)."""
+    sheet/scale picks (see extraction.excel.extract_statements); fy +
+    last_year_xml enable the prior-year-agreement signal."""
     matcher = matcher or make_matcher(db, memory)
     rows = []
     items = statement_items(xlsx_path, db, overrides)
-    for li, lab in zip(items, review_labels(items)):
+    labels = review_labels(items)
+    prior_map = {}
+    if fy and last_year_xml:
+        try:
+            prior_map = last_year_elements(last_year_xml, reporting_period_from_fy(fy))
+        except Exception:                 # unreadable upload: signal just absent
+            logging.exception("last-year XML unreadable: %s", last_year_xml)
+    proposals = [propose_for_line(matcher, db, li, lab, _prior_for(li, prior_map))
+                 if li.label and li.label.strip() else (None, "red", [])
+                 for li, lab in zip(items, labels)]
+    signals = _rollup_signals(items, [p[0].element if p[0] else None
+                                      for p in proposals], db)
+    for i, (li, lab) in enumerate(zip(items, labels)):
         has_label = bool(li.label and li.label.strip())
-        m, level, reasons = propose_for_line(matcher, db, li, lab) \
-            if has_label else (None, "red", [])
+        m, level, reasons = proposals[i]
+        if i in signals and m is not None and m.source != "memory":
+            ok, why = signals[i]
+            reasons = reasons + [why]
+            if not ok and level == "green":
+                level = "amber"
         status = m.classify.status if (m and m.classify) else "no_candidates"
         from_memory = bool(m and m.source == "memory")
         cands = m.candidates[:8] if m else []

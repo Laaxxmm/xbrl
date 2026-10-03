@@ -537,3 +537,54 @@ def test_written_xml_must_read_back_as_built(tmp_path, db):
     assert fidelity_findings(xml, facts) == []
     extra = facts + [Fact("Reserves", "I_CY", "1", "INR", "-1")]
     assert [f.code for f in fidelity_findings(xml, extra)] == ["XML_FIDELITY"]
+
+
+# ------------------------------------------- Guardrail 5: computed signals
+def test_balance_sheet_side_signal_flags_wrong_side_elements(db):
+    """BS headings give each line its side (equity & liabilities = credit,
+    assets = debit); a proposal on the wrong side can't be green. Real case:
+    Syeds' 'Deferred tax liabilities' was proposed as a debit element."""
+    from app.services import statement_items, propose_for_line, make_matcher
+    items = statement_items(XLSX, db)
+    sides = {li.label: li.side for li in items if li.section == "BS"}
+    assert sides["(a) Share capital"] == "liabilities"
+    assert any(v == "assets" for v in sides.values())
+    m = make_matcher(db)
+    dtl = next(li for li in items if "deferred tax" in li.label.lower()
+               and li.section == "BS")
+    res, level, reasons = propose_for_line(m, db, dtl)
+    assert db.element(res.element)["balance"] == "debit"     # offline top-1
+    assert level != "green" and any("balance mismatch" in r for r in reasons)
+
+
+def test_prior_year_agreement_and_sibling_rollup_signals(db):
+    from decimal import Decimal as D
+    from extraction.model import LineItem
+    from app.services import _rollup_signals, _prior_for, propose_for_line, make_matcher
+    # rollup: a named total equal to the rows above -> every row must roll in
+    items = [LineItem("Cost of materials consumed", "PL", D(100), row=10),
+             LineItem("Employee benefits expense", "PL", D(50), row=11),
+             LineItem("Total expenses", "PL", D(150), row=12)]
+    ok = _rollup_signals(items, ["CostOfMaterialsConsumed", "EmployeeBenefitExpense",
+                                 "Expenses"], db)
+    assert ok[2][0] is True
+    bad = _rollup_signals(items, ["CostOfMaterialsConsumed", "TradePayables",
+                                  "Expenses"], db)
+    assert bad[2][0] is False and bad[1][0] is False and 0 not in bad
+    # zeros and same-element roll-forwards are never judged
+    zero = [LineItem("a", "BS", D(0), row=1), LineItem("b", "BS", D(0), row=2),
+            LineItem("c", "BS", D(0), row=3)]
+    assert _rollup_signals(zero, ["X", "Y", "Z"], db) == {}
+    cash = [LineItem("Net increase", "CFS", D(5), row=1),
+            LineItem("Opening cash", "CFS", D(10), row=2),
+            LineItem("Closing cash", "CFS", D(15), row=3)]
+    assert _rollup_signals(cash, ["IncreaseDecreaseInCashAndCashEquivalents",
+                                  "CashAndCashEquivalents", "CashAndCashEquivalents"], db) == {}
+    # prior-year agreement: last year's filing used ShareCapital for this figure
+    li = LineItem("Share capital", "BS", D(51000000), py_value=D(51000000), row=3,
+                  side="liabilities")
+    prior = _prior_for(li, {51000000: {"ShareCapital"}})
+    res, level, reasons = propose_for_line(make_matcher(db), db, li, prior=prior)
+    assert res.element == "ShareCapital" and any("agrees with last year" in r for r in reasons)
+    res, level, reasons = propose_for_line(make_matcher(db), db, li, prior={"Reserves"})
+    assert level != "green" and any("last year's filing used" in r for r in reasons)

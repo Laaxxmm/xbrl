@@ -369,7 +369,8 @@ def process():
             return redirect(url_for("wizard.upload"))
         try:
             rows = services.process_filing(xlsx, current_app.taxonomy,
-                                           _memory(cin), overrides=overrides)
+                                           _memory(cin), overrides=overrides,
+                                           fy=fy, last_year_xml=_last_year_xml(cin, fy))
         except Exception as exc:                     # malformed/unreadable workbook
             current_app.logger.exception("process_filing failed for %s", xlsx)
             return render_template(

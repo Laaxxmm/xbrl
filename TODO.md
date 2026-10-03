@@ -358,9 +358,15 @@ Ordered build list for sample-client readiness:
         a different file needs a new sign-off; audited with the hash.
       • Client data owner-only at rest (umask 077; clients dir 0700,
         app.db 0600).
-- [ ] Next guardrail candidates: wire the plumbed confidence signals
-      (debit/credit side, sibling rollup, prior-year agreement); re-run the
-      real-client E2E audit on current code.
+- [x] Guardrail 5 signals connected (green needs all): BS side from its
+      headings (E&L credit / assets debit), prior-year agreement with the
+      element last year's accepted filing used for the line's PY figure,
+      sibling rollup (a named total equal to the rows above: each row must
+      roll into the total's element; zero blocks and same-element
+      roll-forwards skipped). Real catches: Syeds "Deferred tax liabilities"
+      as a debit element, HPL "Non-current investments" as
+      NoncurrentLiabilities, Syeds financing lines as BS elements.
+- [ ] Re-run the real-client E2E audit on current code (in progress 3 Oct).
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the

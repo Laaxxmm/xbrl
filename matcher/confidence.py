@@ -89,11 +89,14 @@ def compute_confidence(*, candidates, chosen_index, classify_status,
 
     # --- prior-year agreement (returning client) -----------------------
     prior_ok = None
-    if prior_year_element is not None:
-        prior_ok = (chosen.element == prior_year_element)
+    if prior_year_element:
+        prior = ({prior_year_element} if isinstance(prior_year_element, str)
+                 else set(prior_year_element))     # equal figures: any of them
+        prior_ok = chosen.element in prior
         factors["prior_ok"] = prior_ok
-        reasons.append("agrees with last year" if prior_ok
-                       else f"differs from last year ({prior_year_element})")
+        reasons.append("agrees with last year's filing" if prior_ok
+                       else "last year's filing used "
+                            f"{' / '.join(sorted(prior))} for this figure")
 
     if rollup_ok is not None:
         factors["rollup_ok"] = rollup_ok

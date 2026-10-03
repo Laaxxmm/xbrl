@@ -60,6 +60,7 @@ class LineItem:
     py_source: Optional[SourceRef] = None
     note_ref: Optional[str] = None
     row: Optional[int] = None
+    side: Optional[str] = None              # BS: "liabilities" | "assets" (headings)
 
     @property
     def norm_label(self) -> str:
