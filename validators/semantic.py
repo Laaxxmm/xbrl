@@ -36,6 +36,10 @@ def _cy_py_context_pairs(fs):
 
 
 def validate_semantic(fs, db) -> list:
+    ws = {}
+    for child, w in db.con.execute("SELECT child, weight FROM calculation"):
+        ws.setdefault(child, set()).add(w)
+    subtract_only = {c for c, w in ws.items() if w == {-1.0}}
     findings = []
 
     # YoY magnitude anomalies (the "₹2L last year, ₹2Cr this year" flag)
@@ -74,6 +78,14 @@ def validate_semantic(fs, db) -> list:
             findings.append(Finding(
                 "SIGN_UNUSUAL", Severity.WARNING,
                 f"{f.element} is negative on the balance sheet: {d}",
+                element=f.element, context_id=f.context_id))
+        if d < 0 and f.element in subtract_only:
+            # accepted filings never carry these negative: the taxonomy
+            # subtracts them, so a negative is an outflow filed as shown
+            findings.append(Finding(
+                "SIGN_CONVENTION", Severity.ERROR,
+                f"{f.element} is filed negative ({d}) but the taxonomy only "
+                f"ever subtracts it — file the amount (positive)",
                 element=f.element, context_id=f.context_id))
 
     return findings

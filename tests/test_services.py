@@ -677,3 +677,51 @@ def test_derived_total_filed_only_once_the_cs_confirms_it(tmp_path, db):
     assert {f.context_id for f in tax} == {"D_CY", "D_PY"}
     assert not any(f.code == "TOTAL_NOT_CONFIRMED" and f.element == "TaxExpense"
                    for f in out["report"].errors)
+
+
+# ------------------------------------------------------------ signs (NEW-3)
+def test_presentation_signs_follow_the_workbooks_own_arithmetic(db):
+    """Accepted filings carry amounts in the taxonomy's convention (an
+    element the taxonomy only subtracts is always positive). A workbook that
+    shows EFFECTS — outflows in brackets, 'Add/(Less): Deferred tax (4,244)'
+    — sums its lines plainly; one in convention ties only with the weights."""
+    from decimal import Decimal as D
+    from extraction.model import LineItem
+    from app.services import presentation_signs
+    L = lambda r, label, cy, py=None, sec="CFS": LineItem(label, sec, D(cy),
+                                                          None if py is None else D(py), row=r)
+    # Syeds investing block: purchase shown (10,553,000); plain sum ties
+    items = [L(1, "Purchase of PPE", -100), L(2, "Sale of PPE", 30),
+             L(3, "Net cash used in investing", -70)]
+    els = ["PurchaseOfTangibleAssetsClassifiedAsInvestingActivities",
+           "ProceedsFromSalesOfTangibleAssetsClassifiedAsInvestingActivities",
+           "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems"]
+    assert set(presentation_signs(items, els, db)) == {0}
+    # Syeds P&L: tax shown positive, profit = PBT - tax -> convention, no flips
+    pl = [L(1, "Profit before tax", 1000, 900, "PL"), L(2, "Current tax", 200, 180, "PL"),
+          L(3, "Deferred tax", 50, -20, "PL"), L(4, "Profit for the period", 750, 740, "PL")]
+    pl_els = ["ProfitBeforeTax", "CurrentTax", "DeferredTax", "ProfitLossForPeriod"]
+    assert presentation_signs(pl, pl_els, db) == {}
+    # Skynet P&L: 'Add/(Less): Deferred tax' shows the effect -> flipped
+    sk = [L(1, "Profit before tax", 0, 570, "PL"), L(2, "Less: Current tax", 0, 0, "PL"),
+          L(3, "Add/(Less): Deferred tax", 0, -4, "PL"), L(4, "Profit for the period", 0, 566, "PL")]
+    flips = presentation_signs(sk, pl_els, db)
+    assert flips.get(2, (None,))[0] == -1 and 0 not in flips and 3 not in flips
+    # fallback: a subtract-only element shown negative, no total to judge by
+    alone = [L(5, "Interest paid", -77)]
+    assert presentation_signs(alone, ["PurchaseOfTangibleAssetsClassifiedAsInvestingActivities"],
+                              db)[0][0] == -1
+
+
+def test_negative_subtract_only_element_is_a_sign_error(db, golden_facts=None):
+    from engine.facts import Fact
+    from engine.contexts import generate_base_contexts
+    from app.services import reporting_period_from_fy
+    from validators import validate_all
+    ctxs = generate_base_contexts(reporting_period_from_fy(FY), cin="X")
+    bad = Fact("PurchaseOfTangibleAssetsClassifiedAsInvestingActivities", "D_CY",
+               value="-10553000", unit_id="INR", decimals="-1")
+    assert "SIGN_CONVENTION" in [f.code for f in validate_all([bad], ctxs, db).errors]
+    ok = Fact("PurchaseOfTangibleAssetsClassifiedAsInvestingActivities", "D_CY",
+              value="10553000", unit_id="INR", decimals="-1")
+    assert "SIGN_CONVENTION" not in [f.code for f in validate_all([ok], ctxs, db).errors]

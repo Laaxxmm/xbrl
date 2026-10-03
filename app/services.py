@@ -105,6 +105,12 @@ FRIENDLY_ERRORS = {
     "XML_FIDELITY": {
         "what": "The XML written to disk doesn't read back exactly as built.",
         "fix": "Nothing is filed. This is a tool fault — report it."},
+    "SIGN_NORMALISED": {
+        "what": "The workbook shows this line with the sign of its effect (an "
+                "outflow in brackets); MCA files the amount in the taxonomy's "
+                "convention, so the sign was turned.",
+        "fix": "Nothing to do if the line is right — check it once against "
+               "the accounts."},
     "TOTAL_NOT_CONFIRMED": {
         "what": "A total MCA requires isn't printed in your workbook, but it "
                 "can be computed from the lines you confirmed.",
@@ -899,17 +905,101 @@ def confirmed_line_values(xlsx_path: str, db, memory, overrides=None) -> dict:
     from engine.profile import _round_thousands
     filed = {}
     items = statement_items(xlsx_path, db, overrides)
+    els = []
     for li, lab in zip(items, review_labels(items)):
         el = memory.element_for(lab, li.section)
-        if not el or element_fits_row(db, el, li.section):
+        els.append(el if el and not element_fits_row(db, el, li.section) else None)
+    signs = presentation_signs(items, els, db)          # same convention as filed
+    for idx, (li, el) in enumerate(zip(items, els)):
+        if not el:
             continue
         e = db.element(el)
+        mult = signs.get(idx, (1, None))[0]
         cy_ctx, py_ctx = _BASE[e["period_type"]]
         for ctx, v in ((cy_ctx, li.cy_value), (py_ctx, li.py_value)):
             if v is not None:
+                v = v * mult
                 filed.setdefault((el, ctx), _round_thousands(v)
                                  if e["data_type"] == "monetaryItemType" else v)
     return filed
+
+
+def _path_weight(db, child, parent, depth=0):
+    """Product of calc weights from child up to parent (+1 / -1), or None
+    when child doesn't roll into parent."""
+    if child == parent:
+        return 1
+    if depth > 8:
+        return None
+    for p, w in db.con.execute("SELECT DISTINCT parent, weight FROM calculation "
+                               "WHERE child=?", (child,)):
+        up = _path_weight(db, p, parent, depth + 1)
+        if up is not None:
+            return int(w) * up
+    return None
+
+
+def _subtract_only(db, element) -> bool:
+    ws = {w for (w,) in db.con.execute(
+        "SELECT DISTINCT weight FROM calculation WHERE child=?", (element,))}
+    return ws == {-1.0}
+
+
+def presentation_signs(items, elements, db) -> dict:
+    """{row index: (multiplier, why)} — lines whose figure the workbook shows
+    with the sign of its EFFECT on a total ("Purchase of fixed assets
+    (10,553,000)", "Add/(Less): Deferred tax (4,244,214)") while the filing
+    carries the amount in the taxonomy's convention (accepted filings: an
+    element the taxonomy only subtracts is always filed positive).
+    Decided from the workbook's own arithmetic: for each confirmed total,
+    the confirmed lines above it that roll into it (headings may sit
+    between) — if their PLAIN sum ties to the total and the taxonomy-
+    weighted sum doesn't, the workbook shows effects, so lines the taxonomy
+    subtracts on the way to that total are flipped. If the weighted sum
+    ties, figures are already in convention. Fallback: a subtract-only
+    element shown negative is filed as its amount."""
+    from decimal import Decimal as D
+    out = {}
+    for i, li in enumerate(items):
+        P = elements[i]
+        if not P or not li.label.strip() or li.cy_value is None:
+            continue
+        run, ws = [], []
+        for j in range(i - 1, -1, -1):
+            lj = items[j]
+            if lj.section != li.section or li.row - lj.row > 15 or not elements[j]:
+                break
+            w = _path_weight(db, elements[j], P)
+            if w is None or elements[j] == P:
+                break
+            run.append(j); ws.append(w)
+            if len(run) < 2 or -1 not in ws:
+                continue
+            decided = None
+            for attr in ("cy_value", "py_value"):
+                total = getattr(li, attr)
+                vals = [getattr(items[k], attr) or D(0) for k in run]
+                if total is None or not any(v for v, w in zip(vals, ws) if w == -1):
+                    continue                     # no subtracted figure: says nothing
+                plain, signed = sum(vals), sum(w * v for w, v in zip(ws, vals))
+                if abs(signed - total) <= 1:
+                    decided = "convention"
+                elif abs(plain - total) <= 1:
+                    decided = decided or "effects"
+            if decided == "effects":
+                for k, w in zip(run, ws):
+                    if w == -1:
+                        out[k] = (-1, f"shown with its effect on '{li.label.strip()}'; "
+                                      f"the taxonomy subtracts it there, so the "
+                                      f"amount is filed")
+            if decided:
+                break
+    for i, li in enumerate(items):
+        if i not in out and elements[i] and _subtract_only(db, elements[i]) and any(
+                v is not None and v < 0 for v in (li.cy_value, li.py_value)):
+            out[i] = (-1, "the taxonomy only ever subtracts this element, so its "
+                          "amount is filed (accepted filings never carry it negative)")
+    return out
 
 
 def _has_figure(li) -> bool:
@@ -1029,10 +1119,14 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # note-schedule sheets keep their own scale (per-note config if a workbook
     # ever mixes them)
     items = statement_items(xlsx_path, db, overrides)
+    labels = review_labels(items)
     misfits = []
     pending = {}                     # section -> labels of unresolved lines
-    for li, lab in zip(items, review_labels(items)):
-        element = memory.element_for(lab, li.section)
+    confirmed = [memory.element_for(lab, li.section) for li, lab in zip(items, labels)]
+    signs = presentation_signs(items, [e if e and not element_fits_row(db, e, li.section)
+                                       else None for e, li in zip(confirmed, items)], db)
+    for idx, (li, lab) in enumerate(zip(items, labels)):
+        element = confirmed[idx]
         if element is None:
             if li.label and li.label.strip() and not memory.is_excluded(lab, li.section):
                 unmapped += 1                   # unnamed subtotals aren't gaps
@@ -1052,10 +1146,14 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         unit_id, decimals = derive_unit(e["data_type"])
         monetary = e["data_type"] == "monetaryItemType"
 
+        mult = signs.get(idx, (1, None))[0]
+
         def _v(value):
             # full-rupee figures filed in '000 (LevelOfRounding=Thousands), so
             # primaries round consistently with the note schedules -> a uniform
-            # filing whose calc rollups still tie at the filing's precision
+            # filing whose calc rollups still tie at the filing's precision;
+            # sign in the taxonomy's convention (presentation_signs)
+            value = value * mult
             return str(_round_thousands(value) if monetary else value)
 
         if li.cy_value is not None:
@@ -1121,6 +1219,14 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             report.add("TIEOUT_INCOMPLETE", Severity.ERROR,
                        f"{sh['sheet']}: {len(sh['missed'])} figures in the statement "
                        f"were not read — {cells}.")
+    for idx, (mult, why) in sorted(signs.items()):
+        li = items[idx]
+        if confirmed[idx] and any(v not in (None, 0) for v in (li.cy_value, li.py_value)):
+            report.add("SIGN_NORMALISED", Severity.WARNING,
+                       f"'{labels[idx]}' ({SECTION_TITLE.get(li.section, li.section)}) "
+                       f"is filed as {-li.cy_value if li.cy_value else 0:,.0f} (shown "
+                       f"{li.cy_value or 0:,.0f}) under {confirmed[idx]} — {why}.",
+                       element=confirmed[idx])
     if derivable:                     # say exactly how, instead of "missing"
         names = {d["element"] for d in derivable}
         report.findings = [f for f in report.findings if not (
