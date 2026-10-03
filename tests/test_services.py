@@ -310,14 +310,27 @@ def test_bulk_confirm_section(tmp_path, db):
 
 
 # ---------------------------------------------------------------- footnotes
-def test_borrowings_footnote_attached_with_tie_out(db):
+def _ltb_confirmed_memory(tmp_path, db):
+    """A memory holding only the CS confirmation these tests need (the
+    balance-sheet Long-term borrowings row) — never the real client's
+    mutable mappings."""
+    from app.services import review_labels
+    from extraction.excel import extract_statements
+    items = extract_statements(XLSX).with_values()
+    lab = next(l for li, l in zip(items, review_labels(items))
+               if li.section == "BS" and "long-term borrowings" in li.label.lower())
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm(lab, "LongTermBorrowings", source="manual", confirmed_by="test")
+    return mem
+
+
+def test_borrowings_footnote_attached_with_tie_out(tmp_path, db):
     """Forward build attaches the Long-term borrowings sub-ledger breakup as an
     XHTML footnote to the primary LongTermBorrowings fact, tie-out enforced:
     the fact value == '000-rounded sum of the note lines, Total in the footnote
     matches, and the instance carries the footnote link."""
     from app.services import generate_from_confirmed
-    mem = ClientMemory(CIN, clients_root=os.path.join(REPO_ROOT, "data",
-                                                       "clients"), db=db)
+    mem = _ltb_confirmed_memory(tmp_path, db)
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     ltb = [f for f in out["facts"]
            if f.element == "LongTermBorrowings" and f.footnote]
@@ -329,7 +342,7 @@ def test_borrowings_footnote_attached_with_tie_out(db):
     assert b"footnoteArc" in out["xml"]
 
 
-def test_borrowings_footnote_negative_tie_out(db, monkeypatch):
+def test_borrowings_footnote_negative_tie_out(tmp_path, db, monkeypatch):
     """If the breakup does NOT reconcile to the emitted fact, no footnote is
     attached — a wrong breakup is never emitted."""
     from app.services import generate_from_confirmed
@@ -342,11 +355,10 @@ def test_borrowings_footnote_negative_tie_out(db, monkeypatch):
                 ] + real[1:]
     monkeypatch.setattr("extraction.notes.extract_note_lines",
                         lambda xlsx, title: tampered)
-    mem = ClientMemory(CIN, clients_root=os.path.join(REPO_ROOT, "data",
-                                                       "clients"), db=db)
+    mem = _ltb_confirmed_memory(tmp_path, db)
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
-    assert all(f.footnote is None for f in out["facts"]
-               if f.element == "LongTermBorrowings")
+    ltb = [f for f in out["facts"] if f.element == "LongTermBorrowings"]
+    assert ltb and all(f.footnote is None for f in ltb)       # fact, no footnote
 
 
 def test_confirmed_unnamed_total_reaches_the_filing(tmp_path, db):
