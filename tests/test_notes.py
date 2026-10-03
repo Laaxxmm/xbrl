@@ -203,3 +203,49 @@ def test_forward_generation_uses_note_without_profile(db, tmp_path):
             assert el.text == "51000000"
             found = True
     assert found, "share-capital-by-class fact from the note not in generated XML"
+
+
+# --------------------------------------- notes beyond the Syeds layout
+def test_notes_with_indented_labels_and_notes_under_a_statement(tmp_path):
+    """HPL indents note line labels one column in from the title; Skynet
+    annexes its notes UNDER the balance sheet with one shared year header
+    far above, and its descriptions mention years ('(2023 : 10,000,000)
+    Equity shares'). Notes on an older statement copy are never read."""
+    import openpyxl
+    from extraction.notes import extract_share_capital, extract_inventories
+    wb = openpyxl.Workbook(); wb.remove(wb.active)
+    old = wb.create_sheet("Balance Sheet In Lakh")          # an older copy, first
+    old["B2"] = "Particulars"; old["F2"] = "31.03.2023"; old["G2"] = "31.03.2022"
+    old["B5"] = "Share Capital"; old["B6"] = "Issued, Subscribed & Paid-Up :"
+    old["F7"] = 999; old["G7"] = 999
+    bs = wb.create_sheet("Balance Sheet")
+    bs["C1"] = "Particulars"; bs["F1"] = "31.03.2025"; bs["G1"] = "31.03.2024"
+    bs["C2"] = "Share capital"; bs["F2"] = 100000000; bs["G2"] = 100000000
+    bs["C4"] = "Particulars"; bs["F4"] = "As at"; bs["F5"] = "31.03.2025"; bs["G5"] = "31.03.2024"
+    bs["B8"] = "Share Capital "
+    bs["B9"] = "Authorised :"; bs["C10"] = "(2023 : 10,000,000) Equity shares"
+    bs["F10"] = 100000000; bs["G10"] = 100000000
+    bs["B12"] = "Issued, Subscribed & Paid-Up :"; bs["C13"] = "(2023 : 10,000,000) Equity shares"
+    bs["F13"] = 100000000; bs["G13"] = 100000000
+    for r in range(14, 60):
+        bs.cell(r, 3, f"other note line {r}")
+    bs["B60"] = "Inventories"; bs["C61"] = "Stock In Trade"; bs["F61"] = 303974723; bs["G61"] = 324062356
+    p = tmp_path / "notes.xlsx"; wb.save(p)
+    sc = extract_share_capital(str(p), {"Balance Sheet"})
+    assert sc.issued_value == 100000000 and sc.source.cell == "F13"
+    inv = extract_inventories(str(p), {"Balance Sheet"})
+    assert inv.value == 303974723 and inv.component_label == "Stock In Trade"
+    assert extract_share_capital(str(p), set()) is None        # statement sheets not chosen
+
+
+HPL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                   "data", "clients", "U51101KA1973PLC002373", "filings", "2023-24", "uploads")
+
+
+@pytest.mark.skipif(not os.path.isdir(HPL), reason="client files not present")
+def test_real_hpl_share_capital_note_is_read():
+    from extraction.notes import extract_share_capital
+    x = next(os.path.join(HPL, f) for f in os.listdir(HPL)
+             if f.startswith("financials_") and f.endswith(".xlsx"))
+    sc = extract_share_capital(x)
+    assert sc.authorised_value == 110000000 and sc.issued_value == 108585310

@@ -52,17 +52,53 @@ class ShareCapitalNote:
         }
 
 
+def _find_title(ws, title_norm, start=1):
+    """(row, col) of a note title cell — normalised text equal to title_norm
+    in the first columns — at or below `start`, else (None, None)."""
+    for r in range(start, ws.max_row + 1):
+        for c in range(1, min(ws.max_column, 6) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str) and normalize_label(v) == title_norm:
+                return r, c
+    return None, None
+
+
+def _row_text(ws, r, c0, width=4):
+    """(raw, normalised) label of a note row: the first text cell from the
+    note's title column rightwards — note layouts often indent line labels
+    one or two columns in from the title (HPL)."""
+    for c in range(c0, c0 + width):
+        v = ws.cell(r, c).value
+        if isinstance(v, str) and v.strip() and not re.fullmatch(r"\(?[a-z0-9ivx]{1,4}[).]", v.strip(), re.I):
+            return v, normalize_label(v)
+    return None, ""
+
+
 def _note_value_columns(ws, start, span=4):
     """Current/previous-year columns for a note's sub-table, by the years in
-    the few header rows under the note title (current year = max year)."""
-    cols = []
-    for c in range(1, ws.max_column + 1):
-        text = " ".join(
-            str(ws.cell(r, c).value) for r in range(start, start + span)
-            if ws.cell(r, c).value not in (None, ""))
-        years = _YEAR.findall(text)
-        if years:
-            cols.append((c, max(int(y) for y in years)))
+    the few header rows under the note title (current year = max year) — or,
+    failing that, in the nearest header rows ABOVE it (notes annexed under a
+    statement share one 'Particulars / 31.03.2025' header, Skynet)."""
+    body = range(start, min(start + 30, ws.max_row) + 1)
+
+    def year_cols(r0, r1):
+        """Columns dated in rows r0..r1-1 that ALSO carry figures in the note
+        — a year inside a description ('(2023 : 10,000,000) Equity shares')
+        doesn't make a text column a year column."""
+        out = []
+        for c in range(1, ws.max_column + 1):
+            text = " ".join(str(ws.cell(r, c).value) for r in range(max(r0, 1), r1)
+                            if ws.cell(r, c).value not in (None, ""))
+            years = _YEAR.findall(text)
+            if years and any(isinstance(ws.cell(r, c).value, (int, float))
+                             and not isinstance(ws.cell(r, c).value, bool) for r in body):
+                out.append((c, max(int(y) for y in years)))
+        return out
+    cols = year_cols(start, start + span)
+    for up in range(1, 250):                  # up to the shared header
+        if cols:
+            break
+        cols = year_cols(start - up - 1, start - up + 1)
     cols.sort(key=lambda x: x[1], reverse=True)
     cy = cols[0][0] if cols else None
     py = cols[1][0] if len(cols) > 1 else None
@@ -79,17 +115,8 @@ def _value_near(ws, label_row, value_col, lookahead=3):
     return None, None
 
 
-def _extract_from_sheet(ws) -> Optional[ShareCapitalNote]:
-    # locate the "share capital" note title
-    note_row = note_col = None
-    for r in range(1, ws.max_row + 1):
-        for c in range(1, min(ws.max_column, 6) + 1):
-            if normalize_label(ws.cell(r, c).value
-                               if isinstance(ws.cell(r, c).value, str) else "") == "share capital":
-                note_row, note_col = r, c
-                break
-        if note_row:
-            break
+def _extract_from_sheet(ws, start=1) -> Optional[ShareCapitalNote]:
+    note_row, note_col = _find_title(ws, "share capital", start)
     if note_row is None:
         return None
 
@@ -101,9 +128,7 @@ def _extract_from_sheet(ws) -> Optional[ShareCapitalNote]:
     auth_src = issued_src = None
     par = None
     for r in range(note_row, min(note_row + 30, ws.max_row) + 1):
-        text = normalize_label(ws.cell(r, note_col).value
-                               if isinstance(ws.cell(r, note_col).value, str) else "")
-        raw = ws.cell(r, note_col).value
+        raw, text = _row_text(ws, r, note_col)
         if isinstance(raw, str) and par is None:
             m = _PAR.search(raw)
             if m:
@@ -124,9 +149,9 @@ def _extract_from_sheet(ws) -> Optional[ShareCapitalNote]:
         source=issued_src or auth_src)
 
 
-def extract_share_capital(xlsx_path: str) -> Optional[ShareCapitalNote]:
+def extract_share_capital(xlsx_path: str, statement_sheets=()) -> Optional[ShareCapitalNote]:
     """Find and read the share-capital note from any sheet of the workbook."""
-    return _scan(xlsx_path, _extract_from_sheet)
+    return _scan(xlsx_path, _extract_from_sheet, statement_sheets)
 
 
 # ---------------------------------------------------------------- reserves
@@ -157,16 +182,8 @@ class ReservesNote:
         }
 
 
-def _extract_reserves_from_sheet(ws) -> Optional[ReservesNote]:
-    note_row = note_col = None
-    for r in range(1, ws.max_row + 1):
-        for c in range(1, min(ws.max_column, 6) + 1):
-            v = ws.cell(r, c).value
-            if isinstance(v, str) and normalize_label(v) == "reserves and surplus":
-                note_row, note_col = r, c
-                break
-        if note_row:
-            break
+def _extract_reserves_from_sheet(ws, start=1) -> Optional[ReservesNote]:
+    note_row, note_col = _find_title(ws, "reserves and surplus", start)
     if note_row is None:
         return None
     cy_col, _ = _note_value_columns(ws, note_row)
@@ -176,8 +193,7 @@ def _extract_reserves_from_sheet(ws) -> Optional[ReservesNote]:
     component = opening = profit = closing = None
     src = None
     for r in range(note_row, min(note_row + 15, ws.max_row) + 1):
-        raw = ws.cell(r, note_col).value
-        text = normalize_label(raw if isinstance(raw, str) else "")
+        raw, text = _row_text(ws, r, note_col)
         if component is None and r > note_row and "surplus" in text \
                 and text != "reserves and surplus":
             component = raw
@@ -194,9 +210,9 @@ def _extract_reserves_from_sheet(ws) -> Optional[ReservesNote]:
         opening=opening, profit=profit, closing=closing, source=src)
 
 
-def extract_reserves(xlsx_path: str) -> Optional[ReservesNote]:
+def extract_reserves(xlsx_path: str, statement_sheets=()) -> Optional[ReservesNote]:
     """Find and read the reserves-and-surplus note from any sheet."""
-    return _scan(xlsx_path, _extract_reserves_from_sheet)
+    return _scan(xlsx_path, _extract_reserves_from_sheet, statement_sheets)
 
 
 # ---------------------------------------------------------------- inventories
@@ -210,16 +226,8 @@ class InventoriesNote:
         return {"member": member, "inventories": self.value}
 
 
-def _extract_inventories_from_sheet(ws) -> Optional[InventoriesNote]:
-    note_row = note_col = None
-    for r in range(1, ws.max_row + 1):
-        for c in range(1, min(ws.max_column, 6) + 1):
-            v = ws.cell(r, c).value
-            if isinstance(v, str) and normalize_label(v) == "inventories":
-                note_row, note_col = r, c
-                break
-        if note_row:
-            break
+def _extract_inventories_from_sheet(ws, start=1) -> Optional[InventoriesNote]:
+    note_row, note_col = _find_title(ws, "inventories", start)
     if note_row is None:
         return None
     cy_col, _ = _note_value_columns(ws, note_row)
@@ -228,12 +236,11 @@ def _extract_inventories_from_sheet(ws) -> Optional[InventoriesNote]:
 
     component = value = src = None
     for r in range(note_row + 1, min(note_row + 12, ws.max_row) + 1):
-        raw = ws.cell(r, note_col).value
-        text = normalize_label(raw if isinstance(raw, str) else "")
+        raw, text = _row_text(ws, r, note_col)
         if text in ("", "particulars", "inventories", "total"):
             continue
         v, s = _value_near(ws, r, cy_col, lookahead=0)
-        if v is not None:                 # first stock component line
+        if v:                             # first stock component carrying stock
             component, value, src = raw, v, s
             break
     if value is None:
@@ -242,9 +249,9 @@ def _extract_inventories_from_sheet(ws) -> Optional[InventoriesNote]:
                            value=value, source=src)
 
 
-def extract_inventories(xlsx_path: str) -> Optional[InventoriesNote]:
+def extract_inventories(xlsx_path: str, statement_sheets=()) -> Optional[InventoriesNote]:
     """Find and read the inventories note from any sheet."""
-    return _scan(xlsx_path, _extract_inventories_from_sheet)
+    return _scan(xlsx_path, _extract_inventories_from_sheet, statement_sheets)
 
 
 # ---------------------------------------------------------------- PPE schedule
@@ -412,21 +419,36 @@ def extract_note_lines(xlsx_path: str, note_title: str) -> list:
 
 
 # ---------------------------------------------------------------- shared
-def _scan(xlsx_path, extractor):
+def _below_statement(ws) -> int:
+    """First row after the statement on a statement sheet."""
+    from extraction.excel import _find_header_row, _statement_end
+    hr, _ = _find_header_row(ws)
+    return (_statement_end(ws, hr) + 1) if hr else ws.max_row + 1
+
+
+def _scan(xlsx_path, extractor, statement_sheets=()):
     """Run a per-sheet extractor over the workbook; return the first hit with
-    its source stamped with the document name. Primary statement sheets
-    (BS/PL/CFS) are skipped — notes never live there, and their line items
-    would otherwise shadow the note tables."""
+    its source stamped with the document name. Statement sheets are only
+    searched BELOW their statement (notes annexed under it, as Skynet does)
+    and only the ones chosen for this filing (statement_sheets) — never an
+    older-year copy ('Balance Sheet In Lakh'); their line items would
+    otherwise shadow the note tables."""
     import os
-    from extraction.excel import _SECTION_ALIASES
+    from extraction.excel import _SECTION_ALIASES, _section_for_sheet
     primary = {normalize_label(a) for aliases in _SECTION_ALIASES.values()
                for a in aliases}
     wb = open_book(xlsx_path)
     try:
         for ws in wb.worksheets:
-            if normalize_label(ws.title) in primary:   # skip BS/PL/CFS exactly
-                continue
-            note = extractor(ws)
+            start = 1
+            title = normalize_label(ws.title)
+            statement = (title in primary or ws.title in statement_sheets or (
+                _section_for_sheet(ws.title) and not {"note", "notes"} & set(title.split())))
+            if statement:
+                if ws.title not in statement_sheets:
+                    continue                    # not this filing's statement sheet
+                start = _below_statement(ws)
+            note = extractor(ws, start)
             if note is not None:
                 if note.source:
                     note.source = SourceRef(

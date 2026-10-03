@@ -689,7 +689,13 @@ def rows_to_dicts(rows: List[ReviewRow]) -> list:
     return out
 
 
-def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
+def _statement_sheets(xlsx_path, overrides=None) -> set:
+    """The sheets read as this filing's statements — notes annexed under
+    them are read too; other statement copies (older years) never are."""
+    return set(extract_statements(xlsx_path, overrides).meta["sections"].values())
+
+
+def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
     """Read-only view of the note schedules the generator picks up from the
     Note BS / Note PL sheets, so the CS can see what was captured (and how each
     class maps to a taxonomy member) before generating. Figures are shown as
@@ -710,7 +716,8 @@ def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
             return None
 
     sections = []
-    n = _try(lambda: extract_share_capital(xlsx_path))
+    stmts = _statement_sheets(xlsx_path, overrides)
+    n = _try(lambda: extract_share_capital(xlsx_path, stmts))
     if n:
         m = share_class_member(n.class_label, db)
         sections.append({"title": "Share capital", "member_axis": "share class",
@@ -720,7 +727,7 @@ def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
                 {"label": f"{n.class_label} — authorised capital",
                  "value": str(n.authorised_value), "source": _src(n.source), "member": m},
             ]})
-    n = _try(lambda: extract_reserves(xlsx_path))
+    n = _try(lambda: extract_reserves(xlsx_path, stmts))
     if n:
         m = reserve_component_member(n.component_label, db)
         sections.append({"title": "Reserves & surplus", "member_axis": "reserve component",
@@ -730,7 +737,7 @@ def note_schedule_summary(xlsx_path: str, db) -> List[dict]:
                 {"label": f"{n.component_label} — profit for the year",
                  "value": str(n.profit), "source": _src(n.source), "member": m},
             ]})
-    n = _try(lambda: extract_inventories(xlsx_path))
+    n = _try(lambda: extract_inventories(xlsx_path, stmts))
     if n:
         m = inventory_class_member(n.component_label, db)
         sections.append({"title": "Inventories", "member_axis": "inventory class",
@@ -1087,21 +1094,22 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
 
     # share-capital schedule sourced from the workbook's note (overrides any
     # placeholder in profile.json) — real figures, with their source cell
-    scn = extract_share_capital(xlsx_path)
+    stmts = _statement_sheets(xlsx_path, overrides)
+    scn = extract_share_capital(xlsx_path, stmts)
     if scn is not None:
         member = share_class_member(scn.class_label, db)
         if member:
             profile["share_capital_classes"] = [scn.as_schedule_entry(member)]
 
     # reserves-and-surplus schedule from the note (Surplus component movement)
-    rsv = extract_reserves(xlsx_path)
+    rsv = extract_reserves(xlsx_path, stmts)
     if rsv is not None:
         member = reserve_component_member(rsv.component_label, db)
         if member:
             profile["reserves_components"] = [rsv.as_schedule_entry(member)]
 
     # inventories schedule from the note (stock-in-trade class)
-    inv = extract_inventories(xlsx_path)
+    inv = extract_inventories(xlsx_path, stmts)
     if inv is not None:
         member = inventory_class_member(inv.component_label, db)
         if member:
