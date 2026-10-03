@@ -28,9 +28,24 @@
   {% else %}
   <p class="muted">Generated ({{ mode }}) — {{ fact_count }} facts. Validation:
     <strong>{{ report.summary() }}</strong>.</p>
+  {% if coverage %}
+    {% set gaps = coverage | rejectattr('status', 'equalto', 'complete') | list %}
+    <h2>What this filing contains</h2>
+    <p class="hint" style="margin-top:0">“No errors” means the facts filed are consistent — not that every
+      section is there. MCA's validation tool and the AOC-4 form decide what this company must file;
+      {% if gaps %}<strong>{{ gaps|length }} section{{ 's' if gaps|length != 1 }} below
+      {{ 'are' if gaps|length != 1 else 'is' }} incomplete or empty.</strong>{% else %}every section below has data.{% endif %}</p>
+    <table><thead><tr><th>Section</th><th class="num">Filed</th><th>Status</th><th></th></tr></thead><tbody>
+    {% for c in coverage %}
+      <tr><td>{{ c.title }}</td><td class="num">{{ c.filed }} of {{ c.of }}</td>
+          <td><span class="badge {{ 'green' if c.status == 'complete' else ('amber' if c.status == 'partial' else 'red') }}">{{ c.status }}</span></td>
+          <td>{% if c.status != 'complete' %}<a class="link" href="{{ url_for(c.link) }}">fill in →</a>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table>
+  {% endif %}
   {% if report.is_clean %}
-    <p><span class="badge green">No errors</span> One step before the MCA validation tool:
-      a named sign-off of this exact file.</p>
+    <p><span class="badge green">No validation errors</span> Before the MCA validation tool:
+      check the coverage above, then a named sign-off of this exact file.</p>
     {% if signed %}
       <p class="hint">Signed off by <strong>{{ signed.reviewer }}</strong> ({{ signed.timestamp[:16] }} UTC).</p>
       <div class="actions">

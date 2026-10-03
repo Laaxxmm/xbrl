@@ -690,3 +690,39 @@ def test_review_shows_derivable_totals_and_confirms_them(tmp_path):
     assert any(e["action"] == "confirm_derived" and e["confirmed_by"] == "Asha Rao"
                for e in appdb.audit_for(con, CIN, FY))
     con.close()
+
+
+def test_disclosures_page_saves_answers_and_coverage_shows_gaps(tmp_path):
+    """Audit #2 NEW-5: everything beyond the statements had no input screen
+    and 'no errors' read as 'complete'. The Disclosures page captures it
+    (built from config + taxonomy); Generate reports coverage per section."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    html = c.get("/disclosures").get_data(as_text=True)
+    assert "CARO" in html and "Shareholders holding more than 5%" in html
+    assert 'name="disclosures::WhetherCompanyIsSubsidiaryCompany"' in html
+    assert 'value="AuditorsFavourableRemarkMember"' in html          # taxonomy members
+    bad = {"caro::DisclosureInAuditorsReportRelatingToInventories::text": "verified",
+           "disclosures::DateOfBoardMeetingWhenFinalAccountsWereApproved": "30-09-2025"}
+    body = c.post("/disclosures", data=bad).get_data(as_text=True)
+    assert "choose the auditor" in body and "must be a date" in body
+    ok = {"disclosures::WhetherCompanyIsSubsidiaryCompany": "false",
+          "disclosures::DateOfBoardMeetingWhenFinalAccountsWereApproved": "2025-09-30",
+          "caro::DisclosureInAuditorsReportRelatingToInventories::member":
+              "AuditorsFavourableRemarkMember",
+          "caro::DisclosureInAuditorsReportRelatingToInventories::text": "verified",
+          "shareholders-0-name": "A Holder", "shareholders-0-percentage": "60"}
+    r = c.post("/disclosures", data=ok)
+    assert r.status_code == 302
+    prof = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "profile.json")))
+    assert prof["disclosures"]["WhetherCompanyIsSubsidiaryCompany"] is False
+    assert prof["caro"]["DisclosureInAuditorsReportRelatingToInventories"]["text"] == "verified"
+    assert prof["shareholders"][0]["name"] == "A Holder"
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    gen = c.post("/generate").get_data(as_text=True)
+    assert "What this filing contains" in gen and "CARO clauses" in gen
+    assert "1 of 18" in gen                                   # one clause answered

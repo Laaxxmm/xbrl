@@ -477,6 +477,31 @@ def _open_statements(rows) -> set:
             and not r.get("confirmed_element") and not r.get("excluded")}
 
 
+@bp.route("/disclosures", methods=["GET", "POST"])
+def disclosures():
+    """Everything the filing carries beyond the statements and company
+    details: general disclosures, CARO clauses, explanatory note texts,
+    shareholders >5%, related parties, products. Built from config + the
+    taxonomy, saved to the client's profile (audited)."""
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    mem, db = _memory(cin), current_app.taxonomy
+    if request.method == "POST":
+        errors = services.save_disclosures(mem, request.form, db)
+        if not errors:
+            con = _con()
+            appdb.log_audit(con, cin, fy, "disclosures", source="manual",
+                            confirmed_by=_cs())
+            con.close()
+            return redirect(url_for("wizard.disclosures", saved=1))
+        page = services.disclosure_page(db, services.load_profile(mem), posted=request.form)
+        return render_template("step_disclosures.html", step=4, page=page, errors=errors)
+    page = services.disclosure_page(db, services.load_profile(mem))
+    return render_template("step_disclosures.html", step=4, page=page,
+                           saved=request.args.get("saved"))
+
+
 @bp.route("/confirm-derived", methods=["POST"])
 def confirm_derived():
     """The CS confirms a required total the workbook doesn't print is filed
@@ -680,7 +705,8 @@ def generate():
         digest = _sha256(out["xml"]) if clean else None
         con = _con()
         appdb.log_audit(con, cin, fy, "generate", element=mode,
-                        prompt_hash=digest)       # fingerprint of the XML built
+                        prompt_hash=digest,        # fingerprint of the XML built
+                        confirmed_by=_cs())
         appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors")
         con.close()
         return render_template("step5_generate.html", step=5, generated=True,
@@ -688,6 +714,7 @@ def generate():
                                fact_count=out["fact_count"],
                                unmapped=out.get("unmapped", 0),
                                digest=digest, signed=_signed_off(cin, fy),
+                               coverage=out.get("coverage", []),
                                friendly=services.FRIENDLY_ERRORS)
     return render_template("step5_generate.html", step=5, generated=False)
 

@@ -1153,8 +1153,15 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     confirmed = [memory.element_for(lab, li.section) for li, lab in zip(items, labels)]
     signs = presentation_signs(items, [e if e and not element_fits_row(db, e, li.section)
                                        else None for e, li in zip(confirmed, items)], db)
+    line_counts = {}                 # statement -> [filed, lines to file]
     for idx, (li, lab) in enumerate(zip(items, labels)):
         element = confirmed[idx]
+        if (li.label.strip() and _has_figure(li)
+                and not memory.is_excluded(lab, li.section)):
+            n = line_counts.setdefault(li.section, [0, 0])
+            n[1] += 1
+            if element and not element_fits_row(db, element, li.section):
+                n[0] += 1
         if element is None:
             if li.label and li.label.strip() and not memory.is_excluded(lab, li.section):
                 unmapped += 1                   # unnamed subtotals aren't gaps
@@ -1291,7 +1298,8 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                    f"'{lab}' ({SECTION_TITLE.get(section, section)}) is confirmed "
                    f"as {why} Re-pick it on Review.", element=element)
     return {"cin": cin, "xml": xml, "report": report,
-            "fact_count": len(facts), "unmapped": unmapped, "facts": facts}
+            "fact_count": len(facts), "unmapped": unmapped, "facts": facts,
+            "coverage": filing_coverage(facts, {s: tuple(n) for s, n in line_counts.items()})}
 
 
 def preview_html(rows: List[ReviewRow]) -> str:
@@ -1385,23 +1393,87 @@ def _company_config(db):
     identity = [_input_spec(db, [m], mandatory)
                 for m in load_profile_fields(DEFAULT_FIELDS, db)
                 if m.get("from") != "filing"]
-    entities = []
-    for ent in cfg.get("company_entities", []):
+    return identity, _entity_sections(db, cfg, "company_entities", mandatory)
+
+
+def _entity_sections(db, cfg, key, mandatory=frozenset()) -> list:
+    """Repeatable row sections (directors, auditor, shareholders…) from the
+    config list `key`: fields from the dimensional_groups binding of the
+    section's source, or from a named schedule (`fields_from`)."""
+    out = []
+    for ent in cfg.get(key, []):
         by_field = {}
+        if ent.get("fields_from"):
+            for m in cfg[ent["fields_from"]]["fields"]:
+                by_field.setdefault(m["field"], []).append(m)
         for g in cfg["dimensional_groups"]:
             if g["source"] == ent["source"]:
                 for m in g["fields"]:
                     by_field.setdefault(m["field"], []).append(m)
         if not by_field:
-            raise LookupError(f"company_entities source {ent['source']!r} has "
-                              "no dimensional_groups binding")
+            raise LookupError(f"{key} source {ent['source']!r} has no field binding")
         for ms in by_field.values():
             if any(db.element(m["element"]) is None for m in ms):
                 raise LookupError(f"profile_fields.json names elements absent "
                                   f"from taxonomy.db: {[m['element'] for m in ms]}")
-        entities.append({**ent, "fields": [_input_spec(db, ms, mandatory)
-                                           for ms in by_field.values()]})
-    return identity, entities
+        out.append({**ent, "fields": [_input_spec(db, ms, mandatory)
+                                      for ms in by_field.values()]})
+    return out
+
+
+def _section_rows(ent, profile, posted):
+    if posted is not None:
+        rows = [{f["field"]: posted.get(f"{ent['source']}-{i}-{f['field']}", "")
+                 for f in ent["fields"]} for i in range(_posted_rows(posted, ent))]
+    else:
+        rows = list(profile.get(ent["source"], []))
+    rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
+    rows.append({})
+    return {**ent, "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]]
+                            for r in rows]}
+
+
+def _parse_section(form, ent, errors):
+    """The posted rows of one repeatable section, validated — or None when
+    the section wasn't on the form (never wipe it)."""
+    if not any(k.startswith(ent["source"] + "-") for k in form):
+        return None
+    kept = []
+    for i in range(_posted_rows(form, ent)):
+        key = lambda fld: f"{ent['source']}-{i}-{fld}"
+        raws = {f["field"]: str(form.get(key(f["field"])) or "").strip()
+                for f in ent["fields"]}
+        if form.get(key("_remove")) or not any(raws.values()):
+            continue
+        row, n = {}, len(kept) + 1
+        for f in ent["fields"]:
+            if raws[f["field"]]:
+                value, err = _clean_company_value(f, raws[f["field"]])
+                if err:
+                    errors.append(f"{ent['singular'].capitalize()} {n}: {err}")
+                row[f["field"]] = value
+        first = ent["fields"][0]
+        if not raws[first["field"]]:
+            errors.append(f"{ent['singular'].capitalize()} {n}: {first['label']} is required.")
+        kept.append(row)
+    return kept
+
+
+def _write_profile(memory, profile):
+    import tempfile
+    profile.setdefault("cin", memory.cin)
+    os.makedirs(memory.dir, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=memory.dir, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(profile, fh, indent=2, ensure_ascii=False)
+            fh.write("\n")
+        os.chmod(tmp, 0o600)                 # holds PANs
+        os.replace(tmp, os.path.join(memory.dir, "profile.json"))
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
 
 
 def _shown(spec: dict, value) -> dict:
@@ -1425,18 +1497,7 @@ def company_fields(db, profile: dict, client_name: str = "", posted=None):
         if posted is None and v in (None, "") and spec["prefill"] == "client_name":
             v = client_name
         ident.append(_shown(spec, v))
-    sections = []
-    for ent in entities:
-        if posted is not None:
-            rows = [{f["field"]: posted.get(f"{ent['source']}-{i}-{f['field']}", "")
-                     for f in ent["fields"]} for i in range(_posted_rows(posted, ent))]
-        else:
-            rows = list(profile.get(ent["source"], []))
-        rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
-        rows.append({})
-        sections.append({**ent, "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]]
-                                         for r in rows]})
-    return ident, sections
+    return ident, [_section_rows(ent, profile, posted) for ent in entities]
 
 
 def _posted_rows(form, ent) -> int:
@@ -1502,30 +1563,9 @@ def save_company(memory, form, db, client_name: str = "") -> list:
             errors.append(err)
         updates[f["field"]] = value
     for ent in entities:
-        if not any(k.startswith(ent["source"] + "-") for k in form):
-            continue                 # section not on the posted form: keep it
-        kept = []                    # this screen owns every field of these rows
-        for i in range(_posted_rows(form, ent)):
-            key = lambda fld: f"{ent['source']}-{i}-{fld}"
-            raws = {f["field"]: str(form.get(key(f["field"])) or "").strip()
-                    for f in ent["fields"]}
-            if form.get(key("_remove")) or not any(raws.values()):
-                continue                         # blank or removed row: drop it
-            row, n = {}, len(kept) + 1
-            for f in ent["fields"]:
-                raw = raws[f["field"]]
-                if not raw:
-                    continue
-                value, err = _clean_company_value(f, raw)
-                if err:
-                    errors.append(f"{ent['singular'].capitalize()} {n}: {err}")
-                row[f["field"]] = value
-            first = ent["fields"][0]
-            if not raws[first["field"]]:
-                errors.append(f"{ent['singular'].capitalize()} {n}: "
-                              f"{first['label']} is required.")
-            kept.append(row)
-        updates[ent["source"]] = kept
+        rows = _parse_section(form, ent, errors)
+        if rows is not None:
+            updates[ent["source"]] = rows
     if errors:
         return errors
     for k, v in updates.items():
@@ -1533,18 +1573,147 @@ def save_company(memory, form, db, client_name: str = "") -> list:
             profile.pop(k, None)
         else:
             profile[k] = v
-    profile.setdefault("cin", memory.cin)
-    import tempfile
-    os.makedirs(memory.dir, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=memory.dir, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(profile, fh, indent=2, ensure_ascii=False)
-            fh.write("\n")
-        os.chmod(tmp, 0o600)                 # holds PANs
-        os.replace(tmp, os.path.join(memory.dir, "profile.json"))
-    except BaseException:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        raise
+    _write_profile(memory, profile)
     return []
+
+
+# ---- disclosures + filing coverage ----------------------------------------
+def _fields_cfg() -> dict:
+    from engine.profile import DEFAULT_FIELDS
+    with open(DEFAULT_FIELDS, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _caro_options(db, axis) -> list:
+    """The auditor-remark members a CARO clause can carry (the axis' domain
+    head excluded), with their taxonomy labels."""
+    domain = {r[0] for r in db.con.execute(
+        "SELECT to_el FROM dimensions WHERE from_el=? AND arcrole LIKE '%dimension-domain'",
+        (axis.split(":")[-1],))}
+    out = []
+    for m in db.axis_members(axis):
+        name = m.split(":")[-1]
+        if name in domain:
+            continue
+        label = next((l["label"] for l in db.labels(name)
+                      if l["role"] == "label" and l["lang"] == "en"), name)
+        out.append((name, label))
+    return out
+
+
+def disclosure_page(db, profile: dict, posted=None) -> dict:
+    """Everything a filing carries beyond the statements and company details,
+    as inputs built from profile_fields.json + the taxonomy (like Company
+    details): general disclosures (yes/no, dates, choices, narratives), the
+    11 explanatory note texts, the 18 CARO clauses (auditor's remark type +
+    text) and the shareholder / related-party / product lists. Values live
+    in profile.json; an unanswered item is never filed or defaulted."""
+    cfg = _fields_cfg()
+
+    def scalar(el, store):
+        e = db.element(el)
+        spec = _input_spec(db, [{"field": el, "element": el, "multiline":
+                                 e["data_type"] == "stringItemType" or bool(e["is_text_block"])}],
+                           set())
+        name = f"{store}::{el}"
+        v = posted.get(name) if posted is not None else (profile.get(store) or {}).get(el)
+        return {**_shown(spec, v), "name": name}
+
+    caro_cfg = cfg["caro_disclosures"]
+    options = _caro_options(db, caro_cfg["axis"])
+    caro = []
+    for c in caro_cfg["clauses"]:
+        el = c["element"]
+        rec = (profile.get("caro") or {}).get(el) or {}
+        caro.append({
+            "element": el, "options": options,
+            "label": next((l["label"] for l in db.labels(el)
+                           if l["role"] == "label" and l["lang"] == "en"), el),
+            "member": posted.get(f"caro::{el}::member", "") if posted is not None
+            else rec.get("member", ""),
+            "text": posted.get(f"caro::{el}::text", "") if posted is not None
+            else rec.get("text", "")})
+    return {"general": [scalar(m["element"], "disclosures") for m in cfg["disclosures"]],
+            "notes": [scalar(m["element"], "note_textblocks") for m in cfg["note_textblocks"]],
+            "caro": caro,
+            "sections": [_section_rows(ent, profile, posted)
+                         for ent in _entity_sections(db, cfg, "disclosure_entities")]}
+
+
+def save_disclosures(memory, form, db) -> list:
+    """Validate and save the Disclosures page into profile.json — nothing is
+    written if anything is invalid; sections not on the form are kept."""
+    profile = load_profile(memory)
+    page = disclosure_page(db, profile)
+    errors = []
+    for store, specs in (("disclosures", page["general"]), ("note_textblocks", page["notes"])):
+        if not any(k.startswith(store + "::") for k in form):
+            continue
+        data = dict(profile.get(store) or {})
+        for f in specs:
+            raw = str(form.get(f["name"]) or "").strip()
+            if not raw:
+                data.pop(f["element"], None)            # unanswered: not filed
+                continue
+            value, err = _clean_company_value(f, raw)
+            if err:
+                errors.append(err)
+            else:
+                data[f["element"]] = value
+        profile[store] = data
+    if any(k.startswith("caro::") for k in form):
+        data = {}
+        for c in page["caro"]:
+            member = str(form.get(f"caro::{c['element']}::member") or "").strip()
+            text = str(form.get(f"caro::{c['element']}::text") or "").strip()
+            if not member and not text:
+                continue
+            if member not in {m for m, _ in c["options"]}:
+                errors.append(f"{c['label']}: choose the auditor's remark.")
+            elif not text:
+                errors.append(f"{c['label']}: enter the auditor's text for this clause.")
+            else:
+                data[c["element"]] = {"member": member, "text": text}
+        profile["caro"] = data
+    for ent in _entity_sections(db, _fields_cfg(), "disclosure_entities"):
+        rows = _parse_section(form, ent, errors)
+        if rows is not None:
+            profile[ent["source"]] = rows
+    if errors:
+        return errors
+    _write_profile(memory, profile)
+    return []
+
+
+def filing_coverage(facts, line_counts: dict) -> list:
+    """What this filing actually contains, section by section — "no errors"
+    means the filed facts are consistent, not that every section is there.
+    line_counts = {statement: (lines filed, lines with figures)}."""
+    cfg = _fields_cfg()
+    present = {f.element for f in facts}
+    by_source = {}
+    for g in cfg["dimensional_groups"]:
+        by_source.setdefault(g["source"], set()).update(m["element"] for m in g["fields"])
+    groups = [
+        ("Company identity", {m["element"] for m in cfg["company_identity"]}, "wizard.company"),
+        ("Directors and key managerial personnel", by_source.get("directors", set()), "wizard.company"),
+        ("Statutory auditor", by_source.get("auditors", set()), "wizard.company"),
+        ("General disclosures", {m["element"] for m in cfg["disclosures"]}, "wizard.disclosures"),
+        ("CARO clauses", {c["element"] for c in cfg["caro_disclosures"]["clauses"]}, "wizard.disclosures"),
+        ("Explanatory notes (text)", {m["element"] for m in cfg["note_textblocks"]}, "wizard.disclosures"),
+        ("Shareholders holding more than 5%",
+         {m["element"] for m in cfg["shareholder_schedule"]["fields"]}, "wizard.disclosures"),
+        ("Related parties", by_source.get("related_parties", set()), "wizard.disclosures"),
+        ("Principal products and services", by_source.get("products", set()), "wizard.disclosures"),
+        ("Board's and auditor's report text", {t["element"] for t in cfg["textblocks"]}, "wizard.upload"),
+    ]
+    out = []
+    for section, (filed, total) in line_counts.items():
+        out.append({"title": f"{SECTION_TITLE.get(section, section)} lines", "filed": filed,
+                    "of": total, "link": "wizard.review",
+                    "status": "complete" if filed == total else ("empty" if not filed else "partial")})
+    for title, els, link in groups:
+        n = len(els & present)
+        out.append({"title": title, "filed": n, "of": len(els), "link": link,
+                    "status": "complete" if n == len(els) else ("empty" if not n else "partial")})
+    return out

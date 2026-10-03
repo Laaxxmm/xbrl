@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "partials/field_input.html" import field_input %}
+{% block title %}Disclosures{% endblock %}
+{% block body %}
+<style>
+  .fld-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
+  .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 22px}
+</style>
+<form method="post" action="{{ url_for('wizard.disclosures') }}">
+<div class="card">
+  <h1>Disclosures</h1>
+  <p class="lead">Everything an AOC-4 XBRL filing carries beyond the financial statements and
+  company details. Answers are saved for this client; anything left blank is <strong>not
+  filed</strong> (never guessed) — the coverage report on Generate shows what is missing.</p>
+  <details class="help">
+    <summary>What to do here</summary>
+    <ol>
+      <li>Answer the questions from the audited accounts, the board's report and the auditor's report (CARO).</li>
+      <li>For each CARO clause pick the auditor's remark and paste the auditor's text for it.</li>
+      <li>Add every shareholder holding more than 5%, every related party, and the principal products.</li>
+    </ol>
+  </details>
+  {% if saved %}<div class="badge green" role="status">✓ Saved</div>{% endif %}
+  {% for e in errors or [] %}<div class="err" role="alert">{{ e }}</div>{% endfor %}
+</div>
+
+<div class="card">
+  <h2>General disclosures</h2>
+  {% set yesno = page.general | selectattr('kind', 'equalto', 'bool') | list %}
+  {% set short = page.general | rejectattr('kind', 'equalto', 'bool') | rejectattr('kind', 'equalto', 'textarea') | list %}
+  {% set long = page.general | selectattr('kind', 'equalto', 'textarea') | list %}
+  <h3 style="font-size:13px;margin:8px 0 0">Yes / No</h3>
+  <div class="q-grid">{% for f in yesno %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
+  <h3 style="font-size:13px;margin:16px 0 0">Dates and choices</h3>
+  <div class="fld-grid">{% for f in short %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
+  <h3 style="font-size:13px;margin:16px 0 0">Narratives</h3>
+  {% for f in long %}{{ field_input(f, f.name, f.name) }}{% endfor %}
+</div>
+
+<div class="card" id="caro">
+  <h2>CARO — auditor's report clauses</h2>
+  <p class="hint">For each clause the auditor reported on: the kind of remark and the auditor's words.</p>
+  {% for c in page.caro %}
+    <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 12px;margin:10px 0">
+      <legend style="font-weight:600;padding:0 6px;font-size:13px">{{ c.label }}</legend>
+      <label for="caro-{{ loop.index }}-m">Auditor's remark</label>
+      <select id="caro-{{ loop.index }}-m" name="caro::{{ c.element }}::member">
+        <option value="">— Not reported —</option>
+        {% for m, l in c.options %}<option value="{{ m }}" {% if c.member == m %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+      <label for="caro-{{ loop.index }}-t">Auditor's text</label>
+      <textarea id="caro-{{ loop.index }}-t" name="caro::{{ c.element }}::text" rows="3">{{ c.text }}</textarea>
+    </fieldset>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Explanatory notes</h2>
+  {% for f in page.notes %}{{ field_input(f, f.name, f.name) }}{% endfor %}
+</div>
+
+{% for s in page.sections %}
+<div class="card" id="{{ s.source }}">
+  <h2>{{ s.title }}</h2>
+  {% for row in s.rows %}
+    {% set last = loop.last %}{% set i = loop.index0 %}
+    <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 14px;margin:14px 0">
+      <legend style="font-weight:600;padding:0 6px">
+        {% if last %}Add a {{ s.singular }} <span class="muted">— leave blank if none</span>
+        {% else %}{{ s.singular | capitalize }} {{ loop.index }}{% endif %}</legend>
+      <div class="fld-grid">
+      {% for f in row %}{{ field_input(f, s.source ~ '-' ~ i ~ '-' ~ f.field, s.source ~ '-' ~ i ~ '-' ~ f.field) }}{% endfor %}
+      </div>
+      {% if not last %}
+        <label style="font-weight:400"><input type="checkbox" name="{{ s.source }}-{{ i }}-_remove" value="1"
+               style="width:auto;margin-right:6px">Remove this {{ s.singular }}</label>
+      {% endif %}
+    </fieldset>
+  {% endfor %}
+</div>
+{% endfor %}
+
+<div class="card">
+  <p class="actions" style="margin:0">
+    <button class="btn" type="submit">Save disclosures</button>
+    <a class="btn secondary" href="{{ url_for('wizard.review') }}">Back to review</a>
+    <a class="btn secondary" href="{{ url_for('wizard.generate') }}">Generate →</a>
+  </p>
+</div>
+</form>
+{% endblock %}

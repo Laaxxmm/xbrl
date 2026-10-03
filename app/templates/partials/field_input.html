@@ -1,0 +1,33 @@
+{% macro field_input(f, name, id) %}
+<div class="fld">
+  <label for="{{ id }}">{{ f.label }}
+    {% if f.required %}<span class="muted">— required</span>{% endif %}</label>
+  {% if f.fixed %}
+    <input id="{{ id }}" value="{{ f.value }}" disabled>
+    <div class="hint">Set by the tool: every amount is filed in INR, rounded to thousands.</div>
+  {% elif f.kind == 'select' %}
+    <select id="{{ id }}" name="{{ name }}" {% if f.required %}required{% endif %}>
+      <option value="">— Choose —</option>
+      {% for o in f.options %}
+        <option value="{{ o }}" {% if f.value == o %}selected{% endif %}>{{ o }}</option>
+      {% endfor %}
+    </select>
+  {% elif f.kind == 'bool' %}
+    <select id="{{ id }}" name="{{ name }}" {% if f.required %}required{% endif %}>
+      <option value="">— Choose —</option>
+      <option value="true" {% if f.value in (true, 'true') %}selected{% endif %}>Yes</option>
+      <option value="false" {% if f.value in (false, 'false') %}selected{% endif %}>No</option>
+    </select>
+  {% elif f.kind == 'textarea' %}
+    <textarea id="{{ id }}" name="{{ name }}" rows="3"
+              {% if f.required %}required{% endif %}>{{ f.value }}</textarea>
+  {% else %}
+    <input id="{{ id }}" name="{{ name }}" value="{{ f.value }}"
+           type="{{ 'date' if f.kind == 'date' else 'text' }}"
+           {% if f.kind == 'number' %}inputmode="decimal"{% endif %}
+           {% if f.length %}maxlength="{{ f.length }}" spellcheck="false" autocomplete="off"{% endif %}
+           {% if f.required %}required{% endif %}>
+    {% if f.patterns %}<div class="hint">Format: {{ f.patterns | map('replace', '[A-Z]', 'A') | map('replace', '[0-9]', '9') | join(' or ') }}</div>{% endif %}
+  {% endif %}
+</div>
+{% endmacro %}

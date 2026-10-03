@@ -839,5 +839,23 @@
       "singular": "auditor"
     }
   ],
-  "nilable_monetary_note": "A nil-able element is filed only when KNOWN: the CS's answer in profile.nil_values (0 = confirmed nil); else, for a breakdown, 0 when its 'nil_with' total is filed as 0 for both years; else, for a total (no nil_with), 0 when every balance-sheet line is confirmed and none carries it. Otherwise it is omitted and the CS is warned."
+  "nilable_monetary_note": "A nil-able element is filed only when KNOWN: the CS's answer in profile.nil_values (0 = confirmed nil); else, for a breakdown, 0 when its 'nil_with' total is filed as 0 for both years; else, for a total (no nil_with), 0 when every balance-sheet line is confirmed and none carries it. Otherwise it is omitted and the CS is warned.",
+  "disclosure_entities": [
+    {
+      "source": "shareholders",
+      "title": "Shareholders holding more than 5%",
+      "singular": "shareholder",
+      "fields_from": "shareholder_schedule"
+    },
+    {
+      "source": "related_parties",
+      "title": "Related parties",
+      "singular": "related party"
+    },
+    {
+      "source": "products",
+      "title": "Principal products and services",
+      "singular": "product or service"
+    }
+  ]
 }
