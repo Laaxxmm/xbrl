@@ -530,3 +530,19 @@ def test_sheet_picker_asks_only_when_reading_as_is_could_be_wrong(tmp_path):
     r = c.post("/sheets", data={"sheet_BS": "", "sheet_PL": "", "scale_BS": "1",
                                 "scale_PL": "1", "sheet_CFS": ""})
     assert "Choose which sheet is the" in r.get_data(as_text=True)
+
+
+def test_local_app_refuses_foreign_hosts_and_cross_site_posts(tmp_path):
+    """DNS rebinding (a foreign Host header) and cross-site form posts are
+    refused; same-origin use is untouched."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    assert c.get("/").status_code == 200
+    assert c.get("/", headers={"Host": "evil.example"}).status_code == 400
+    start = {"cin": CIN, "name": "X", "fy": FY, "taxonomy": "C&I"}
+    assert c.post("/start", data=start,
+                  headers={"Origin": "https://evil.example"}).status_code == 403
+    assert c.post("/start", data=start,
+                  headers={"Origin": "http://localhost"}).status_code == 302
+    cookie = app.config["SESSION_COOKIE_SAMESITE"]
+    assert cookie == "Lax"

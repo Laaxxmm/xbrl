@@ -328,8 +328,12 @@ Ordered build list for sample-client readiness:
 - [ ] NOTE: HPL's accepted filings are in ACTUAL rupees; the engine always
       files '000 (LevelOfRounding fixed Thousands). Valid for MCA, but a
       change from the client's prior practice — decide per client?
-- [ ] Re-test matcher with a live key; local security quick wins
-      (SameSite/Host check, chmod 600 .env); MCA V5.1 run on one XML.
+- [x] Local security quick wins: TRUSTED_HOSTS localhost (DNS rebinding ->
+      400), same-origin check on POST/PUT/PATCH/DELETE (CSRF -> 403),
+      SameSite=Lax session cookie, htmx CDN pinned with SRI (verified in a
+      browser), .env chmod 600.
+- [ ] Re-test matcher with a live key.
+- [ ] MCA V5.1 run on one generated XML (ThinkPad) — also settles rounding.
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the

@@ -35,9 +35,26 @@ def create_app(config=None):
         TAXONOMY_DB=TAXONOMY_DB,
         CLIENTS_ROOT=os.path.join(REPO_ROOT, "data", "clients"),
         MAX_CONTENT_LENGTH=64 * 1024 * 1024,        # 64 MB uploads
+        # a local tool: answer only to localhost (a DNS-rebinding page can't
+        # drive it), and keep the session cookie off cross-site requests
+        TRUSTED_HOSTS=os.environ.get("XBRL_TRUSTED_HOSTS",
+                                     "localhost,127.0.0.1").split(","),
+        SESSION_COOKIE_SAMESITE="Lax",
     )
     if config:
         app.config.update(config)
+
+    from flask import request, abort
+    from urllib.parse import urlsplit
+
+    @app.before_request
+    def _same_origin_writes():
+        """CSRF guard: a browser always names the page a form was posted
+        from; refuse writes posted from any other site."""
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            src = request.headers.get("Origin") or request.headers.get("Referer")
+            if src and urlsplit(src).netloc != request.host:
+                abort(403)
 
     # one read-only taxonomy connection shared across worker threads
     app.taxonomy = TaxonomyDB(app.config["TAXONOMY_DB"], check_same_thread=False)
