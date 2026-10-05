@@ -68,6 +68,28 @@ def test_inject_mandatory_missing(db, golden):
     assert any(e.element == "ShareCapital" for e in r.errors)
 
 
+def test_mandatory_needs_the_plain_figure_for_this_year(db, golden):
+    """A breakdown (ShareCapital by share class, ProfitLossForPeriod under the
+    Surplus reserve) or last year's figure alone doesn't satisfy a mandatory
+    total — the statement's own figure for this year must be there."""
+    def keep_only(element, keep):
+        def m(facts, ctx):
+            by = {c.id: c for c in ctx}
+            cy_end = max(c.period[-1] for c in ctx if not c.dims)
+            facts = [f for f in facts if f.element != element
+                     or keep(by[f.context_id], cy_end)]
+            assert any(f.element == element for f in facts)        # still "present"
+            return facts, ctx
+        return m
+    r = _run(db, golden, keep_only("ShareCapital", lambda c, end: bool(c.dims)))
+    assert any(e.code == "MANDATORY_MISSING" and e.element == "ShareCapital"
+               and "breakdown" in e.message for e in r.errors)
+    r = _run(db, golden, keep_only("ProfitLossForPeriod",
+                                   lambda c, end: not c.dims and c.period[-1] != end))
+    assert any(e.code == "MANDATORY_MISSING" and e.element == "ProfitLossForPeriod"
+               for e in r.errors)
+
+
 def test_inject_unknown_element(db, golden):
     def m(facts, ctx):
         facts.append(Fact("MadeUpElementXYZ", "I2025", value="1", unit_id="INR"))

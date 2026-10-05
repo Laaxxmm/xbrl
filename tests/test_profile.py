@@ -193,9 +193,9 @@ def test_forward_generation_closes_identity_mandatory_gap(db):
     # company-identity now present -> not missing
     assert not (IDENTITY_MANDATORY & missing), IDENTITY_MANDATORY & missing
     # financial totals not supplied by the profile/schedules are still missing
-    # (nothing confirmed) -> fail closed. (ShareCapital now comes from the
-    # share-capital-class schedule, so it is no longer among the missing.)
-    assert "Assets" in missing and "EquityAndLiabilities" in missing
+    # (nothing confirmed) -> fail closed. ShareCapital filed only by share
+    # class (the note schedule) doesn't stand in for the balance sheet's own.
+    assert {"Assets", "EquityAndLiabilities", "ShareCapital"} <= missing
     assert out["unmapped"] > 0
 
 

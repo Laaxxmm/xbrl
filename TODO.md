@@ -281,8 +281,8 @@ generalised dimensional_facts to resolve axis namespace from the DB (in-gaap
       RISK to verify on MCA V5.1: every accepted filing ties exactly and
       declares decimals="-1"; if V5.1 flags drift, switch to deriving totals
       from rounded components (what the accepted filers did).
-- [ ] RED: Syeds mappings.json holds ~15 bad confirmations — reset/curate
-      needs Lakshmanan's approval.
+- [x] RED: Syeds mappings.json holds ~15 bad confirmations — reset/curate
+      needs Lakshmanan's approval. (Done 3 Oct, next line.)
 - [x] Syeds mappings reset (73 cleared, backup mappings.json.bak-2026-10-03,
       5 classifications kept). Wrong-year generated.xml (HPL 24-25, Syeds
       25-26) + Syeds review.json quarantined as *.stale-2026-10-03.
@@ -506,18 +506,23 @@ Forward-path completion (autonomous, toward a real first filing):
       Also pending: surface extracted note figures in the review screen for CS
       confirmation; primary '000 rounding (needs rollup-consistency handling so
       independently-rounded children still tie within tolerance).
-- [ ] Refinement: mandatory-element check currently counts a fact in ANY
+- [x] Refinement: mandatory-element check currently counts a fact in ANY
       context as "present"; tighten to require a NON-dimensional fact for the
       primary totals (golden stays clean; would catch a dimensional-only total).
-- [ ] Once the above land, forward generation (extraction→generate) produces a
+      Done 5 Oct: a plain fact for THIS year (a breakdown or last year's alone
+      doesn't count).
+- [x] Once the above land, forward generation (extraction→generate) produces a
       complete instance that passes validators clean — not just the round-trip.
+      (Audit re-runs #3/#4: Syeds, HPL, Skynet clean + signed.)
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
       case. File 3–5 real clients.
-- [ ] Set ANTHROPIC_API_KEY + `pip install anthropic` to enable live LLM
-      disambiguation and unskip the matcher live eval.
+- [x] Set ANTHROPIC_API_KEY + `pip install anthropic` to enable live LLM
+      disambiguation and unskip the matcher live eval. (Live eval: Sonnet 4.6
+      87/108, greens 10/10. Live proposals in the full wizard flow still
+      unmeasured.)
 - [ ] Then decide: Ind-AS taxonomy, multi-user auth/billing, Mac Mini/Ollama
       local matcher.
 

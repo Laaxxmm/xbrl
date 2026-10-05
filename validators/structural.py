@@ -58,9 +58,24 @@ def validate_structural(fs, db, rules) -> list:
                     f"Non-numeric {f.element} ({e['data_type']}) carries a unit",
                     element=f.element, context_id=f.context_id)
 
-    # 5) mandatory elements present (AOC-4 always-required)
+    # 5) mandatory elements present (AOC-4 always-required) — as the filing's
+    #    own figure for THIS year: a plain (undimensioned) fact in a context
+    #    ending at the reporting date. A breakdown (ProfitLossForPeriod under
+    #    the Surplus reserve, ShareCapital by class) or last year's figure
+    #    alone doesn't answer the question.
+    plain = [c for c in fs.contexts.values() if c.id in fs.nondim_context_ids]
+    cy_end = max((c.period[-1] for c in plain), default=None)
+    filed_cy = {f.element for f in fs.facts if f.context_id in fs.nondim_context_ids
+                and fs.contexts[f.context_id].period[-1] == cy_end}
     for m in rules.get("mandatory_always", []):
-        if m not in fs.present:
+        if m in filed_cy:
+            continue
+        if m in fs.present:
+            add("MANDATORY_MISSING", Severity.ERROR,
+                f"Mandatory element {m} is filed only under a breakdown or for "
+                f"last year — the statement's own figure for this year is "
+                f"missing", element=m)
+        else:
             add("MANDATORY_MISSING", Severity.ERROR,
                 f"Mandatory element missing from the filing: {m}", element=m)
 
