@@ -27,6 +27,7 @@ import os
 import re
 import json
 import hashlib
+import logging
 from dataclasses import dataclass
 
 # Matcher classification model + decoding params (HANDOFF Section 3 stack).
@@ -137,11 +138,17 @@ class Classifier:
             return '{"choice": 0}'                 # circuit open: offline top-1
         try:
             out = self._invoke_api(prompt, n)
-        except Exception:
+        except Exception as e:
             fails = getattr(self, "_api_fails", 0) + 1
             self._api_fails = fails
             if fails >= self._BREAKER_LIMIT:
                 self._api_dead = True              # stop burning 40s per label
+                # loud, once: an out-of-credit / revoked key / network outage
+                # must not pass for "the AI chose amber" (re-run #5 live eval)
+                logging.getLogger(__name__).warning(
+                    "AI matcher unavailable after %d failed calls (%s %s: %s) — "
+                    "falling back to search-only proposals", fails, type(e).__name__,
+                    getattr(e, "status_code", ""), str(e)[:200])
             raise
         self._api_fails = 0
         return out

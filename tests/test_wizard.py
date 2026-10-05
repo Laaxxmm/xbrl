@@ -751,6 +751,26 @@ def test_disclosures_page_saves_answers_and_coverage_shows_gaps(tmp_path):
     assert "1 of 18" in gen                                   # one clause answered
 
 
+def test_review_says_when_the_ai_matcher_could_not_be_reached(tmp_path, monkeypatch):
+    """Live eval (5 Oct): with a key set but the API failing (no credit), the
+    matcher falls back to search-only proposals — Review must say so, not
+    let all-amber pass for the AI's judgment."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    with open(XLSX, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data",
+               data={"financials": (fx, "fs.xlsx")})
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    c.post("/process")                                # rows decided offline
+    assert "couldn&#39;t be reached" not in c.get("/review").get_data(as_text=True)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "set-but-failing")
+    html = c.get("/review").get_data(as_text=True)
+    assert "couldn&#39;t be reached" in html or "couldn't be reached" in html
+    assert "credit balance" in html
+
+
 def test_review_offers_to_add_a_line_to_an_element_already_used(tmp_path):
     app = _make_app(tmp_path)
     c = app.test_client()

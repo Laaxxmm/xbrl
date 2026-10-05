@@ -144,6 +144,11 @@
   so proposals are the closest search result and most rows show as amber. With the
   key set, similar items are auto-resolved to green and you confirm far fewer.{% endif %}
   </p>
+  {% if ai_down %}<p class="hint" role="alert" style="color:var(--red)"><strong>The AI matcher
+  couldn't be reached</strong> for {{ ai_down }} line{{ 's' if ai_down != 1 }}: the API call failed
+  (check the Anthropic account's credit balance, the API key, or the network). Those proposals
+  are search results only — amber at best — so check each one. Once it's fixed, process the
+  workbook again to get AI proposals.</p>{% endif %}
 </div>
 
 {% if derived %}

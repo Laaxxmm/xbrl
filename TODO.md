@@ -534,7 +534,10 @@ Manual / gated on you:
 - [x] Set ANTHROPIC_API_KEY + `pip install anthropic` to enable live LLM
       disambiguation and unskip the matcher live eval. (Live eval: Sonnet 4.6
       87/108, greens 10/10. Live proposals in the full wizard flow still
-      unmeasured.)
+      unmeasured: 5 Oct attempt blocked — the Anthropic account's credit
+      balance is too low (HTTP 400 on every call). Re-run scratchpad
+      live/live_eval.py once credit is added. That run found the API failure
+      was silent; Review now flags it and the app logs the cause.)
 - [ ] Then decide: Ind-AS taxonomy, multi-user auth/billing, Mac Mini/Ollama
       local matcher.
 

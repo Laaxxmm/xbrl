@@ -470,6 +470,9 @@ def review():
     n_confirmed = sum(1 for r in rows if r["confirmed_element"])
     n_reused = sum(1 for r in rows if r.get("from_memory"))
     has_api = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    from matcher.classify import OFFLINE_MODEL
+    # key set but the API failed (no credit, revoked key, network): say so
+    ai_down = has_api and sum(1 for r in rows if r.get("model") == OFFLINE_MODEL)
     tieout = None
     tpath = os.path.join(_filing_dir(cin, fy), "tieout.json")
     if os.path.exists(tpath):
@@ -496,7 +499,7 @@ def review():
               if c.get("sheet") is None}          # the CS marked "not present"
     return render_template("step4_review.html", step=4, sections=titled, absent=absent,
                            total=len(rows), confirmed=n_confirmed,
-                           reused=n_reused, has_api=has_api,
+                           reused=n_reused, has_api=has_api, ai_down=ai_down,
                            scale_hint=scale_hint, applied_scales=applied,
                            tieout=tieout, derived=derived)
 
