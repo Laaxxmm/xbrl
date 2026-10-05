@@ -887,6 +887,12 @@ def test_sign_unverified_skips_totals_and_flags_paid_or_refund_lines(tmp_path, d
     out = generate_from_confirmed(str(p), FY, CIN, mem, db)
     flagged = {f.element for f in out["report"].warnings if f.code == "SIGN_UNVERIFIED"}
     assert flagged == {"IncomeTaxesPaidRefundClassifiedAsOperatingActivities"}
+    # re-run #5 N1: IncomeTaxesPaidRefund is a total in the notes, but none of
+    # its parts is filed here — it's a single line, so it is still flagged
+    mem.confirm("Income tax paid", "IncomeTaxesPaidRefund", confirmed_by="cs", section="CFS")
+    out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+    flagged = {f.element for f in out["report"].warnings if f.code == "SIGN_UNVERIFIED"}
+    assert flagged == {"IncomeTaxesPaidRefund"}
 
 
 def test_lines_the_cs_combines_file_as_one_summed_fact(tmp_path, db):

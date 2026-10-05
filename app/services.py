@@ -1363,17 +1363,23 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                        f"{SECTION_TITLE.get(section, section)}: "
                        + " + ".join(f"'{x}'" for x in g["labels"])
                        + f" filed together as {el} (you chose to add them).", element=el)
+    cfs_filed = {e for e, li in zip(confirmed, items) if e and li.section == "CFS"}
     for idx, (li, lab) in enumerate(zip(items, labels)):
         el = confirmed[idx]
         if not (el and li.section == "CFS" and idx not in signs
                 and any(v is not None and v < 0 for v in (li.cy_value, li.py_value))):
             continue
-        if db.con.execute("SELECT 1 FROM calculation WHERE parent=? LIMIT 1",
-                          (el,)).fetchone():
-            continue                      # a total: its sign follows its parts
+        if _descendants(db, el) & cfs_filed:
+            continue                      # a total of filed parts: its sign follows them
         rels = db.con.execute("SELECT elr, weight FROM calculation WHERE child=?",
                               (el,)).fetchall()
-        if not rels:
+        kids = [r["child"] for r in db.calc_children(el)]
+        if not rels and kids and not any(
+                w == -1 and "cashflow" in elr.lower() for k in kids
+                for elr, w in db.con.execute("SELECT elr, weight FROM calculation "
+                                             "WHERE child=?", (k,))):
+            continue                      # a two-way total (net change in cash)
+        if not rels:                      # in no sum, or a payments total (tax paid)
             report.add("SIGN_UNVERIFIED", Severity.WARNING,
                        f"'{lab}' (Cash Flow Statement) is negative and {el} is in no "
                        f"cash-flow sum, so its sign can't be checked. Prefer the "

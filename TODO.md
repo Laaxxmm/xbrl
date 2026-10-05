@@ -426,6 +426,15 @@ block follows its statement's style (Syeds PY income tax paid now
 +3,921,000); R4-3 no SIGN_UNVERIFIED on totals, and paid-or-refund lines left
 negative are warned, not silent; R4-4 combine prompt shows A + B = total.
 Next step: the open notes items above.
+Audit re-run #5 on e8ae7a3 (5 Oct): GO for all client types incl. wrong-year
+uploads (R4-1 holds). Syeds 140/141, HPL 113/114, Skynet 127/129; reserves /
+PPE / shareholder facts: no wrong values. N1 HIGH fixed after it: SIGN_UNVERIFIED
+exempted any calc parent, so 'Income tax paid' under IncomeTaxesPaidRefund
+filed -3,921,000 silently — now only a total with filed parts is exempt (a
+two-way total like the net change in cash stays quiet). Open from it: N2 HPL
+balances-only reserves note (3/21 facts; profit/movements not in the note),
+N3 PY shareholder facts + full PPE breakdown (V5.1-gated), N4 prefilled names
+as printed (banner asks the CS to check).
 Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
 rounding (HPL files actual rupees); rotate the exposed GitHub token and
 Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).
