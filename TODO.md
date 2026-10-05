@@ -431,10 +431,13 @@ uploads (R4-1 holds). Syeds 140/141, HPL 113/114, Skynet 127/129; reserves /
 PPE / shareholder facts: no wrong values. N1 HIGH fixed after it: SIGN_UNVERIFIED
 exempted any calc parent, so 'Income tax paid' under IncomeTaxesPaidRefund
 filed -3,921,000 silently — now only a total with filed parts is exempt (a
-two-way total like the net change in cash stays quiet). Open from it: N2 HPL
-balances-only reserves note (3/21 facts; profit/movements not in the note),
-N3 PY shareholder facts + full PPE breakdown (V5.1-gated), N4 prefilled names
-as printed (banner asks the CS to check).
+two-way total like the net change in cash stays quiet). N2 done: a
+balances-only reserves note (HPL) files the year's profit when exactly one
+component's change equals the confirmed P&L profit (HPL 3 -> 10 Surplus
+facts; PY movements aren't in HPL's workbook). N4 done: prefilled >5%
+holders matched to last year's filing (unique name or share count) take
+name, PAN and country from it (Syeds 2/2, HPL 3/3, Skynet 1/1). Open: N3 PY
+shareholder facts + full PPE breakdown (V5.1-gated).
 Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
 rounding (HPL files actual rupees); rotate the exposed GitHub token and
 Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).

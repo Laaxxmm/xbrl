@@ -958,9 +958,11 @@ def derived_values_key(values: dict) -> dict:
     return {c: format(Decimal(v).normalize(), "f") for c, v in sorted(values.items())}
 
 
-def confirmed_line_values(xlsx_path: str, db, memory, overrides=None) -> dict:
+def confirmed_line_values(xlsx_path: str, db, memory, overrides=None,
+                          rounded=True) -> dict:
     """{(element, context): value as filed} for the statement lines confirmed
-    so far — what the Review screen derives missing totals from."""
+    so far — what the Review screen derives missing totals from (rounded=False:
+    the workbook's full-rupee figure, in the filing's sign)."""
     from engine.profile import _round_thousands
     filed = {}
     items = statement_items(xlsx_path, db, overrides)
@@ -979,7 +981,7 @@ def confirmed_line_values(xlsx_path: str, db, memory, overrides=None) -> dict:
             if v is not None:
                 v = v * mult
                 filed.setdefault((el, ctx), _round_thousands(v)
-                                 if e["data_type"] == "monetaryItemType" else v)
+                                 if rounded and e["data_type"] == "monetaryItemType" else v)
     return filed
 
 
@@ -1085,6 +1087,32 @@ def presentation_signs(items, elements, db) -> dict:
     return out
 
 
+def _profit_from_statement(reserves, xlsx_path, db, memory, overrides=None):
+    """A reserves note listing balances only (HPL) shows no movement. When
+    exactly one component's change for the year equals the confirmed P&L
+    profit (within Rs 1), that change IS the year's profit: file it so —
+    evidence from the workbook's own figures, never a default."""
+    from extraction.notes import _MOVES
+    cfg = _fields_cfg()
+    profit_el = next((m["element"] for sch in cfg["explicit_schedules"]
+                      if sch["source"] == "reserves_components"
+                      for m in sch["fields"] if m["field"] == "profit"), None)
+    if not reserves or profit_el is None:
+        return
+    lines = confirmed_line_values(xlsx_path, db, memory, overrides, rounded=False)
+    for year, ctx in (("cy", "D_CY"), ("py", "D_PY")):
+        profit = lines.get((profit_el, ctx))
+        if profit is None:
+            continue
+        hits = [n for n in reserves
+                if not any(k in getattr(n, year) for k in _MOVES)
+                and getattr(n, year).get("opening") is not None
+                and getattr(n, year).get("closing") is not None
+                and abs(getattr(n, year)["closing"] - getattr(n, year)["opening"] - profit) <= 1]
+        if len(hits) == 1:
+            getattr(hits[0], year)["profit"] = profit
+
+
 def _has_figure(li) -> bool:
     return any(v not in (None, 0) for v in (li.cy_value, li.py_value))
 
@@ -1132,7 +1160,9 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
 
     # reserves-and-surplus schedule: every component of the note, both years
     note_issues, rsv_entries = [], []
-    for n in extract_reserves(xlsx_path, stmts):
+    reserves = extract_reserves(xlsx_path, stmts)
+    _profit_from_statement(reserves, xlsx_path, db, memory, overrides)
+    for n in reserves:
         member = reserve_component_member(n.component_label, db)
         if member:
             rsv_entries.append(n.as_schedule_entry(member))
@@ -1555,29 +1585,90 @@ def _section_rows(ent, profile, posted, prefill=None):
     else:
         rows = list(profile.get(ent["source"], []))
         if not rows and prefill:              # nothing saved: offer the workbook's
-            rows, read_from = prefill["rows"], prefill["from"]
+            rows, read_from = prefill["rows"], prefill
     rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
     rows.append({})
     return {**ent, "read_from": read_from,
             "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]] for r in rows]}
 
 
-def workbook_prefill(xlsx_path, overrides=None) -> dict:
+_TITLES = {"mr", "mrs", "ms", "miss", "dr", "shri", "smt", "sri", "m", "s"}
+
+
+def _name_key(name) -> tuple:
+    """First and last word of a person's name, titles dropped — 'Ramesh S
+    Jannu' and 'RAMESH SRINIVAS JANNU' share ('ramesh', 'jannu')."""
+    words = [w for w in normalize_label(str(name or "")).split() if w not in _TITLES]
+    return (words[0], words[-1]) if words else ()
+
+
+def _last_year_holders(last_year_xml) -> list:
+    """The >5% shareholders as last year's accepted filing states them —
+    {field: value} per holder (name, PAN, country, shares…) at its latest
+    date; fields and axis from the shareholder_schedule binding."""
+    cfg = _fields_cfg()["shareholder_schedule"]
+    by_el = {m["element"]: m["field"] for m in cfg["fields"]}
+    _, ctx, _, facts, _ = parse_instance(last_year_xml)
+    member = {}
+    for c in ctx:
+        for d in c.dims:
+            if getattr(d, "member", None) and d.axis.split(":")[-1] == cfg["name_axis"]:
+                member[c.id] = (d.member, c.period[-1])
+    holders = {}
+    for f in facts:
+        if f.context_id in member and f.element in by_el and f.value not in (None, ""):
+            m, end = member[f.context_id]
+            h = holders.setdefault(m, {})
+            if end >= h.get("_end", {}).get(by_el[f.element], end):
+                h[by_el[f.element]] = f.value
+                h.setdefault("_end", {})[by_el[f.element]] = end
+    return [{k: v for k, v in h.items() if k != "_end"} for h in holders.values()]
+
+
+def workbook_prefill(xlsx_path, overrides=None, last_year_xml=None) -> dict:
     """Disclosure lists the workbook itself carries — today the shareholders
     holding more than 5% (share-capital note) — offered on the Disclosures
-    page until the CS saves the list. {source: {"rows", "from"}}."""
+    page until the CS saves the list. A holder found in last year's accepted
+    filing (same share count, or same first and last name) takes its name,
+    PAN and country from there; this year's shares and % stay the
+    workbook's. {source: {"rows", "from", "matched"}}."""
     from extraction.notes import extract_shareholders
+    from validators.util import to_decimal
     try:
         holders = extract_shareholders(xlsx_path, _statement_sheets(xlsx_path, overrides))
     except Exception:                          # unreadable: the CS enters them
         return {}
     if not holders:
         return {}
+    known = []
+    if last_year_xml:
+        try:
+            known = _last_year_holders(last_year_xml)
+        except Exception:                      # unreadable upload: skip the match
+            known = []
+    def unique(key, h):
+        """The one last-year holder sharing h's key — only when no other
+        holder on either side shares it (two equal holdings never swap)."""
+        mine = key(h)
+        if mine in (None, ()):
+            return None
+        theirs = [k for k in known if key(k) == mine]
+        return theirs[0] if len(theirs) == 1 and [key(o) for o in holders].count(mine) == 1 \
+            else None
+    by_name = lambda o: _name_key(o.get("name") if isinstance(o, dict) else o.name)
+    by_shares = lambda o: to_decimal(o.get("shares")) if isinstance(o, dict) else o.shares
+    rows, matched = [], 0
+    for h in holders:
+        row = {"name": h.name, "shares": h.shares, "percentage": h.percentage}
+        hit = unique(by_name, h) or unique(by_shares, h)
+        if hit:
+            known.remove(hit)
+            matched += 1
+            row.update({f: hit[f] for f in ("name", "pan", "country") if hit.get(f)})
+        rows.append(row)
     src = holders[0].source
-    return {"shareholders": {
-        "rows": [{"name": h.name, "shares": h.shares, "percentage": h.percentage}
-                 for h in holders],
-        "from": f"{src.sheet.strip()}!{src.cell}"}}
+    return {"shareholders": {"rows": rows, "from": f"{src.sheet.strip()}!{src.cell}",
+                             "matched": matched}}
 
 
 def _parse_section(form, ent, errors):

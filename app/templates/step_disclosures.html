@@ -62,8 +62,11 @@
 {% for s in page.sections %}
 <div class="card" id="{{ s.source }}">
   <h2>{{ s.title }}</h2>
-  {% if s.read_from %}<p class="hint" role="status">Read from the workbook ({{ s.read_from }}) —
-    <strong>not saved yet</strong>. Check the names, add PAN and country, then save.</p>{% endif %}
+  {% if s.read_from %}<p class="hint" role="status">Read from the workbook ({{ s.read_from.from }}) —
+    <strong>not saved yet</strong>.
+    {% if s.read_from.matched %}{{ s.read_from.matched }} of {{ s.rows | length - 1 }} matched last
+    year's filing: name, PAN and country taken from it; shares and % are this year's.{% endif %}
+    Check every {{ s.singular }}, fill what's missing, then save.</p>{% endif %}
   {% for row in s.rows %}
     {% set last = loop.last %}{% set i = loop.index0 %}
     <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 14px;margin:14px 0">

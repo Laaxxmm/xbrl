@@ -406,3 +406,58 @@ def test_shareholders_over_five_percent_are_read_from_the_note(tmp_path):
     [h] = extract_shareholders(str(p))
     assert (h.name, h.shares, h.percentage, h.source.cell) == \
         ("Mr.Yang Zhijun", 9500000, Decimal("0.95"), "E95")
+
+
+def test_balances_only_reserves_note_takes_the_profit_only_when_the_pl_ties(tmp_path, db):
+    """Audit #5 N2: HPL's reserves note lists balances only. When exactly one
+    component's change for the year equals the confirmed P&L profit, the
+    change is the year's profit and is filed so; otherwise nothing is
+    inferred."""
+    import openpyxl
+
+    def run(profit):
+        wb = openpyxl.Workbook(); pl = wb.active; pl.title = "Profit and Loss"
+        _grid(pl, {1: ("Particulars", "31 March 2025", "31 March 2024"),
+                   2: ("Revenue from operations", 5000000, 4000000),
+                   3: ("Profit for the period", profit, 4547115)})
+        ws = wb.create_sheet("Notes 1-9")
+        _grid(ws, {1: ("Reserves and Surplus",),
+                   2: ("", "", "Figures as at 31/03/2025", "Figures as at 31/03/2024",
+                       "Figures as at 31/03/2022"),
+                   3: ("Capital Reserves", "", 0, 0, 1),
+                   4: ("Surplus", "", 116251984, 116477672, 1),
+                   5: ("", "Total", 116251984, 116477672)})
+        p = tmp_path / f"hpl{profit}.xlsx"; wb.save(p)
+        mem = ClientMemory(CIN, clients_root=str(tmp_path / str(profit)), db=db)
+        mem.confirm("Profit for the period", "ProfitLossForPeriod", confirmed_by="cs", section="PL")
+        out = generate_from_confirmed(str(p), FY, CIN, mem, db)
+        return {(f.element, f.context_id): f.value for f in out["facts"]
+                if f.context_id.startswith("SurplusMember")}
+    by = run(-225688)
+    assert by[("ProfitLossForPeriod", "SurplusMember_D_CY")] == "-226000"
+    assert by[("AdditionsToReserves", "SurplusMember_D_CY")] == "-226000"
+    assert by[("TransferToGeneralReserve", "SurplusMember_D_CY")] == "0"
+    by = run(-100000)                                  # doesn't tie: no inference
+    assert ("ProfitLossForPeriod", "SurplusMember_D_CY") not in by
+    assert by[("ChangesInReserves", "SurplusMember_D_CY")] == "-226000"
+
+
+def test_prefilled_shareholders_take_identity_from_last_years_filing(tmp_path):
+    """Audit #5 N4: a holder found in last year's accepted filing (same first
+    and last name, or same share count) takes its name, PAN and country from
+    there; this year's shares and % stay the workbook's. Two holders with
+    the same holding and no name match are never guessed."""
+    import openpyxl
+    from app.services import workbook_prefill
+    p = workbook_prefill(XLSX, None, GOLDEN)["shareholders"]
+    assert p["matched"] == 2
+    first = p["rows"][0]
+    assert first["name"] == "Syed Hidayath Ulla" and first["pan"] and first["country"]
+    assert first["shares"] == 2550000 and first["percentage"] == Decimal("0.5")
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Notes"
+    _grid(ws, {1: ("Name of shareholders", "As at 31 March 2025", ""),
+               2: ("", "No. of shares", "% holding"),
+               3: ("A Kumar", 2550, 0.5), 4: ("B Rao", 2550, 0.5)})
+    x = tmp_path / "same.xlsx"; wb.save(x)
+    p = workbook_prefill(str(x), None, GOLDEN)["shareholders"]   # golden: 2550 each
+    assert p["matched"] == 0 and [r["name"] for r in p["rows"]] == ["A Kumar", "B Rao"]
