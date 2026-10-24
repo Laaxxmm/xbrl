@@ -15,6 +15,10 @@ Critical guardrails (HANDOFF Section 6, CLAUDE.md rule 2):
     builder drops legacy elements that don't, and the runtime loader
     re-validates and raises (fail closed) — a stale data file can never
     smuggle a non-existent element into the pipeline.
+  - An entry may be scoped to one statement ("section": "CFS"). The same
+    printed words can mean different elements on the balance sheet and in the
+    cash flow, so a section-scoped entry overrides the phrase-wide one there
+    and nowhere else.
 
 Build (one-off, regenerate when legacy mappings change):
     python matcher/synonyms.py            # writes data/synonyms.json + report
@@ -30,6 +34,21 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEGACY_MAPPINGS = os.path.join(
     REPO_ROOT, "legacy", "xbrl_generator", "mappings", "element_mappings.json")
 SYNONYMS_PATH = os.path.join(REPO_ROOT, "data", "synonyms.json")
+
+# Corrections to the firm's legacy table, each validated against taxonomy.db at
+# build time. `section` scopes an entry to one statement (None = any).
+#
+# The legacy file mapped BOTH cash phrases to the aggregate
+# CashAndBankBalances. The accepted filings (Syeds / HPL / Skynet) file the
+# balance-sheet line under CashAndBankBalances but the CASH-FLOW closing
+# balance under CashAndCashEquivalents, and the "cash in hand" line under
+# CashOnHand — the same words mean different elements in different statements.
+CURATED = [
+    ("cash in hand", "CashOnHand", None),
+    ("cash and cash equivalents", "CashAndCashEquivalents", "CFS"),
+]
+
+SECTIONS = {None, "BS", "PL", "CFS"}
 
 
 def build_seed(legacy_path: str, db) -> dict:
@@ -68,6 +87,25 @@ def build_seed(legacy_path: str, db) -> dict:
                 {"phrase": phrase, "element": element, "source": "legacy_curated"})
 
     synonyms.sort(key=lambda e: (e["phrase"], e["element"]))
+    # curated corrections: a phrase-wide entry REPLACES the legacy target; a
+    # section-scoped one only overrides inside that statement, so the generic
+    # legacy mapping still serves the others
+    whole = {p for p, _, sec in CURATED if sec is None}
+    synonyms = [s for s in synonyms if s["phrase"] not in whole]
+    for phrase, element, section in sorted(CURATED,
+                                           key=lambda c: (c[0], c[2] or "")):
+        if db.element(element) is None:
+            raise LookupError(f"curated synonym target {element!r} is absent "
+                              "from taxonomy.db")
+        if section not in SECTIONS:
+            raise LookupError(f"curated synonym section {section!r} for "
+                              f"{phrase!r} is not one of {sorted(map(str, SECTIONS))}")
+        entry = {"phrase": phrase, "element": element, "source": "curated"}
+        if section:
+            entry["section"] = section
+        synonyms.append(entry)
+    synonyms.sort(key=lambda e: (e["phrase"], e.get("section") or "",
+                                 e["element"]))
     return {"synonyms": synonyms, "dropped": sorted(dropped)}
 
 
@@ -75,14 +113,15 @@ class SynonymTable:
     """Runtime synonym lookup. Construct via load() so DB validation runs."""
 
     def __init__(self, entries):
-        self._map = defaultdict(set)
+        # phrase -> [(element, section or None)]
+        self._map = defaultdict(list)
         for e in entries:
-            self._map[e["phrase"]].add(e["element"])
+            self._map[e["phrase"]].append((e["element"], e.get("section")))
 
     @classmethod
     def load(cls, path: str, db) -> "SynonymTable":
         """Load the synonym data file and fail closed if any element in it
-        no longer resolves in taxonomy.db."""
+        no longer resolves in taxonomy.db, or a section is unknown."""
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
         entries = data.get("synonyms", [])
@@ -92,18 +131,28 @@ class SynonymTable:
             raise LookupError(
                 f"synonyms.json names elements absent from taxonomy.db: {bad}. "
                 "Rebuild with `python matcher/synonyms.py`.")
+        bad_sec = sorted({e["section"] for e in entries
+                          if e.get("section") not in SECTIONS})
+        if bad_sec:
+            raise LookupError(f"synonyms.json names unknown statements: {bad_sec}")
         return cls(entries)
 
     @classmethod
     def empty(cls) -> "SynonymTable":
         return cls([])
 
-    def expand(self, label: str) -> set:
+    def expand(self, label: str, section: str = None) -> set:
         """Element names whose synonym phrase exactly matches the normalized
-        label. May be empty, or contain several (an ambiguous phrase like
-        'depreciation and amortisation expense' that legacy mapped to both a
-        P&L and a cash-flow concept) — the classifier disambiguates."""
-        return set(self._map.get(normalize_label(label), set()))
+        label, for this statement. A section-scoped entry (the same words
+        meaning different elements in the balance sheet and the cash flow)
+        wins over the phrase-wide one; with no section, only the phrase-wide
+        entries apply. May be empty, or contain several (an ambiguous phrase
+        the classifier must disambiguate)."""
+        matches = self._map.get(normalize_label(label), [])
+        scoped = {el for el, sec in matches if section and sec == section}
+        if scoped:
+            return scoped
+        return {el for el, sec in matches if sec is None}
 
     def __len__(self):
         return sum(len(v) for v in self._map.values())

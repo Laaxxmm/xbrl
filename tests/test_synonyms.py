@@ -122,6 +122,17 @@ def test_load_fails_closed_on_stale_element(db, tmp_path):
         SynonymTable.load(str(bad), db)
 
 
+def test_load_fails_closed_on_an_unknown_statement(db, tmp_path):
+    """A section-scoped synonym must name a real statement, or it would never
+    fire (a silent no-op is worse than a build error)."""
+    bad = tmp_path / "synonyms.json"
+    bad.write_text(json.dumps({"synonyms": [
+        {"phrase": "cash", "element": "CashOnHand", "source": "test",
+         "section": "PROFIT_AND_LOSS"}]}))
+    with pytest.raises(LookupError):
+        SynonymTable.load(str(bad), db)
+
+
 def test_ambiguous_phrase_may_map_to_several(db):
     """A phrase legacy mapped to >1 element keeps all candidates — the
     classifier disambiguates, the table never decides."""
@@ -132,5 +143,40 @@ def test_ambiguous_phrase_may_map_to_several(db):
     assert isinstance(table.expand("sundry debtors"), set)
     # if any ambiguous phrase exists, every element it maps to is real
     for p in multi:
-        for el in table._map[p]:
+        for el, _section in table._map[p]:
             assert db.element(el) is not None
+
+
+def test_curated_cash_synonyms_point_at_the_filed_elements(db):
+    """Audit (24 Oct): 'cash in hand' and 'cash and cash equivalents' both
+    inherited the legacy target CashAndBankBalances (the BS aggregate). The
+    accepted filings (Syeds / HPL / Skynet) use CashOnHand for the cash-in-hand
+    line, CashAndBankBalances for the BALANCE-SHEET cash line and
+    CashAndCashEquivalents for the CASH-FLOW closing balance — the same words
+    mean different elements in different statements."""
+    table = SynonymTable.load(SYNONYMS_PATH, db)
+    assert table.expand("cash in hand") == {"CashOnHand"}
+    assert table.expand("cash and cash equivalents", "BS") == {"CashAndBankBalances"}
+    assert table.expand("cash and cash equivalents", "CFS") == {"CashAndCashEquivalents"}
+    # with no statement, the phrase-wide (legacy) mapping still applies
+    assert table.expand("cash and cash equivalents") == {"CashAndBankBalances"}
+    assert "CashAndBankBalances" not in table.expand("cash in hand")
+
+
+def test_exact_synonym_leads_the_candidate_list_but_keeps_its_own_score(db):
+    """Retrieval order follows the firm's table; the score (and therefore the
+    honest FTS gap) does not. A synonym FTS ranked lower leads the list yet
+    the row stays amber — never an invented green."""
+    from matcher.retrieve import Retriever
+    r = Retriever.from_db(db)
+    cands = r.retrieve("Sundry debtors", limit=5, numeric_only=True)
+    assert cands[0].element == "TradeReceivables"
+    # FTS liked a different element better, so the gap is negative -> amber
+    assert max(c.score for c in cands[1:]) > cands[0].score
+    from app.services import make_matcher
+    res = make_matcher(db, None).match("Sundry debtors", numeric_only=True,
+                                       section="BS",
+                                       expected_period_type="instant",
+                                       expected_balance="debit")
+    assert res.element == "TradeReceivables"
+    assert res.confidence.level == "amber"

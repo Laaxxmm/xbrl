@@ -68,7 +68,8 @@ class Matcher:
         # numeric_only: a statement line carries a figure, so text/date
         # concepts are never candidates (confirm would refuse them anyway)
         candidates = self.retriever.retrieve(label, limit=limit,
-                                             numeric_only=numeric_only)
+                                             numeric_only=numeric_only,
+                                             section=section)
 
         # 3) classify by index (or decline) over exactly those candidates
         result = self.classifier.classify(label, candidates)

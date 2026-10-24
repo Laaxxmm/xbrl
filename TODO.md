@@ -468,10 +468,48 @@ leaves the nil-able items NIL_UNKNOWN. Re-audit: HPL silent wrongs 3 -> 1
 (left: one CFS line the filing tags differently). Accept-all exact matches
 dip (Syeds 337->315) because the simulation never fixes its misfits; the
 true zeros return once the CS re-picks them.
-Next: per-filing rounding level.
-Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
-rounding (HPL files actual rupees); rotate the exposed GitHub token and
-Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).
+Per-filing rounding + audit-clearing pass (24 Oct, all green):
+- Level of rounding is the FILING's, not the engine's: engine/rounding.py
+  (ContextVar) drives value rounding, the XBRL `decimals` ('-1' at
+  '000/Lakhs/…, '2' at Actual — what Syeds/Skynet vs HPL actually filed) and
+  the calc validator's tolerance. The company screen now offers the
+  taxonomy's six levels (default Thousands), and profile.json stores the
+  pick. HPL's profile declares Actual (from its accepted filing's
+  LevelOfRounding=Actual), so HPL files rupees again.
+- A generic bucket ("(ii) Others" under "(a) Trade payables") is filed under
+  its HEADING's element, never the bare `Others` element — an instant DEBIT
+  asset bucket no accepted filing uses; Syeds' 48,697,689 is TradePayables
+  (golden 48,698,000). No heading above it -> red, the CS picks.
+- Balance-sheet side enforced at confirm / search / generate: a debit element
+  cannot sit on the liabilities side (or vice versa), so `Others` can't land
+  there even by hand.
+- Year ends other than 31 March: profile['financial_year_end'] ('MM-DD').
+- Synonyms: 'cash in hand' -> CashOnHand, and 'cash and cash equivalents'
+  scoped by statement — CashAndBankBalances on the balance sheet, the
+  cash-flow cash element on the CFS (the legacy table sent both phrases to
+  the BS aggregate). An exact synonym phrase now leads the candidate list
+  but keeps its real score, so 'Sundry debtors' proposes TradeReceivables
+  (still amber: FTS liked a deferred-tax sub-line better) instead of greens
+  on the wrong element. Unknown statement scopes fail closed at load.
+- New CASH_TIE_OUT validator (WARNING): the cash-flow closing balance should
+  agree with the balance-sheet cash line. Syeds' workbook says 26,636,000
+  against 22,665,000; the accepted filing uses the balance-sheet figure in
+  both. A warning (earmarked balances can explain a real difference), never
+  silently filed. Rules-file identities are ERROR unless marked WARNING.
+- .xls uploads warn that display formats (the '000 scale hint) were lost in
+  conversion — the CS checks the scale on /sheets.
+- Preview of the filing (/preview, linked from Generate) shows the confirmed
+  element per line and escapes workbook labels; Alpine pinned 3.17.5 + SRI;
+  optional XBRL_ACCESS_PASSWORD shared-password gate (default off).
+- Tests: tests/test_rounding.py (level, decimals, tolerance, end-to-end
+  Actual vs Thousands build), heading/no-heading `Others`, side fit,
+  year-end periods, preview escaping, auth gate, curated synonyms.
+
+Still yours: MCA V5.1 run on one generated XML (ThinkPad); rotate the exposed
+GitHub token and Anthropic key; XBRL_MATCHER_MODEL choice (default
+claude-sonnet-4-6). PDF/Word financials input remains out of scope: the
+upload screen asks for Excel (the extractor is the figure-accurate path);
+extraction/pdf.py exists but is not wired into the wizard.
 
 ### Still open (V5.1-gated / judgment)
 - [ ] PPE/borrowings class->member: currently default bindings; refine via the

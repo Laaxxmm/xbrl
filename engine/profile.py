@@ -56,7 +56,12 @@ def company_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS,
     context (all company-identity concepts are duration)."""
     facts = []
     for m in load_profile_fields(fields_path, db):
-        f = _fact_for(m, m.get("fixed", profile.get(m["field"])), db, context_id)
+        value = m.get("fixed")
+        if value is None:
+            value = profile.get(m["field"])
+        if value in (None, ""):
+            value = m.get("default")
+        f = _fact_for(m, value, db, context_id)
         if f is not None:
             facts.append(f)
     return facts
@@ -596,8 +601,11 @@ def ppe_movement_facts(asset_classes: list, db, rp, cin: str = "",
 
 
 def _round_thousands(v):
-    """Round a value to the nearest 1000 (the filing's 'Thousands' rounding)."""
-    return int((Decimal(v) / 1000).quantize(Decimal(1), ROUND_HALF_UP)) * 1000
+    """Round a value to the FILING's monetary precision (engine/rounding.py).
+    The name is historical: at the default level this is thousands, and a
+    filing that declares Actual keeps its paise."""
+    from engine.rounding import round_monetary
+    return round_monetary(v)
 
 
 def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):

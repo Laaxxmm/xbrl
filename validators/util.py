@@ -25,6 +25,8 @@ def load_rules(path: str, db) -> dict:
     with open(path, encoding="utf-8") as f:
         rules = json.load(f)
     names = set(rules.get("mandatory_always", []))
+    if rules.get("rounding_element"):
+        names.add(rules["rounding_element"])
     for bi in rules.get("balance_identities", []):
         names.update(bi.get("left", []))
         names.update(bi.get("right", []))

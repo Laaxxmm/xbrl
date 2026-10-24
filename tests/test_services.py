@@ -100,6 +100,16 @@ def test_preview_html(rows):
     assert "Balance Sheet" in html and "<table>" in html
 
 
+def test_preview_html_escapes_untrusted_workbook_labels():
+    """A preview page prints workbook labels: they must never inject markup."""
+    from app.services import preview_html
+    html = preview_html([{"label": "<script>alert(1)</script>",
+                          "section": "BS", "proposed_element": "ShareCapital",
+                          "cy_value": "1", "py_value": "2"}])
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;" in html
+
+
 def test_returning_client_reuses_last_year_mapping(tmp_path, db):
     """Year 2: a mapping the CS confirmed in a prior filing is reused
     deterministically (no matcher), surfaced as 'reused', and still editable."""
@@ -460,6 +470,37 @@ def test_mandatory_statement_totals_fit_their_statement(db):
         assert element_fits_row(db, el, sec) is None, el
 
 
+def test_bare_others_bucket_is_filed_under_its_heading(db):
+    """Audit (24 Oct): Syeds '(ii) Others' (48,698,000, under '(a) Trade
+    payables') filed under the bare `Others` element — a DEBIT asset bucket no
+    accepted filing uses. A generic bucket now takes the heading's element, and
+    a debit element can never sit on the liabilities side."""
+    from app.services import (statement_items, review_labels, propose_for_line,
+                              make_matcher, element_fits_row, is_generic_bucket)
+    items = statement_items(XLSX, db)
+    labels = review_labels(items)
+    matcher = make_matcher(db, None)
+    li = next(l for l in items if l.section == "BS" and is_generic_bucket(l.label))
+    assert li.heading and "payable" in li.heading.lower()
+    m, level, reasons = propose_for_line(matcher, db, li, "x")
+    assert m is not None and level == "amber"
+    assert m.element == "TradePayables" and m.element != "Others"
+    assert element_fits_row(db, m.element, "BS", li.side) is None
+    assert any("heading" in r for r in reasons)
+    assert element_fits_row(db, "Others", "BS", "liabilities")   # wrong side
+    assert db.element("Others")["balance"] == "debit"
+
+
+def test_generic_bucket_without_a_heading_is_never_guessed(db):
+    """A bare 'Others' with no heading above it is subjective — it must be a
+    deliberate pick, not a proposal (fail closed)."""
+    from app.services import propose_for_line, make_matcher
+    from extraction.model import LineItem
+    li = LineItem(label="Others", section="PL", cy_value=Decimal(1))
+    m, level, _ = propose_for_line(make_matcher(db, None), db, li, "Others")
+    assert m is None and level == "red"
+
+
 def test_duplicate_printed_labels_get_distinct_review_keys(db):
     """The two balance-sheet 'TOTAL' rows must be confirmable separately (one
     is Equity & liabilities, the other Assets)."""
@@ -471,6 +512,51 @@ def test_duplicate_printed_labels_get_distinct_review_keys(db):
               if li.section == "BS" and li.label.strip().upper() == "TOTAL"]
     assert len(totals) == 2 and len(set(totals)) == 2
     assert len(labels) == len(set((li.section, l) for li, l in zip(items, labels)))
+
+
+def test_generation_applies_the_filings_own_rounding_level(tmp_path, db):
+    """HPL files actual rupees, Syeds thousands: the same workbook generated
+    at two levels must file the value the level implies (and the decimals the
+    accepted filings carry — '-1' at '000, '2' at Actual)."""
+    from matcher.memory import ClientMemory
+    from app.services import generate_from_confirmed, review_labels
+    from extraction.excel import extract_statements
+    import json
+    items = extract_statements(XLSX).with_values()
+    lab = next(l for li, l in zip(items, review_labels(items))
+               if li.section == "BS" and "long-term borrowings" in li.label.lower())
+    cases = [("Thousands", "648626000", "-1"),
+             ("Actual", "648626099.66", "2")]
+    for level, value, decimals in cases:
+        mem = ClientMemory(CIN, clients_root=str(tmp_path / level), db=db)
+        mem.confirm(lab, "LongTermBorrowings", source="manual",
+                    confirmed_by="test", section="BS")
+        with open(os.path.join(mem.dir, "profile.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump({"level_of_rounding": level}, f)
+        out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+        fact = next(f for f in out["facts"]
+                    if f.element == "LongTermBorrowings"
+                    and f.context_id.endswith("_CY"))
+        assert str(fact.value) == value, level
+        assert str(fact.decimals) == decimals, level
+        assert level.encode() in out["xml"]
+
+
+def test_reporting_period_supports_year_ends_other_than_march():
+    """The Indian FY is the default, but a client whose year closes on another
+    date (calendar year, June year end) files the right periods."""
+    from datetime import date
+    from app.services import reporting_period_from_fy
+    rp = reporting_period_from_fy("2024-25")
+    assert (rp.cy_start, rp.cy_end) == (date(2024, 4, 1), date(2025, 3, 31))
+    rp = reporting_period_from_fy("2024-25", "12-31")
+    assert (rp.cy_start, rp.cy_end) == (date(2024, 1, 1), date(2024, 12, 31))
+    assert (rp.py_start, rp.py_end) == (date(2023, 1, 1), date(2023, 12, 31))
+    rp = reporting_period_from_fy("2024-25", "2024-06-30")
+    assert (rp.cy_start, rp.cy_end) == (date(2023, 7, 1), date(2024, 6, 30))
+    with pytest.raises(LookupError):
+        reporting_period_from_fy("2024-25", "13-45")
 
 
 def test_classified_lines_in_one_bucket_are_summed(db):

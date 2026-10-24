@@ -134,6 +134,41 @@ def test_inject_bs_equation_break(db, golden):
     assert "BS_EQUATION" in _run(db, golden, m).codes()
 
 
+def test_cash_flow_closing_balance_must_tie_to_the_balance_sheet(db, golden):
+    """Audit (24 Oct): Syeds' workbook cash-flow notes its closing cash as
+    26,636,094 while its balance sheet says 22,664,851; the accepted filing
+    uses the balance-sheet figure in both. A mismatch is a WARNING (the CS
+    reads it; earmarked balances may explain it), never silently filed."""
+    def m(facts, ctx):
+        f = _find(facts, "CashAndCashEquivalents", "I2025")
+        f.value = str(int(float(f.value)) + 3_971_000)
+        return facts, ctx
+    r = _run(db, golden, m)
+    flagged = [w for w in r.warnings if w.code == "CASH_TIE_OUT"]
+    assert flagged and "cash-flow closing balance" in flagged[0].message
+    assert not any(e.code == "CASH_TIE_OUT" for e in r.errors)
+    # the golden itself ties: no warning
+    assert not any(w.code == "CASH_TIE_OUT" for w in _run(db, golden).warnings)
+
+
+def test_an_error_identity_stays_blocking(db):
+    """A rules file may set a warning identity; everything else stays ERROR."""
+    from validators.calculation import validate_calculation
+    from validators.util import FactSet
+    from engine.contexts import generate_base_contexts
+    from app.services import reporting_period_from_fy
+    ctxs = generate_base_contexts(reporting_period_from_fy("2024-25"), cin="X")
+    facts = [Fact("Assets", "I_CY", "1000", "INR", "-1"),
+             Fact("EquityAndLiabilities", "I_CY", "900", "INR", "-1")]
+    rules = {"balance_identities": [
+        {"id": "bs_equation", "description": "BS", "left": ["Assets"],
+         "right": ["EquityAndLiabilities"], "period_type": "instant"}]}
+    fs = FactSet.build(facts, ctxs, db)
+    findings = validate_calculation(fs, db, rules)
+    assert [(f.code, f.severity) for f in findings] == [
+        ("BS_EQUATION", Severity.ERROR)]
+
+
 def test_inject_yoy_anomaly(db, golden):
     def m(facts, ctx):
         py = int(float(_find(facts, "ShareCapital", "I2024").value))

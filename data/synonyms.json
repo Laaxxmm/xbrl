@@ -109,6 +109,12 @@
       "source": "legacy_curated"
     },
     {
+      "phrase": "cash and cash equivalents",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
       "phrase": "cash flows from financing activities",
       "element": "CashFlowsFromUsedInFinancingActivities",
       "source": "legacy_curated"
@@ -145,8 +151,8 @@
     },
     {
       "phrase": "cash in hand",
-      "element": "CashAndBankBalances",
-      "source": "legacy_curated"
+      "element": "CashOnHand",
+      "source": "curated"
     },
     {
       "phrase": "change in inventories of finished goods",

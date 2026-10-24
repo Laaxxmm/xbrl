@@ -16,13 +16,22 @@ from decimal import Decimal
 
 from validators.model import Finding, Severity
 
-# Monetary facts are filed rounded to '000, so each carries up to ±500 of
-# rounding. A rollup may drift by ±500 per fact involved (parent + each
-# present child) and still be arithmetically honest. Drift inside that band
-# is a WARNING, never silent: the MCA-accepted golden ties every rollup
-# exactly (its filer nudged totals by ±1000), and its decimals="-1" lets a
-# strict calculation processor treat any drift as an inconsistency.
-_ROUNDING_HALF = Decimal(500)
+# Monetary facts are rounded to the FILING's declared level (Actual / Thousands
+# / Lakhs…), so each carries up to ±half a rounding unit. A rollup may drift by
+# half a unit per fact involved (parent + each present child) and still be
+# arithmetically honest. Drift inside that band is a WARNING, never silent: the
+# MCA-accepted golden ties every rollup exactly (its filer nudged totals by
+# ±1000), and its decimals="-1" lets a strict calculation processor treat any
+# drift as an inconsistency.
+def _rounding_half(fs, rules) -> Decimal:
+    """Half the filing's rounding unit, from the level it declares. Falls back
+    to '000 when the instance carries no declaration."""
+    from engine.rounding import DEFAULT_LEVEL, LEVELS
+    el = rules.get("rounding_element")
+    level = next((str(f.value) for f in fs.facts
+                  if el and f.element == el and not f.is_nil), None)
+    spec = LEVELS.get(level) or LEVELS[DEFAULT_LEVEL]
+    return spec["quantum"] / 2
 
 
 def _calc_groups(db):
@@ -35,6 +44,11 @@ def _calc_groups(db):
 
 def validate_calculation(fs, db, rules) -> list:
     findings, warned = [], set()
+    rounding_half = _rounding_half(fs, rules)
+    level = next((str(f.value) for f in fs.facts
+                  if rules.get("rounding_element")
+                  and f.element == rules["rounding_element"] and not f.is_nil),
+                 "Thousands")
 
     # --- per-ELR rollups, in non-dimensional contexts only ----------------
     for (elr, parent), kids in _calc_groups(db).items():
@@ -48,14 +62,14 @@ def validate_calculation(fs, db, rules) -> list:
             total = sum((w * fs.numeric[(c, ctx_id)] for c, w in present),
                         Decimal(0))
             diff = abs(pv - total)
-            if diff and diff <= _ROUNDING_HALF * (len(present) + 1):
+            if diff and diff <= rounding_half * (len(present) + 1):
                 if (parent, ctx_id) in warned:
                     continue
                 warned.add((parent, ctx_id))
                 findings.append(Finding(
                     "CALC_ROUNDING", Severity.WARNING,
                     f"{parent} ({pv}) is {diff} off the sum of its components "
-                    f"({total}) in context {ctx_id} — within '000 rounding",
+                    f"({total}) in context {ctx_id} — within {level} rounding",
                     element=parent, context_id=ctx_id,
                     detail={"parent": str(pv), "sum": str(total),
                             "elr": elr.split("/")[-1], "present": len(present)}))
@@ -70,9 +84,16 @@ def validate_calculation(fs, db, rules) -> list:
                             "present": len(present), "children": len(kids)}))
 
     # --- balance identities (e.g. Assets = Equity and Liabilities) --------
+    # An identity is an ERROR unless the rules file says otherwise: a
+    # cross-statement agreement that can be legitimately different (the
+    # cash-flow closing balance vs the balance-sheet cash line) is a WARNING
+    # the CS reads, not a block.
     for bi in rules.get("balance_identities", []):
         tol = Decimal(str(bi.get("tolerance", 0)))
         period = bi.get("period_type")
+        severity = (Severity.WARNING if str(bi.get("severity", "")).upper()
+                    == "WARNING" else Severity.ERROR)
+        code = bi.get("code") or "BS_EQUATION"
         for ctx_id, ctx in fs.contexts.items():
             if ctx.dims:
                 continue
@@ -85,7 +106,7 @@ def validate_calculation(fs, db, rules) -> list:
             L, R = sum(left, Decimal(0)), sum(right, Decimal(0))
             if abs(L - R) > tol:
                 findings.append(Finding(
-                    "BS_EQUATION", Severity.ERROR,
+                    code, severity,
                     f"{bi['description']}: {L} vs {R} (difference {abs(L - R)}) "
                     f"in context {ctx_id}",
                     context_id=ctx_id,

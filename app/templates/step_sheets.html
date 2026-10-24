@@ -20,6 +20,15 @@
 
   {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
 
+  {% if xls_note %}
+  <div class="err" role="status" style="background:#fff7e6;color:#8a5a00;border-color:#f0c36d">
+    This workbook was converted from the old <strong>.xls</strong> format
+    ({{ xls_note }}). Excel's display formats don't survive that conversion, so
+    a sheet that <em>shows</em> thousands can't be detected — check the scale
+    below against the sheet's own “In Thousands / In Lakhs” heading.
+  </div>
+  {% endif %}
+
   <form method="post" action="{{ url_for('wizard.sheets') }}">
     {% set scale_labels = dict(scales) %}
     {% for sec in sections %}

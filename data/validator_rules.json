@@ -32,6 +32,8 @@
             "http://www.icai.org/xbrl/taxonomy/role/in-gaap/CashFlowStatementDirect",
             "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesCashFlowStatements"]
   },
+  "rounding_element": "LevelOfRoundingUsedInFinancialStatements",
+  "rounding_element_source": "The filing declares its own rounding level (Actual / Thousands / Lakhs / Millions / Crores / Billions). The calc validator derives its per-fact rounding tolerance from that declaration (engine/rounding.py) instead of assuming '000 — an Actual-rupee filing like HPL's has no '000 drift to forgive.",
   "balance_identities": [
     {
       "id": "bs_equation",
@@ -40,6 +42,16 @@
       "right": ["EquityAndLiabilities"],
       "period_type": "instant",
       "tolerance": 1000
+    },
+    {
+      "id": "cash_tie_out",
+      "code": "CASH_TIE_OUT",
+      "severity": "WARNING",
+      "description": "The cash-flow closing balance should agree with the balance-sheet cash line — if it doesn't, the workbook's cash flow does not reconcile to its balance sheet (or earmarked balances are presented separately)",
+      "left": ["CashAndCashEquivalents"],
+      "right": ["CashAndBankBalances"],
+      "period_type": "instant",
+      "tolerance": 0
     }
   ]
 }

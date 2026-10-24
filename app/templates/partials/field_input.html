@@ -4,7 +4,7 @@
     {% if f.required %}<span class="muted">— required</span>{% endif %}</label>
   {% if f.fixed %}
     <input id="{{ id }}" value="{{ f.value }}" disabled>
-    <div class="hint">Set by the tool: every amount is filed in INR, rounded to thousands.</div>
+    <div class="hint">Set by the tool and can't be changed here.</div>
   {% elif f.kind == 'select' %}
     <select id="{{ id }}" name="{{ name }}" {% if f.required %}required{% endif %}>
       <option value="">— Choose —</option>

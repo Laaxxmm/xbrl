@@ -40,12 +40,29 @@ def create_app(config=None):
         TRUSTED_HOSTS=os.environ.get("XBRL_TRUSTED_HOSTS",
                                      "localhost,127.0.0.1").split(","),
         SESSION_COOKIE_SAMESITE="Lax",
+        # optional shared password for any non-local deployment; unset means
+        # the single-user localhost tool behaves exactly as before
+        ACCESS_PASSWORD=os.environ.get("XBRL_ACCESS_PASSWORD", ""),
     )
     if config:
         app.config.update(config)
 
-    from flask import request, abort
+    from flask import request, abort, session, redirect, url_for
     from urllib.parse import urlsplit
+
+    @app.before_request
+    def _require_access():
+        """Optional shared-password gate (XBRL_ACCESS_PASSWORD). Unset = the
+        local single-user tool, unchanged. Every wizard page is gated; only
+        the login form and static assets are reachable without it."""
+        password = app.config.get("ACCESS_PASSWORD")
+        if not password:
+            return None
+        if request.endpoint in ("wizard.login", "static"):
+            return None
+        if session.get("authed") is True:
+            return None
+        return redirect(url_for("wizard.login", next=request.path))
 
     @app.before_request
     def _same_origin_writes():

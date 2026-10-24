@@ -46,7 +46,11 @@ def _max_step() -> int:
 
 # per-filing artifacts computed from the uploaded workbook
 _DERIVED_FROM_WORKBOOK = ("sheet_config.json", "review.json", "tieout.json",
-                          "generated.xml", "signoff.json")
+                          "generated.xml", "signoff.json", "xls_converted.json")
+
+# an .xls carries no usable cell number formats after conversion, so the
+# "shown in thousands" display scale cannot be inferred — the CS must check it
+_XLS_NOTE = "xls_converted.json"
 
 # server-side upload whitelist (the form's accept= is advisory only)
 _ALLOWED_UPLOADS = {
@@ -73,6 +77,19 @@ def _filing_dir(cin, fy):
     return d
 
 
+def _xls_conversion_note(cin, fy):
+    """The original .xls filename, when this filing's workbook was converted
+    from the legacy format (whose display formats are lost)."""
+    path = os.path.join(_filing_dir(cin, fy), _XLS_NOTE)
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return json.load(fh).get("source")
+    except (OSError, ValueError):
+        return "the uploaded .xls"
+
+
 def _require_filing():
     cin, fy = session.get("cin"), session.get("fy")
     if not cin or not fy:
@@ -81,6 +98,27 @@ def _require_filing():
 
 
 # ---- Step 1: start -----------------------------------------------------
+@bp.route("/login", methods=["GET", "POST"])
+def login():
+    """Optional shared-password gate (XBRL_ACCESS_PASSWORD). The tool is a
+    single-user localhost app; this exists so it can be exposed on a firm
+    network without becoming open to everyone."""
+    import hmac
+    password = current_app.config.get("ACCESS_PASSWORD")
+    if not password:
+        return redirect(url_for("wizard.index"))
+    error = None
+    nxt = request.values.get("next", "")
+    if request.method == "POST":
+        if hmac.compare_digest(request.form.get("password", ""), password):
+            session["authed"] = True
+            if not nxt.startswith("/") or nxt.startswith("//"):
+                nxt = url_for("wizard.index")
+            return redirect(nxt)
+        error = "That password doesn't match."
+    return render_template("login.html", error=error, next=nxt)
+
+
 @bp.route("/", methods=["GET"])
 def index():
     con = _con()
@@ -205,6 +243,13 @@ def upload():
                 os.remove(path)                  # keep only the converted copy
                 path = xlsx_path
             saved[field] = path
+            if field == "financials":
+                note_path = os.path.join(_filing_dir(cin, fy), _XLS_NOTE)
+                if os.path.exists(note_path):
+                    os.remove(note_path)
+                if ext == ".xls":            # display formats are gone
+                    with open(note_path, "w", encoding="utf-8") as fh:
+                        json.dump({"source": f.filename}, fh)
             # one current file per slot: older uploads for this slot would
             # otherwise shadow the new one (paths are picked by sorted name)
             for old in os.listdir(updir):
@@ -341,6 +386,7 @@ def sheets():
     cands = services.section_sheet_candidates(xlsx)
     from extraction.grid import open_book
     all_sheets = open_book(xlsx).sheetnames
+    xls_note = _xls_conversion_note(cin, fy)
     if request.method == "POST":
         config, errors = {}, []
         for sec in _SECTIONS:
@@ -367,7 +413,8 @@ def sheets():
                                    candidates=cands, scales=_SCALE_CHOICES,
                                    titles=services.SECTION_TITLE,
                                    sections=_SECTIONS, config=config,
-                                   fy_end=int(fy[:4]) + 1, all_sheets=all_sheets)
+                                   fy_end=int(fy[:4]) + 1, all_sheets=all_sheets,
+                                   xls_note=xls_note)
         with open(os.path.join(_filing_dir(cin, fy), "sheet_config.json"), "w") as fh:
             json.dump(config, fh)
         return redirect(url_for("wizard.process"))
@@ -387,7 +434,7 @@ def sheets():
     return render_template("step_sheets.html", step=3, candidates=cands,
                            scales=_SCALE_CHOICES, titles=services.SECTION_TITLE,
                            sections=_SECTIONS, config=config, fy_end=fy_end,
-                           all_sheets=all_sheets)
+                           all_sheets=all_sheets, xls_note=xls_note)
 
 
 # ---- Step 3: auto-process ---------------------------------------------
@@ -595,10 +642,14 @@ def search():
     q = request.args.get("q", "")
     rid = request.args.get("rid", "")            # "st-<section>-<n>"
     section = rid.split("-")[1] if rid.startswith("st-") else None
+    label = request.args.get("label", "")
+    side = next((r.get("side") for r in (_load_rows(cin, fy) or [])
+                 if r["label"] == label and (not section or r["section"] == section)),
+                None)
     results = services.search_elements(current_app.taxonomy, q, limit=8,
-                                       section=section)
+                                       section=section, side=side)
     return render_template("partials/search_results.html", results=results,
-                           label=request.args.get("label", ""), section=section,
+                           label=label, section=section,
                            rid=request.args.get("rid", ""),
                            confidence=request.args.get("confidence", "amber"))
 
@@ -628,7 +679,8 @@ def confirm():
     if not element or current_app.taxonomy.element(element) is None:
         abort(400, "element must resolve in the taxonomy")
     row = _row_for(cin, fy, label, request.form.get("section"))
-    misfit = services.element_fits_row(current_app.taxonomy, element, row["section"])
+    misfit = services.element_fits_row(current_app.taxonomy, element, row["section"],
+                                       row.get("side"))
     if misfit:                                   # 200 so HTMX shows the reason
         return render_template("partials/confirm_badge.html",
                                label=label, element=element, error=misfit)
@@ -824,6 +876,24 @@ def signoff():
                     prompt_hash=digest)
     con.close()
     return redirect(url_for("wizard.final"))
+
+
+@bp.route("/preview")
+def preview():
+    """Human-readable view of what the filing carries — the confirmed element
+    for every statement line, ready to print/save as a PDF (PRD step 5)."""
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    rows = _load_rows(cin, fy)
+    if rows is None:
+        return redirect(url_for("wizard.process"))
+    mem = _memory(cin)
+    for r in rows:                       # show the confirmed choice, not the proposal
+        r["proposed_element"] = (mem.element_for(r["label"], r["section"])
+                                 or r.get("proposed_element"))
+    html = services.preview_html(rows)
+    return Response(html, mimetype="text/html")
 
 
 @bp.route("/download")

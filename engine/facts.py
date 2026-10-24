@@ -56,6 +56,12 @@ def standard_units():
 
 def derive_unit(data_type: str) -> Tuple[Optional[str], Optional[str]]:
     """(unit_id, decimals) for a numeric data type, else (None, None)."""
+    if data_type == "monetaryItemType":
+        # decimals follow the FILING's rounding level (engine/rounding.py):
+        # a '000 filing asserts "-1" like the MCA-accepted Syeds file, an
+        # actual-rupee filing asserts "2" like HPL's.
+        from engine.rounding import current_decimals
+        return ("INR", current_decimals())
     return _NUMERIC_UNIT.get(data_type, (None, None))
 
 

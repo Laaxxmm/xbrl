@@ -411,7 +411,10 @@ def test_company_details_screen(tmp_path):
     assert 'value="Syeds Modern Rice Mills"' in html          # Step-1 prefill
     for opt in app.taxonomy.type_facets("NatureOfReport")["enumeration"]:
         assert f'<option value="{opt}"' in html                # taxonomy dropdown
-    assert 'value="Thousands" disabled' in html                # engine-fixed
+    # rounding is a per-filing choice now, from the taxonomy's enumeration
+    for opt in app.taxonomy.type_facets("LevelOfRounding")["enumeration"]:
+        assert f'<option value="{opt}"' in html
+    assert 'name="level_of_rounding"' in html
 
     good = {"name": "Syeds Modern Rice Mills", "registered_office": "KGF Main Road",
             "pan": "abhcs1906l", "listed": "false", "registration_date": "2021-10-28",
@@ -439,11 +442,12 @@ def test_company_details_screen(tmp_path):
     assert facts["WhetherCompanyIsListedCompany"] == "false"
 
 
-def test_fixed_company_fields_override_a_stale_profile(db):
-    """The filing's rounding level is the engine's, never a stale profile's."""
+def test_rounding_level_comes_from_the_filing_profile(db):
+    """HPL files actual rupees while Syeds files thousands: the level is the
+    filing's own choice, kept in profile.json, not a hardcoded engine value."""
     from engine.profile import company_facts
     facts = {f.element: f.value for f in company_facts({"level_of_rounding": "Lakhs"}, db)}
-    assert facts["LevelOfRoundingUsedInFinancialStatements"] == "Thousands"
+    assert facts["LevelOfRoundingUsedInFinancialStatements"] == "Lakhs"
 
 
 def test_company_screen_directors_and_auditor(tmp_path):
@@ -851,3 +855,28 @@ def test_sheet_step_asks_and_accepts_any_sheet_when_a_statement_isnt_found(tmp_p
     r = c.post("/sheets", data={"sheet_BS": "Data 2025", "sheet_PL": "Profit and Loss",
                                 "scale_BS": "1", "scale_PL": "1", "sheet_CFS": ""})
     assert r.status_code == 302
+
+
+def test_optional_access_password_gates_every_page(tmp_path):
+    """XBRL_ACCESS_PASSWORD (unset by default) turns the localhost tool into a
+    password-protected one: every page redirects to /login until signed in."""
+    from app import create_app
+    app = create_app({"APP_DB": os.path.join(str(tmp_path), "app.db"),
+                      "CLIENTS_ROOT": os.path.join(str(tmp_path), "clients"),
+                      "TESTING": True, "ACCESS_PASSWORD": "s3cret"})
+    c = app.test_client()
+    r = c.get("/")
+    assert r.status_code == 302 and "/login" in r.headers["Location"]
+    assert c.get("/upload").status_code == 302
+    bad = c.post("/login", data={"password": "nope"})
+    assert bad.status_code == 200
+    assert "That password" in bad.get_data(as_text=True)   # re-shows the form
+    assert c.get("/").status_code == 302                  # still signed out
+    ok = c.post("/login", data={"password": "s3cret", "next": "/"})
+    assert ok.status_code == 302 and ok.headers["Location"].endswith("/")
+    assert c.get("/").status_code == 200
+
+
+def test_login_is_skipped_when_no_password_is_configured(tmp_path):
+    app = _make_app(tmp_path)
+    assert app.test_client().get("/").status_code == 200

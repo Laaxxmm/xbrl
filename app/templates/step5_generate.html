@@ -50,6 +50,8 @@
       <p class="hint">Signed off by <strong>{{ signed.reviewer }}</strong> ({{ signed.timestamp[:16] }} UTC).</p>
       <div class="actions">
         <a class="btn" href="{{ url_for('wizard.download') }}">Download XML</a>
+        <a class="btn secondary" href="{{ url_for('wizard.preview') }}" target="_blank"
+           rel="noopener">Preview (print / PDF)</a>
         <a class="btn secondary" href="{{ url_for('wizard.final') }}">Final gate →</a>
       </div>
     {% else %}

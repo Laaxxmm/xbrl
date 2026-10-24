@@ -17,8 +17,10 @@ Signals combined:
 
 Scoring: FTS uses -bm25 (higher = better; the #1-vs-#2 gap is meaningful and
 feeds computed confidence). Synonym-backed candidates are lifted above the
-FTS field but still compared by the real gap downstream. Retrieval RANKS;
-it never decides — confidence.py and the classifier do.
+FTS field but still compared by the real gap downstream; an exact synonym
+phrase is listed first in the ORDER (the firm's table is explicit), never
+given a score it didn't earn, so a synonym that FTS ranked lower stays amber.
+Retrieval RANKS; it never decides — confidence.py and the classifier do.
 """
 
 import os
@@ -97,8 +99,8 @@ class Retriever:
     # ---- main ----------------------------------------------------------
     def retrieve(self, label: str, limit: int = 15,
                  period_type: str = None, monetary_only: bool = False,
-                 numeric_only: bool = False) -> list:
-        synonym_elements = self.synonyms.expand(label)
+                 numeric_only: bool = False, section: str = None) -> list:
+        synonym_elements = self.synonyms.expand(label, section)
         terms = self._query_terms(label, synonym_elements)
 
         # element -> Candidate (best/merged)
@@ -147,8 +149,13 @@ class Retriever:
         if numeric_only:                # a figure can only go to a number
             cands = [c for c in cands if is_numeric(c.data_type)]
 
-        # 4) rank + bound
-        cands.sort(key=lambda c: c.score, reverse=True)
+        # 4) rank + bound. An exact synonym phrase (the firm's curated table
+        #    says THIS label means THIS element) is listed first, but keeps
+        #    its own score: if FTS ranked something else higher, the gap goes
+        #    negative and the row stays amber for the human. Ordering is a
+        #    retrieval hint; the level is still computed from the real scores.
+        cands.sort(key=lambda c: (c.element in synonym_elements, c.score),
+                   reverse=True)
         return cands[:limit]
 
     def _make_candidate(self, name: str, score: float, source: str,

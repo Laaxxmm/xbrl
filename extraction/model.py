@@ -61,6 +61,9 @@ class LineItem:
     note_ref: Optional[str] = None
     row: Optional[int] = None
     side: Optional[str] = None              # BS: "liabilities" | "assets" (headings)
+    heading: Optional[str] = None           # nearest printed heading above the row
+                                            # (Schedule III sub-lines: "(ii) Others"
+                                            # belongs to "(a) Trade payables")
 
     @property
     def norm_label(self) -> str:

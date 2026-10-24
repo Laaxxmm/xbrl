@@ -48,7 +48,8 @@
     {
       "field": "level_of_rounding",
       "element": "LevelOfRoundingUsedInFinancialStatements",
-      "fixed": "Thousands"
+      "label": "Level of rounding used in the financial statements",
+      "default": "Thousands"
     },
     {
       "field": "number_of_employees",

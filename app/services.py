@@ -10,6 +10,7 @@ the matcher only proposes element NAMES for human confirmation.
 """
 
 import os
+import re
 import json
 import functools
 import html as _html
@@ -18,7 +19,7 @@ from dataclasses import dataclass, field, asdict
 from decimal import Decimal, ROUND_HALF_UP
 from typing import List, Optional
 
-from datetime import date
+from datetime import date, timedelta
 
 from extraction.excel import (extract_statements, detect_scale_hint,  # noqa: F401
                               section_sheet_candidates)
@@ -205,6 +206,7 @@ class ReviewRow:
     hint: str = ""                   # plain-English guidance for the CS
     is_unlabelled: bool = False      # subtotal/blank-label row
     from_memory: bool = False        # mapping carried from a prior filing
+    side: Optional[str] = None       # BS: liabilities | assets (from headings)
 
 
 def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
@@ -290,6 +292,55 @@ _BS_SIDES = {"equity and liabilities": "liabilities", "liabilities": "liabilitie
              "application of funds": "assets"}
 _SIDE_BALANCE = {"liabilities": "credit", "assets": "debit"}
 
+# A Schedule III bucket that names no concept of its own — "(ii) Others" under
+# "(a) Trade payables". Matched on its own it retrieves the bare taxonomy
+# element `Others`, which is a DEBIT asset bucket; the figure belongs to the
+# heading's element (TradePayables). Such a line is only ever filed through
+# the heading above it, never as `Others`.
+_GENERIC_BUCKETS = frozenset({
+    "others", "other", "others specify", "other specify", "any other",
+    "miscellaneous", "other items", "others including",
+})
+
+
+def is_generic_bucket(label: str) -> bool:
+    return normalize_label(label) in _GENERIC_BUCKETS
+
+
+_ENUM_NUM = re.compile(r"^\s*\(?\d{1,2}\)?[.)]?\s")
+_ENUM_ROMAN = re.compile(r"^\s*\((i{1,3}|iv|v|vi{0,3}|ix|x{1,3})\)\s", re.IGNORECASE)
+_ENUM_ALPHA = re.compile(r"^\s*\([a-z]\)\s", re.IGNORECASE)
+
+
+def _enum_level(label: str) -> int:
+    """Depth implied by a Schedule III numbering prefix ("(1)" 1, "(a)" 2,
+    "(ii)" 3, none 0) — the one structural signal the workbook gives without
+    reading cell indentation."""
+    s = label or ""
+    if _ENUM_NUM.match(s):
+        return 1
+    if _ENUM_ROMAN.match(s):
+        return 3
+    if _ENUM_ALPHA.match(s):
+        return 2
+    return 0
+
+
+def _heading_for(items, index: int):
+    """The nearest printed heading above a row at a shallower enumeration
+    depth — "(ii) Others" -> "(a) Trade payables". None when the workbook
+    gives no such heading."""
+    level = _enum_level(items[index].label)
+    for j in range(index - 1, -1, -1):
+        prev = items[j]
+        if prev.section != items[index].section:
+            break
+        if not prev.label or not prev.label.strip():
+            continue
+        if _enum_level(prev.label) < max(level, 2) or level == 0:
+            return prev.label.strip()
+    return None
+
 
 def statement_items(xlsx_path: str, db, overrides=None) -> list:
     """The valued primary-statement line items, with labels the workbook
@@ -309,6 +360,9 @@ def statement_items(xlsx_path: str, db, overrides=None) -> list:
         if li.section == "BS" and not li.has_value():
             side["BS"] = _BS_SIDES.get(normalize_label(li.label), side.get("BS"))
         li.side = side.get(li.section)
+    for i, li in enumerate(merged):         # heading above a numbered sub-line
+        if is_generic_bucket(li.label):
+            li.heading = _heading_for(merged, i)
     return [li for li in merged if li.has_value()]
 
 
@@ -321,13 +375,27 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
     year's accepted filing used for this line's prior-year figure (prior);
     and a cash-flow line is never auto-green as a balance (instant) element —
     only opening/closing cash is one. (The sibling-rollup signal needs the
-    whole statement: see _rollup_signals.)"""
-    m = matcher.match(li.label, memory_label=lab or li.label, numeric_only=True,
+    whole statement: see _rollup_signals.)
+
+    A generic bucket ("(ii) Others") is matched on the heading above it and
+    filed under that heading's element — never as the bare `Others` element,
+    which is a debit asset bucket that silently misfiled trade payables."""
+    if is_generic_bucket(li.label) and not li.heading:
+        return (None, "red",
+                ["a generic 'Others' line with no heading above it — "
+                 "pick the line it belongs to"])
+    query = li.heading if is_generic_bucket(li.label) else li.label
+    m = matcher.match(query, memory_label=lab or li.label, numeric_only=True,
                       section=li.section,
                       expected_period_type=_STATEMENT_PERIOD.get(li.section),
                       expected_balance=_SIDE_BALANCE.get(li.side),
                       prior_year_element=prior)
     level, reasons = m.confidence.level, list(m.confidence.reasons)
+    if query != li.label:
+        if level == "green":
+            level = "amber"
+        reasons.append(f"generic sub-line — filed under its heading "
+                       f"'{li.heading}'")
     if (li.section == "CFS" and level == "green" and m.source != "memory"
             and m.element and db.element(m.element)["period_type"] == "instant"):
         level = "amber"
@@ -493,7 +561,8 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
             prompt_hash=m.provenance.get("prompt_hash") if m else None,
             model=m.provenance.get("model") if m else None,
             hint=_hint(level, status, reasons, has_label, from_memory),
-            is_unlabelled=not has_label, from_memory=from_memory))
+            is_unlabelled=not has_label, from_memory=from_memory,
+            side=li.side))
     # stable sort by statement only: within each statement the rows keep the
     # workbook's own order, so the CS can tick them off against the accounts
     rows.sort(key=lambda r: SECTION_ORDER.get(r.section, 99))
@@ -630,10 +699,12 @@ def confirm_classification(memory, label, element, members, *, confirmed_by,
 _STATEMENT_PERIOD = {"BS": "instant", "PL": "duration"}
 
 
-def element_fits_row(db, element: str, section: str = None):
+def element_fits_row(db, element: str, section: str = None, side: str = None):
     """None when `element` can carry a primary-statement row's figure, else a
     plain-English reason. Confirming is a trust boundary: an amount must never
-    be filed under a text/date element or the wrong period type."""
+    be filed under a text/date element, the wrong period type, or — on the
+    balance sheet — the wrong side (a debit asset bucket such as `Others` on a
+    credit liability line)."""
     e = db.element(element) if element else None
     if e is None:
         return "That element isn't in the C&I taxonomy."
@@ -645,6 +716,11 @@ def element_fits_row(db, element: str, section: str = None):
         kind = "Balance-sheet" if section == "BS" else "P&L"
         return (f"{element} is a {e['period_type']} element; {kind} figures "
                 f"need a {want} one.")
+    want_balance = _SIDE_BALANCE.get(side) if section == "BS" else None
+    if want_balance and e.get("balance") and e["balance"] != want_balance:
+        return (f"{element} is a {e['balance']}-balance element, but this line "
+                f"sits on the {side} side of the balance sheet, which takes a "
+                f"{want_balance}-balance element.")
     family = statement_family(db, section)
     if family is not None and element not in family:
         title = SECTION_TITLE.get(section, section)
@@ -692,7 +768,8 @@ def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,
         if r.get("section") != section or r.get("confidence") != "green":
             continue
         element = r.get("confirmed_element") or r.get("proposed_element")
-        if not element or element_fits_row(memory.db, element, section):
+        if not element or element_fits_row(memory.db, element, section,
+                                           r.get("side")):
             continue
         confirm_mapping(memory, r["label"], element, confirmed_by=confirmed_by,
                         source="matcher", confidence=r.get("confidence"),
@@ -808,7 +885,8 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
     return sections
 
 
-def search_elements(db, query: str, limit: int = 8, section: str = None) -> List[dict]:
+def search_elements(db, query: str, limit: int = 8, section: str = None,
+                    side: str = None) -> List[dict]:
     """Constrained free-text search over taxonomy.db so the CS can find the
     right element when the proposed dropdown is wrong (a red row would
     otherwise be a dead end). Every result is a real element that can carry
@@ -820,7 +898,7 @@ def search_elements(db, query: str, limit: int = 8, section: str = None) -> List
     out, seen = [], set()
     for r in db.search(query.strip(), limit=limit * 6):
         name = (r.get("element_name") or "").split(" ", 1)[0]
-        if not name or name in seen or element_fits_row(db, name, section):
+        if not name or name in seen or element_fits_row(db, name, section, side):
             continue
         seen.add(name)
         out.append({"element": name, "label": r.get("standard_label") or name})
@@ -829,12 +907,35 @@ def search_elements(db, query: str, limit: int = 8, section: str = None) -> List
     return out
 
 
-def reporting_period_from_fy(fy: str) -> ReportingPeriod:
-    """'2024-25' -> Indian FY periods (Apr 1 .. Mar 31)."""
+def reporting_period_from_fy(fy: str, year_end: str = None) -> ReportingPeriod:
+    """'2024-25' -> reporting periods. Defaults to the Indian financial year
+    (1 April .. 31 March). Pass `year_end` as 'MM-DD' (or an ISO date) for any
+    other year end — '12-31' for a calendar year, '06-30' for a June year end.
+    For a Jan–Mar year end the period closes in start_year+1; otherwise it
+    closes in start_year (so '2024-25' + '12-31' is calendar 2024)."""
     start_year = int(fy.split("-")[0])
-    cy_start, cy_end = date(start_year, 4, 1), date(start_year + 1, 3, 31)
-    py_start, py_end = date(start_year - 1, 4, 1), date(start_year, 3, 31)
-    ppy_end = date(start_year - 1, 3, 31)
+    mm, dd = 3, 31
+    if year_end:
+        md = year_end[5:] if len(year_end) >= 10 else year_end
+        try:
+            mm, dd = (int(x) for x in md.split("-"))
+            date(2000, mm, dd)                    # validate the month/day
+        except (ValueError, TypeError):
+            raise LookupError(f"financial year end {year_end!r} is not a "
+                              "month-day such as '12-31'") from None
+    end_year = start_year + 1 if (mm, dd) <= (3, 31) else start_year
+
+    def _on(year):
+        try:
+            return date(year, mm, dd)
+        except ValueError:                        # 29 February in a common year
+            return date(year, mm, 28)
+
+    cy_end = _on(end_year)
+    cy_start = _on(end_year - 1) + timedelta(days=1)
+    py_end = _on(end_year - 1)
+    py_start = _on(end_year - 2) + timedelta(days=1)
+    ppy_end = py_end
     return ReportingPeriod(cy_start, cy_end, py_start, py_end, ppy_end)
 
 
@@ -1008,7 +1109,8 @@ def confirmed_line_values(xlsx_path: str, db, memory, overrides=None,
     els = []
     for li, lab in zip(items, review_labels(items)):
         el = memory.element_for(lab, li.section)
-        els.append(el if el and not element_fits_row(db, el, li.section) else None)
+        els.append(el if el and not element_fits_row(db, el, li.section, li.side)
+                   else None)
     signs = presentation_signs(items, els, db)          # same convention as filed
     for idx, (li, el) in enumerate(zip(items, els)):
         if not el:
@@ -1159,17 +1261,31 @@ def _has_figure(li) -> bool:
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                             report_docx: dict = None, overrides=None,
                             last_year_xml: str = None) -> dict:
+    """Forward path — see _generate_from_confirmed. The filing's rounding
+    level (profile['level_of_rounding'], default Thousands) is applied to the
+    whole build: values, decimals and calc tolerance all follow it."""
+    from engine.rounding import DEFAULT_LEVEL, is_valid_level, rounding_level
+    level = DEFAULT_LEVEL
+    prof_path = os.path.join(memory.dir, "profile.json")
+    if os.path.exists(prof_path):
+        with open(prof_path, encoding="utf-8") as f:
+            chosen = (json.load(f) or {}).get("level_of_rounding")
+        if is_valid_level(chosen):
+            level = chosen
+    with rounding_level(level):
+        return _generate_from_confirmed(xlsx_path, fy, cin, memory, db,
+                                        report_docx, overrides, last_year_xml)
+
+
+def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
+                             report_docx: dict = None, overrides=None,
+                             last_year_xml: str = None) -> dict:
     """Forward path: build an instance from the CONFIRMED (label -> element)
     mappings + extracted values, then validate. Only confirmed primary line
     items become facts (fail closed — Guardrail 7: unmapped items are not
     emitted), so the validator report typically still flags missing mandatory
     company-identity facts until the rest of the filing is captured. Returns
     the emitted XML, the report, and the count of unmapped valued rows."""
-    rp = reporting_period_from_fy(fy)
-    contexts = generate_base_contexts(rp, cin)
-    units = standard_units()
-    facts, unmapped = [], 0
-
     from engine.profile import (company_facts, dimensional_facts,
                                  explicit_schedule_facts, shareholder_facts,
                                  caro_disclosure_facts, trade_receivables_facts,
@@ -1178,12 +1294,18 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     from extraction.notes import (extract_share_capital, extract_reserves,
                                   extract_inventories)
 
-    # client profile (company master + directors/auditor); may be absent
+    # client profile (company master + directors/auditor); may be absent.
+    # financial_year_end ('MM-DD') lets a client whose year doesn't close on
+    # 31 March file correctly; the default is the Indian FY.
     prof_path = os.path.join(memory.dir, "profile.json")
     profile = {}
     if os.path.exists(prof_path):
         with open(prof_path, encoding="utf-8") as f:
             profile = json.load(f)
+    rp = reporting_period_from_fy(fy, profile.get("financial_year_end"))
+    contexts = generate_base_contexts(rp, cin)
+    units = standard_units()
+    facts, unmapped = [], 0
     profile.setdefault("cin", cin)
     profile.setdefault("reporting_start_date", rp.cy_start.isoformat())
     profile.setdefault("reporting_end_date", rp.cy_end.isoformat())
@@ -1292,7 +1414,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     misfits = []
     pending = {}                     # section -> labels of unresolved lines
     confirmed = [memory.element_for(lab, li.section) for li, lab in zip(items, labels)]
-    signs = presentation_signs(items, [e if e and not element_fits_row(db, e, li.section)
+    signs = presentation_signs(items, [e if e and not element_fits_row(db, e, li.section, li.side)
                                        else None for e, li in zip(confirmed, items)], db)
     line_counts = {}                 # statement -> [filed, lines to file]
     combined = {}                    # (statement, element, ctx) -> first fact + sum
@@ -1302,7 +1424,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                 and not memory.is_excluded(lab, li.section)):
             n = line_counts.setdefault(li.section, [0, 0])
             n[1] += 1
-            if element and not element_fits_row(db, element, li.section):
+            if element and not element_fits_row(db, element, li.section, li.side):
                 n[0] += 1
         if element is None:
             if li.label and li.label.strip() and not memory.is_excluded(lab, li.section):
@@ -1315,7 +1437,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         e = db.element(element)
         if e is None:
             continue
-        misfit = element_fits_row(db, element, li.section)
+        misfit = element_fits_row(db, element, li.section, li.side)
         if misfit:                  # a stale/older confirmation: never file it
             misfits.append((lab, li.section, element, misfit))
             continue
@@ -1326,10 +1448,11 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         mult = signs.get(idx, (1, None))[0]
 
         def _v(value):
-            # full-rupee figures filed in '000 (LevelOfRounding=Thousands), so
-            # primaries round consistently with the note schedules -> a uniform
-            # filing whose calc rollups still tie at the filing's precision;
-            # sign in the taxonomy's convention (presentation_signs)
+            # full-rupee figures filed at the FILING's level of rounding
+            # (engine/rounding.py), so primaries round consistently with the
+            # note schedules -> a uniform filing whose calc rollups still tie
+            # at that precision; sign in the taxonomy's convention
+            # (presentation_signs)
             value = value * mult
             if monetary:
                 return str(_round_thousands(value))
@@ -1343,8 +1466,13 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             if raw is None:
                 continue
             slot = (li.section, element, ctx)
-            if slot in combined and (rec.get("combine") or combined[slot]["combine"]):
-                # the CS chose "add this line to it": one fact, the sum
+            twin = (is_generic_bucket(li.label)
+                    and any(is_generic_bucket(x)
+                            for x in combined.get(slot, {}).get("labels", [])))
+            if slot in combined and (rec.get("combine") or combined[slot]["combine"]
+                                     or twin):
+                # the CS chose "add this line to it", or two generic buckets
+                # of one heading: one fact, the sum (never a duplicate tag)
                 g = combined[slot]
                 g["raw"] += raw * mult
                 g["labels"].append(lab)
@@ -1501,25 +1629,41 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             "coverage": filing_coverage(facts, {s: tuple(n) for s, n in line_counts.items()})}
 
 
-def preview_html(rows: List[ReviewRow]) -> str:
-    """Minimal human-readable preview of the proposed mappings, grouped by
-    statement (WeasyPrint renders this to PDF when available)."""
-    parts = ["<html><head><meta charset='utf-8'><style>"
-             "table{border-collapse:collapse;width:100%}"
-             "td,th{border:1px solid #ccc;padding:4px;font:13px sans-serif}"
-             "h2{font:600 16px sans-serif}</style></head><body>"]
+def preview_html(rows) -> str:
+    """Minimal human-readable preview of the confirmed mappings, grouped by
+    statement. Accepts ReviewRow objects or the cached review.json dicts.
+    Every printed value is escaped: a workbook label is untrusted text."""
+    def g(row, key, default=None):
+        return row.get(key, default) if isinstance(row, dict) else getattr(row, key, default)
+
+    def esc(v):
+        return "" if v is None else _html.escape(str(v))
+
+    parts = ["<html><head><meta charset='utf-8'><title>Filing preview</title>"
+             "<style>"
+             "body{font:13px -apple-system,Segoe UI,sans-serif;margin:24px;color:#1a2230}"
+             "table{border-collapse:collapse;width:100%;margin-bottom:18px}"
+             "td,th{border:1px solid #c9ced6;padding:4px 6px;text-align:left}"
+             "td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}"
+             "h2{font:600 16px sans-serif;margin:22px 0 6px}"
+             "</style></head><body>"
+             "<h1 style='font:600 20px sans-serif'>Filing preview</h1>"
+             "<p>Proposed element for each statement line. Print this page to "
+             "save it as a PDF.</p>"]
     by_section = {}
     for r in rows:
-        by_section.setdefault(r.section, []).append(r)
+        by_section.setdefault(g(r, "section"), []).append(r)
     for section in sorted(by_section, key=lambda s: SECTION_ORDER.get(s, 99)):
-        parts.append(f"<h2>{SECTION_TITLE.get(section, section)}</h2><table>")
+        parts.append(f"<h2>{esc(SECTION_TITLE.get(section, section))}</h2><table>")
         parts.append("<tr><th>Line item</th><th>Element</th>"
-                     "<th>Current year</th><th>Previous year</th></tr>")
+                     "<th class='num'>Current year</th>"
+                     "<th class='num'>Previous year</th></tr>")
         for r in by_section[section]:
             parts.append(
-                f"<tr><td>{r.label}</td><td>{r.proposed_element or ''}</td>"
-                f"<td>{r.cy_value if r.cy_value is not None else ''}</td>"
-                f"<td>{r.py_value if r.py_value is not None else ''}</td></tr>")
+                f"<tr><td>{esc(g(r, 'label'))}</td>"
+                f"<td>{esc(g(r, 'proposed_element'))}</td>"
+                f"<td class='num'>{esc(g(r, 'cy_value'))}</td>"
+                f"<td class='num'>{esc(g(r, 'py_value'))}</td></tr>")
         parts.append("</table>")
     parts.append("</body></html>")
     return "".join(parts)
@@ -1576,7 +1720,8 @@ def _input_spec(db, bindings: list, mandatory: set) -> dict:
                           f"one of the taxonomy's {options}")
     return {"field": first["field"], "element": first["element"], "label": label,
             "kind": kind, "options": options, "fixed": fixed is not None,
-            "fixed_value": fixed, "patterns": facets.get("pattern", []),
+            "fixed_value": fixed, "default": first.get("default"),
+            "patterns": facets.get("pattern", []),
             "length": int(facets["length"][0]) if "length" in facets else None,
             "required": any(m["element"] in mandatory for m in bindings),
             "prefill": first.get("prefill")}
@@ -1758,8 +1903,13 @@ def _write_profile(memory, profile):
 
 
 def _shown(spec: dict, value) -> dict:
-    return {**spec, "value": spec["fixed_value"] if spec["fixed"]
-            else ("" if value is None else value)}
+    if spec["fixed"]:
+        v = spec["fixed_value"]
+    elif value in (None, ""):
+        v = spec.get("default", "")
+    else:
+        v = value
+    return {**spec, "value": v}
 
 
 def company_fields(db, profile: dict, client_name: str = "", posted=None):
@@ -1837,7 +1987,7 @@ def save_company(memory, form, db, client_name: str = "") -> list:
         if not raw:
             if f["required"]:
                 errors.append(f"{f['label']} is required.")
-            updates[f["field"]] = None
+            updates[f["field"]] = f.get("default")
             continue
         value, err = _clean_company_value(f, raw)
         if err:
