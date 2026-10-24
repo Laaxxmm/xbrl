@@ -11,7 +11,7 @@ taxonomy.db.
 import re
 from datetime import date
 
-from engine.facts import is_numeric
+from engine.facts import is_numeric, derive_unit
 from validators.model import Finding, Severity
 from validators.util import to_decimal
 
@@ -113,6 +113,17 @@ def validate_structural(fs, db, rules) -> list:
         if bad:
             add("TYPE_INVALID", Severity.ERROR,
                 f"{f.element} = {str(f.value)[:40]!r} {bad}",
+                element=f.element, context_id=f.context_id)
+            continue
+        # 8) a share count is a whole number — 2.99 under a shares element is
+        #    a per-share figure (EPS) on the wrong tag. Schema-valid, so MCA's
+        #    tool files it silently; no accepted filing has a fractional count.
+        n = to_decimal(f.value)
+        if (derive_unit(e["data_type"])[0] == "Shares" and n is not None
+                and n != n.to_integral_value()):
+            add("SHARES_FRACTIONAL", Severity.ERROR,
+                f"{f.element} = {f.value} is a number of shares, which can't "
+                f"have a fraction — this looks like a per-share figure (EPS)",
                 element=f.element, context_id=f.context_id)
 
     return findings

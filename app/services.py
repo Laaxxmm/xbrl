@@ -11,6 +11,7 @@ the matcher only proposes element NAMES for human confirmation.
 
 import os
 import json
+import functools
 import html as _html
 import logging
 from dataclasses import dataclass, field, asdict
@@ -152,9 +153,15 @@ FRIENDLY_ERRORS = {
         "fix": "On Review, confirm each line's element — or, if a line must "
                "not be filed (a working total, a duplicate), mark it "
                "“Not filed”."},
+    "SHARES_FRACTIONAL": {
+        "what": "A number-of-shares element holds a figure with a fraction — "
+                "usually earnings per share filed under a share-count tag.",
+        "fix": "On Review, re-pick that line's element: EPS lines take the "
+               "per-share element (Basic / Diluted earnings per share)."},
     "MAPPING_MISFIT": {
         "what": "A confirmed statement line is mapped to an element that can't "
-                "hold its amount (text/date, or the wrong period type), so it "
+                "hold its amount (text/date, the wrong period type, or an "
+                "element that belongs to a note or another statement), so it "
                 "was not filed.",
         "fix": "Re-pick that line's element on Review, then generate again."},
     "BS_EQUATION": {
@@ -638,7 +645,39 @@ def element_fits_row(db, element: str, section: str = None):
         kind = "Balance-sheet" if section == "BS" else "P&L"
         return (f"{element} is a {e['period_type']} element; {kind} figures "
                 f"need a {want} one.")
+    family = statement_family(db, section)
+    if family is not None and element not in family:
+        title = SECTION_TITLE.get(section, section)
+        return (f"{element} isn't a {title} line or a breakdown of one in the "
+                f"taxonomy — it belongs to a note or another statement. Pick "
+                f"the {title}'s own element.")
     return None
+
+
+@functools.lru_cache(maxsize=None)
+def statement_family(db, section: str):
+    """Elements a primary-statement row may carry: everything presented in
+    the statement's ELRs (data/validator_rules.json) plus, transitively,
+    everything that sums into them in the calculation linkbase. None when
+    the section has no statement ELRs configured (no restriction).
+    Blocks what's schema-valid but wrong: a note/disclosure element
+    (gratuity-plan expense, EPS reconciliation, unclaimed deposits) or a
+    balance-sheet balance on a cash-flow movement row."""
+    from validators import DEFAULT_RULES
+    from validators.util import load_rules
+    elrs = load_rules(DEFAULT_RULES, db).get("statement_elrs", {}).get(section)
+    if not elrs:
+        return None
+    marks = ",".join("?" * len(elrs))
+    family = {r[0] for r in db.con.execute(
+        f"SELECT child FROM presentation WHERE elr IN ({marks})", elrs)}
+    todo = list(family)
+    while todo:
+        for r in db.calc_children(todo.pop()):
+            if r["child"] not in family:
+                family.add(r["child"])
+                todo.append(r["child"])
+    return frozenset(family)
 
 
 def bulk_confirm_section(memory, rows: list, section: str, *, confirmed_by,

@@ -24,6 +24,14 @@
     "TaxExpense",
     "ProfitLossForPeriod"
   ],
+  "statement_elrs_source": "Primary-statement ELRs of C&I 2016 ([100100] Balance sheet, [100200] Statement of profit and loss, [100300]/[100400] Cash flow statement direct/indirect) plus [202700] Notes - Cash flow statements, which holds the cash-and-cash-equivalents elements the MCA-accepted filings (Syeds, HPL, Skynet) use for the cash flow's opening/closing cash. A statement row may carry these ELRs' elements and their calculation descendants (app/services.py statement_family). Re-validated against taxonomy.db elrs at load.",
+  "statement_elrs": {
+    "BS": ["http://www.icai.org/xbrl/taxonomy/role/in-gaap/BalanceSheet"],
+    "PL": ["http://www.icai.org/xbrl/taxonomy/role/in-gaap/StatementOfProfitAndLoss"],
+    "CFS": ["http://www.icai.org/xbrl/taxonomy/role/in-gaap/CashFlowStatementIndirect",
+            "http://www.icai.org/xbrl/taxonomy/role/in-gaap/CashFlowStatementDirect",
+            "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesCashFlowStatements"]
+  },
   "balance_identities": [
     {
       "id": "bs_equation",

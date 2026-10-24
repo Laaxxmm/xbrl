@@ -32,6 +32,12 @@ def load_rules(path: str, db) -> dict:
     if bad:
         raise LookupError(
             f"validator_rules.json names elements absent from taxonomy.db: {bad}")
+    elrs = {u for us in rules.get("statement_elrs", {}).values() for u in us}
+    if elrs:
+        known = {r[0] for r in db.con.execute("SELECT uri FROM elrs")}
+        if elrs - known:
+            raise LookupError("validator_rules.json names ELRs absent from "
+                              f"taxonomy.db: {sorted(elrs - known)}")
     return rules
 
 

@@ -417,6 +417,49 @@ def test_element_fits_row_is_type_and_period_safe(db):
     assert element_fits_row(db, "CashAndCashEquivalents", "CFS") is None
 
 
+def test_element_fits_row_keeps_note_elements_off_statement_rows(db):
+    """Audit (24 Oct): schema-valid but wrong tags filed silently — a note or
+    disclosure element on a statement line, or a balance on a cash-flow
+    movement. A row may carry its statement's own elements (statement_elrs in
+    validator_rules.json) and anything that sums into them."""
+    from app.services import element_fits_row, statement_family
+    # what the MCA-accepted filings carry for statement lines still fits
+    for el, sec in [("EmployeeBenefitExpense", "PL"), ("OtherIncome", "PL"),
+                    ("ExceptionalItemsBeforeTax", "PL"),
+                    ("BasicEarningPerEquityShare", "PL"),
+                    ("TradeReceivables", "BS"), ("ReservesAndSurplus", "BS"),
+                    ("CashAndCashEquivalents", "CFS"), ("CashOnHand", "CFS"),
+                    ("ProfitBeforeExtraordinaryItemsAndTax", "CFS"),
+                    ("AdjustmentsForProvisions", "CFS")]:
+        assert element_fits_row(db, el, sec) is None, (el, sec)
+    # the audit's silent wrongs no longer fit
+    for el, sec in [("PostemploymentBenefitExpenseDefinedBenefitPlans", "PL"),
+                    ("BasicWeightedAverageShares", "PL"),
+                    ("TotalAssetsOfSubsidiary", "BS"),
+                    ("DepositsRemainedUnpaidOrUnclaimedAtEndOfYear", "CFS"),
+                    ("TransferToGeneralReserve", "CFS"),
+                    ("ProvisionUsedOtherProvisions", "CFS"),
+                    ("TradePayables", "CFS"),            # a balance, not a movement
+                    ("AdjustmentsToReconcileNumeratorToCalculateBasicEarningPerShare"
+                     "ToNetProfitOrLossAsPerStatementOfProfitOrLoss", "CFS")]:
+        why = element_fits_row(db, el, sec)
+        assert why and "note or another statement" in why, (el, sec)
+    assert statement_family(db, "NOTES") is None     # unconfigured: no restriction
+
+
+def test_mandatory_statement_totals_fit_their_statement(db):
+    """The family rule never refuses a mandatory statement total."""
+    from app.services import element_fits_row
+    from validators import DEFAULT_RULES
+    from validators.util import load_rules
+    for el in load_rules(DEFAULT_RULES, db)["mandatory_always"]:
+        e = db.element(el)
+        if e["data_type"] != "monetaryItemType":
+            continue
+        sec = "BS" if e["period_type"] == "instant" else "PL"
+        assert element_fits_row(db, el, sec) is None, el
+
+
 def test_duplicate_printed_labels_get_distinct_review_keys(db):
     """The two balance-sheet 'TOTAL' rows must be confirmable separately (one
     is Equity & liabilities, the other Assets)."""

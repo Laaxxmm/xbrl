@@ -438,6 +438,29 @@ facts; PY movements aren't in HPL's workbook). N4 done: prefilled >5%
 holders matched to last year's filing (unique name or share count) take
 name, PAN and country from it (Syeds 2/2, HPL 3/3, Skynet 1/1). Open: N3 PY
 shareholder facts + full PPE breakdown (V5.1-gated).
+Accept-all accuracy audit (24 Oct, ~/Downloads/Reverse/complyrelax-xbrl/):
+every proposal confirmed unread, output diffed fact-by-fact against the
+MCA-accepted XML of the same year. Most wrong figures were already blocked
+by ERRORs; 20 wrong facts filed SILENTLY. Fixed:
+- SHARES_FRACTIONAL (structural ERROR): a share count with a fraction —
+  EPS 2.99 had filed under BasicWeightedAverageShares (Syeds, Skynet). No
+  accepted filing (267 share facts) has a fractional count.
+- Row fit by statement family: element_fits_row now refuses an element
+  outside the row's statement ELRs (validator_rules.json statement_elrs,
+  ELR-checked at load) + their calc descendants. Caught: gratuity-plan
+  expense as employee cost, EPS-reconciliation element for PBT, unclaimed
+  deposits for cash, balances on CFS movement rows, TotalAssetsOfSubsidiary
+  on "Total" rows. Scored on 1,762 row/candidate pairs: blocks 15/15 known
+  wrongs; the 14 "matches" it blocks are value coincidences (P&L row under a
+  CFS element etc.).
+Result: silent wrong facts Syeds 5->3, HPL 4->3, Skynet 11->1 (what's left:
+cash-change total 1,000 off by rounding, HPL AggregateAmountOfQuoted-
+NoncurrentInvestments filed 0, one HPL CFS line the filing tags differently).
+Wrong-element facts 15->3. NOTE: HPL's mappings.json holds 5 confirmations
+the new rule refuses (TotalAssetsOfSubsidiary x2, MaximumAmountOutstanding...
+MSME, SaleOfPlotsOfLand, DeferredTaxAssetDepreciation) — they now surface as
+MAPPING_MISFIT on Review; the CS re-picks them.
+Next: HPL quoted-investments NIL default; per-filing rounding level.
 Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
 rounding (HPL files actual rupees); rotate the exposed GitHub token and
 Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).

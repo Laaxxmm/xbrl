@@ -215,3 +215,19 @@ def test_values_must_be_valid_for_their_element_type(db, golden):
     bad = {f.element for f in _run(db, golden, m).errors if f.code == "TYPE_INVALID"}
     assert bad == {"DateOfBoardMeetingWhenFinalAccountsWereApproved",
                    "NatureOfReportStandaloneConsolidated", "ShareCapital"}
+
+
+def test_share_count_with_a_fraction_is_an_error(db, golden):
+    """Audit (24 Oct): EPS 2.99 filed under BasicWeightedAverageShares —
+    schema-valid, so it filed silently. A share count is a whole number (no
+    accepted filing has a fractional one), so a fraction is an ERROR."""
+    assert "SHARES_FRACTIONAL" not in _run(db, golden).codes()
+
+    def m(facts, ctx):
+        f = next(f for f in facts if not f.is_nil and f.value is not None
+                 and db.element(f.element)["data_type"] == "sharesItemType")
+        f.value = "2.99"
+        return facts, ctx
+    hits = [f for f in _run(db, golden, m).errors if f.code == "SHARES_FRACTIONAL"]
+    assert len(hits) == 1
+    assert "per-share" in hits[0].message
