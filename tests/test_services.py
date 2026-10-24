@@ -520,6 +520,40 @@ def test_stale_misfit_mapping_blocks_generation_instead_of_filing(tmp_path, db):
     assert errs and lab in errs[0].message and not out["report"].is_clean
 
 
+def test_misfit_balance_sheet_line_does_not_make_investments_nil(tmp_path, db):
+    """Audit (24 Oct, HPL): the non-current investments line was confirmed
+    under an element the row can't carry, so its figure wasn't filed — yet
+    the balance sheet still counted as fully confirmed, and the investments
+    note filed 0 against a real 3,975,380. A misfit line leaves the nil-able
+    items unknown (NIL_UNKNOWN), never 0."""
+    from app.services import generate_from_confirmed, review_labels
+    from engine.profile import load_nilable_bindings
+    from extraction.excel import extract_statements
+    from matcher.normalize import normalize_label
+    items = extract_statements(XLSX).with_values()
+    labs = [(li, l) for li, l in zip(items, review_labels(items)) if li.section == "BS"]
+    nilable = {m["element"] for m in load_nilable_bindings(
+        os.path.join(REPO_ROOT, "data", "profile_fields.json"), db)}
+
+    def run(misfit):
+        mem = ClientMemory(CIN, clients_root=str(tmp_path / str(misfit)), db=db)
+        for i, (li, lab) in enumerate(labs):     # every BS line resolved
+            if i == 0 and misfit:                # ...one under a refused element
+                mem._data["mappings"]["BS|" + normalize_label(lab)] = {
+                    "element": "TotalAssetsOfSubsidiary",
+                    "provenance": {"source": "manual", "confirmed_by": "old"}}
+            else:
+                mem.exclude(lab, confirmed_by="test", section="BS", save=False)
+        return generate_from_confirmed(XLSX, FY, CIN, mem, db)
+
+    clean = run(False)                    # complete BS, nothing carries them: nil
+    assert nilable & {f.element for f in clean["facts"]}
+    out = run(True)
+    assert not nilable & {f.element for f in out["facts"]}
+    assert "NIL_UNKNOWN" in out["report"].codes()
+    assert "MAPPING_MISFIT" in [f.code for f in out["report"].errors]
+
+
 def test_statement_lines_get_numeric_candidates_and_period_checks(db):
     """Readiness eval: a cash-flow 'closing cash' line was proposed GREEN as
     a text commentary element, and a cash-flow 'Short-term provisions' line

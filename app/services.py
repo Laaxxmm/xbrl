@@ -1377,10 +1377,14 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # nil-able disclosures (investments note, aged receivables): filed only
     # when the statements or the CS make them known — after the primaries
     filed = {(f.element, f.context_id): f.value for f in facts}
+    # a misfit line's figure isn't filed, so it can't vouch that the company
+    # has none of a nil-able item (audit: HPL's investments line under a
+    # refused element made quoted investments file 0 against 3,975,380)
     bs_complete = not any(li.section == "BS" and li.label.strip()
                           and memory.element_for(lab, li.section) is None
                           and not memory.is_excluded(lab, li.section)   # resolved too
-                          for li, lab in zip(items, review_labels(items)))
+                          for li, lab in zip(items, review_labels(items))) \
+        and not any(sec == "BS" for _, sec, _, _ in misfits)
     nil_facts, nil_unknown = nilable_monetary_facts(profile, db, filed, bs_complete)
     facts.extend(nil_facts)
 

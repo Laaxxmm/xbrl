@@ -460,7 +460,15 @@ Wrong-element facts 15->3. NOTE: HPL's mappings.json holds 5 confirmations
 the new rule refuses (TotalAssetsOfSubsidiary x2, MaximumAmountOutstanding...
 MSME, SaleOfPlotsOfLand, DeferredTaxAssetDepreciation) — they now surface as
 MAPPING_MISFIT on Review; the CS re-picks them.
-Next: HPL quoted-investments NIL default; per-filing rounding level.
+HPL quoted-investments NIL default FIXED (24 Oct): root cause was
+bs_complete counting a MAPPING_MISFIT balance-sheet line as resolved — its
+figure isn't filed, yet "every BS line confirmed, none carries investments"
+filed the investments note as 0 (HPL: quoted 0 vs 3,975,380). A BS misfit now
+leaves the nil-able items NIL_UNKNOWN. Re-audit: HPL silent wrongs 3 -> 1
+(left: one CFS line the filing tags differently). Accept-all exact matches
+dip (Syeds 337->315) because the simulation never fixes its misfits; the
+true zeros return once the CS re-picks them.
+Next: per-filing rounding level.
 Still yours: MCA V5.1 run on one generated XML (ThinkPad); per-client
 rounding (HPL files actual rupees); rotate the exposed GitHub token and
 Anthropic key; XBRL_MATCHER_MODEL choice (default claude-sonnet-4-6).
