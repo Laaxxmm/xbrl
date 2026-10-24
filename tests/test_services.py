@@ -543,6 +543,42 @@ def test_generation_applies_the_filings_own_rounding_level(tmp_path, db):
         assert level.encode() in out["xml"]
 
 
+def test_opening_balance_row_says_where_it_files(rows):
+    row = next(r for r in rows if r.section == "CFS"
+               and "beginning of period" in r.label.lower())
+    assert row.proposed_element == "CashAndCashEquivalents"
+    assert "last year-end" in row.hint
+
+
+def test_cash_flow_opening_balance_files_in_the_prior_year_context(tmp_path, db):
+    """Audit (24 Oct): the cash-flow opening row's 'current year' figure is the
+    PRIOR year-end balance; it must file at the previous 31 March (I_PY), not
+    this year's. The closing row's prior-year column is that same instant, so
+    exactly one fact is emitted. The year-before-window column is not filed."""
+    from app.services import (generate_from_confirmed, statement_items,
+                              review_labels)
+    items = statement_items(XLSX, db)
+    labels = review_labels(items)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path / "clients"), db=db)
+    confirmed = 0
+    for li, lab in zip(items, labels):
+        low = li.label.lower()
+        if (li.section == "CFS" and "cash and cash equivalents" in low
+                and ("beginning" in low or "end" in low)):
+            mem.confirm(lab, "CashAndCashEquivalents", source="manual",
+                        confirmed_by="test", section="CFS")
+            confirmed += 1
+    assert confirmed == 2, "the Syeds cash-flow opening/closing rows"
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    cash = [(f.context_id, str(f.value)) for f in out["facts"]
+            if f.element == "CashAndCashEquivalents"]
+    assert ("I_PY", "8538000") in cash          # opening = last 31 March
+    assert ("I_CY", "26636000") in cash         # closing = this 31 March
+    assert ("I_CY", "8538000") not in cash      # not this year's balance
+    assert [c for c, _ in cash].count("I_PY") == 1   # deduped closing PY
+    assert not any(c == "I_PPY" for c, _ in cash)
+
+
 def test_reporting_period_supports_year_ends_other_than_march():
     """The Indian FY is the default, but a client whose year closes on another
     date (calendar year, June year end) files the right periods."""

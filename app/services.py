@@ -225,6 +225,9 @@ def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
     if level == "amber":
         if "period mismatch" in joined:
             return "This element doesn't fit this statement's period — please check."
+        if "opening balance" in joined:
+            return ("Opening balance — filed at last year-end (the previous "
+                    "31 March), not this year's.")
         if "gap" in joined:
             return "A few similar elements scored close — confirm this is the right one."
         if "balance" in joined:
@@ -305,6 +308,19 @@ _GENERIC_BUCKETS = frozenset({
 
 def is_generic_bucket(label: str) -> bool:
     return normalize_label(label) in _GENERIC_BUCKETS
+
+
+_OPENING_BALANCE = re.compile(
+    r"\b(?:beginning of(?: the)? (?:year|period)|opening cash)\b")
+
+
+def is_opening_balance(label: str, section: str = None) -> bool:
+    """A cash-flow OPENING balance row ("cash and cash equivalents at the
+    beginning of the year"). Its current-year figure is the PRIOR year-end
+    balance, so it files in the prior-year instant context — not this year's
+    (the accepted filings place it at the previous 31 March)."""
+    return (section == "CFS"
+            and bool(_OPENING_BALANCE.search(normalize_label(label))))
 
 
 _ENUM_NUM = re.compile(r"^\s*\(?\d{1,2}\)?[.)]?\s")
@@ -391,6 +407,9 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
                       expected_balance=_SIDE_BALANCE.get(li.side),
                       prior_year_element=prior)
     level, reasons = m.confidence.level, list(m.confidence.reasons)
+    if li.section == "CFS" and is_opening_balance(li.label, li.section):
+        reasons.append("opening balance — files at the previous year end "
+                       "(last 31 March), not this year's")
     if query != li.label:
         if level == "green":
             level = "amber"
@@ -1418,6 +1437,7 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                                        else None for e, li in zip(confirmed, items)], db)
     line_counts = {}                 # statement -> [filed, lines to file]
     combined = {}                    # (statement, element, ctx) -> first fact + sum
+    emitted_keys = set()             # exact duplicate facts (opening == closing)
     for idx, (li, lab) in enumerate(zip(items, labels)):
         element = confirmed[idx]
         if (li.label.strip() and _has_figure(li)
@@ -1461,8 +1481,18 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             return str(value)
 
         rec = memory.lookup(lab, li.section) or {}
-        for ctx, raw in (("I_CY" if instant else "D_CY", li.cy_value),
-                         ("I_PY" if instant else "D_PY", li.py_value)):
+        opening = instant and is_opening_balance(li.label, li.section)
+        if opening:
+            # the opening balance is the PRIOR year-end instant; its
+            # prior-year column belongs to the year before this filing's
+            # two-year window, so it is not filed (no accepted instance
+            # carries a third-year cash balance)
+            columns = (("I_PY", li.cy_value),)
+        elif instant:
+            columns = (("I_CY", li.cy_value), ("I_PY", li.py_value))
+        else:
+            columns = (("D_CY", li.cy_value), ("D_PY", li.py_value))
+        for ctx, raw in columns:
             if raw is None:
                 continue
             slot = (li.section, element, ctx)
@@ -1481,6 +1511,12 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                 continue
             fact = Fact(element=element, context_id=ctx, value=_v(raw),
                         unit_id=unit_id, decimals=decimals)
+            # the opening balance and the prior-year closing balance are the
+            # same instant by definition (both = last 31 March): file ONE fact
+            key = (li.section, element, ctx, str(fact.value))
+            if key in emitted_keys:
+                continue
+            emitted_keys.add(key)
             facts.append(fact)
             combined.setdefault(slot, {"raw": raw * mult, "labels": [lab], "fact": fact,
                                        "combine": bool(rec.get("combine"))})

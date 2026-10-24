@@ -496,6 +496,11 @@ Per-filing rounding + audit-clearing pass (24 Oct, all green):
   against 22,665,000; the accepted filing uses the balance-sheet figure in
   both. A warning (earmarked balances can explain a real difference), never
   silently filed. Rules-file identities are ERROR unless marked WARNING.
+- Cash-flow opening balances file in the PRIOR year-end context (the row's
+  "current year" figure is last 31 March); the closing row's prior-year
+  column is that same instant and is deduped to one fact. The standard
+  opening/closing cash labels are in the curated synonym table, so FTS can
+  no longer send "at the end of year" to an unclaimed-deposits element.
 - .xls uploads warn that display formats (the '000 scale hint) were lost in
   conversion — the CS checks the scale on /sheets.
 - Preview of the filing (/preview, linked from Generate) shows the confirmed
@@ -503,7 +508,8 @@ Per-filing rounding + audit-clearing pass (24 Oct, all green):
   optional XBRL_ACCESS_PASSWORD shared-password gate (default off).
 - Tests: tests/test_rounding.py (level, decimals, tolerance, end-to-end
   Actual vs Thousands build), heading/no-heading `Others`, side fit,
-  year-end periods, preview escaping, auth gate, curated synonyms.
+  year-end periods, cash-flow opening context + dedupe, preview escaping,
+  auth gate, curated synonyms. Full suite: 402 passed, 1 skipped.
 
 Still yours: MCA V5.1 run on one generated XML (ThinkPad); rotate the exposed
 GitHub token and Anthropic key; XBRL_MATCHER_MODEL choice (default

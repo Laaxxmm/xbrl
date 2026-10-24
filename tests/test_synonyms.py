@@ -163,6 +163,20 @@ def test_curated_cash_synonyms_point_at_the_filed_elements(db):
     assert "CashAndBankBalances" not in table.expand("cash in hand")
 
 
+def test_cash_flow_opening_and_closing_rows_name_the_cash_element(db):
+    """The standard Schedule III opening/closing rows, in the singular/plural
+    workbook spellings; FTS alone proposed an unclaimed-deposits element for
+    'at the end of year'."""
+    table = SynonymTable.load(SYNONYMS_PATH, db)
+    for phrase in ("cash and cash equivalent at the beginning of year",
+                   "cash and cash equivalents at the beginning of the year",
+                   "cash and cash equivalents at the beginning of period",
+                   "cash and cash equivalent at the end of year",
+                   "cash and cash equivalents at the end of the year",
+                   "cash and cash equivalents at the end of period"):
+        assert table.expand(phrase, "CFS") == {"CashAndCashEquivalents"}, phrase
+
+
 def test_exact_synonym_leads_the_candidate_list_but_keeps_its_own_score(db):
     """Retrieval order follows the firm's table; the score (and therefore the
     honest FTS gap) does not. A synonym FTS ranked lower leads the list yet

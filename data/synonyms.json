@@ -104,12 +104,48 @@
       "source": "legacy_curated"
     },
     {
+      "phrase": "cash and cash equivalent at the beginning of year",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
+      "phrase": "cash and cash equivalent at the end of year",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
       "phrase": "cash and cash equivalents",
       "element": "CashAndBankBalances",
       "source": "legacy_curated"
     },
     {
       "phrase": "cash and cash equivalents",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
+      "phrase": "cash and cash equivalents at the beginning of period",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
+      "phrase": "cash and cash equivalents at the beginning of the year",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
+      "phrase": "cash and cash equivalents at the end of period",
+      "element": "CashAndCashEquivalents",
+      "source": "curated",
+      "section": "CFS"
+    },
+    {
+      "phrase": "cash and cash equivalents at the end of the year",
       "element": "CashAndCashEquivalents",
       "source": "curated",
       "section": "CFS"

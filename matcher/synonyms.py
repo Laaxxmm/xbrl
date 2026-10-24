@@ -46,6 +46,22 @@ SYNONYMS_PATH = os.path.join(REPO_ROOT, "data", "synonyms.json")
 CURATED = [
     ("cash in hand", "CashOnHand", None),
     ("cash and cash equivalents", "CashAndCashEquivalents", "CFS"),
+    # the standard cash-flow opening/closing rows. FTS corrupts "at the end
+    # of year" into an unclaimed-deposits element, so the firm's table names
+    # the element explicitly (the same words, singular or plural, either
+    # statement phrasing).
+    ("cash and cash equivalent at the beginning of year",
+     "CashAndCashEquivalents", "CFS"),
+    ("cash and cash equivalents at the beginning of the year",
+     "CashAndCashEquivalents", "CFS"),
+    ("cash and cash equivalents at the beginning of period",
+     "CashAndCashEquivalents", "CFS"),
+    ("cash and cash equivalent at the end of year",
+     "CashAndCashEquivalents", "CFS"),
+    ("cash and cash equivalents at the end of the year",
+     "CashAndCashEquivalents", "CFS"),
+    ("cash and cash equivalents at the end of period",
+     "CashAndCashEquivalents", "CFS"),
 ]
 
 SECTIONS = {None, "BS", "PL", "CFS"}
