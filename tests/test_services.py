@@ -951,6 +951,83 @@ def test_derived_total_files_the_subtotals_it_rests_on_and_binds_to_its_value(db
     assert not mem.derived_confirmed("NoncurrentAssets", {"I_CY": "900"})   # changed
 
 
+def test_a_filed_totals_missing_subtotal_is_filled_from_its_parts(db):
+    """A filed total whose children don't add up is a calc inconsistency for
+    any XBRL processor. Skynet maps its printed 'fixed assets' row into
+    NoncurrentAssets and files only the cash-and-equivalents leaf, so
+    FixedAssets and CashAndBankBalances are missing; fill them from the
+    confirmed parts so the filed totals add up."""
+    from app.services import calc_subtotals_to_fill
+    from engine.rounding import rounding_level
+    filed = {("NoncurrentAssets", "I_CY"): "62600000",
+             ("NoncurrentInvestments", "I_CY"): "0",
+             ("DeferredTaxAssetsNet", "I_CY"): "8200000",
+             ("LongTermLoansAndAdvances", "I_CY"): "31200000",
+             ("OtherNoncurrentAssets", "I_CY"): "0",
+             ("TangibleAssets", "I_CY"): "23200000",
+             ("IntangibleAssets", "I_CY"): "100000",
+             ("TangibleAssetsCapitalWorkInProgress", "I_CY"): "0",
+             ("IntangibleAssetsUnderDevelopmentOrWorkInProgress", "I_CY"): "0"}
+    with rounding_level("Lakhs"):
+        got = {d["element"]: d for d in calc_subtotals_to_fill(filed, db)}
+    assert got["FixedAssets"]["values"]["I_CY"] == Decimal("23300000")
+    assert got["FixedAssets"]["parents"] == {"NoncurrentAssets"}
+
+
+def test_a_required_total_is_never_auto_filled_only_confirmed(db):
+    """TaxExpense is mandatory: it must go through the Review confirmation,
+    never be slipped in by the structural completion pass."""
+    from app.services import calc_subtotals_to_fill
+    from engine.rounding import rounding_level
+    filed = {("ProfitLossForPeriodFromContinuingOperations", "D_CY"): "566300000",
+             ("ProfitBeforeTax", "D_CY"): "570600000",
+             ("CurrentTax", "D_CY"): "0",
+             ("DeferredTax", "D_CY"): "4200000"}
+    with rounding_level("Lakhs"):
+        got = calc_subtotals_to_fill(filed, db, skip={"TaxExpense"})
+    assert not any(d["element"] == "TaxExpense" for d in got)
+
+
+def test_derived_total_confirmation_uses_the_filings_rounding_level(tmp_path, db):
+    """Regression: Review derived TaxExpense at the default '000 while
+    generation used the profile's Lakhs, so the confirmed value never matched
+    and the total stayed unconfirmed (the CS clicked Confirm in vain)."""
+    import json
+    from app.services import (generate_from_confirmed, statement_items,
+                              review_labels, derive_totals, derived_values_key,
+                              confirmed_line_values, _required_numeric,
+                              filing_rounding_level)
+    from engine.rounding import rounding_level
+    items = statement_items(XLSX, db)
+    labs = {li.label.lower(): (l, li.section)
+            for li, l in zip(items, review_labels(items))}
+    cur = next(v for k, v in labs.items() if "current tax" in k)
+    dfd = next(v for k, v in labs.items()
+               if "deferred tax" in k and v[1] == "PL")
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    for li, l in zip(items, review_labels(items)):
+        if li.section == "PL" and l not in (cur[0], dfd[0]):
+            mem.exclude(l, confirmed_by="cs", section="PL")
+    mem.confirm(cur[0], "CurrentTax", confirmed_by="cs", section="PL")
+    mem.confirm(dfd[0], "DeferredTax", confirmed_by="cs", section="PL")
+    with open(os.path.join(mem.dir, "profile.json"), "w", encoding="utf-8") as f:
+        json.dump({"level_of_rounding": "Lakhs"}, f)
+    assert filing_rounding_level(mem) == "Lakhs"
+    with rounding_level(filing_rounding_level(mem)):
+        shown = next(d for d in derive_totals(
+            confirmed_line_values(XLSX, db, mem), db,
+            _required_numeric(db, {"BS", "CFS"}))
+            if d["element"] == "TaxExpense")
+    mem.confirm_derived("TaxExpense", confirmed_by="cs",
+                        values=derived_values_key(shown["values"]))
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
+    tax = [f for f in out["facts"] if f.element == "TaxExpense"]
+    assert tax, "the confirmed total was not filed"
+    assert {f.context_id: Decimal(f.value) for f in tax} == shown["values"]
+    assert not any(f.code == "TOTAL_NOT_CONFIRMED" and f.element == "TaxExpense"
+                   for f in out["report"].errors)
+
+
 def test_near_duplicate_captions_in_one_statement_are_separate_lines(db):
     """Audit re-run R2-2: HPL's cash flow has 'Short-term loans and advances'
     (0) and 'Short Term Loans and advances' (-17,588,298); normalised they

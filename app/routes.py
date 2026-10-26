@@ -15,6 +15,7 @@ from werkzeug.utils import secure_filename
 
 from app import db as appdb
 from app import services
+from engine.rounding import rounding_level
 from matcher.memory import ClientMemory
 
 bp = Blueprint("wizard", __name__)
@@ -535,9 +536,10 @@ def review():
     derived = []
     if xlsx and n_confirmed:
         db = current_app.taxonomy
-        filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
-        derived = services.derive_totals(filed, db, services._required_numeric(
-            db, _open_statements(rows)))
+        with rounding_level(services.filing_rounding_level(mem)):
+            filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
+            derived = services.derive_totals(filed, db, services._required_numeric(
+                db, _open_statements(rows)))
         for d in derived:
             d["confirmed"] = mem.derived_confirmed(
                 d["element"], services.derived_values_key(d["values"]))
@@ -602,9 +604,10 @@ def confirm_derived():
     for r in rows:
         r["confirmed_element"] = mem.element_for(r["label"], r["section"])
         r["excluded"] = mem.is_excluded(r["label"], r["section"])
-    filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
-    found = {d["element"]: d for d in services.derive_totals(
-        filed, db, services._required_numeric(db, _open_statements(rows)))}
+    with rounding_level(services.filing_rounding_level(mem)):
+        filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
+        found = {d["element"]: d for d in services.derive_totals(
+            filed, db, services._required_numeric(db, _open_statements(rows)))}
     if element not in found:
         abort(400, "not a derivable required total")
     mem.confirm_derived(element, confirmed_by=_cs(),

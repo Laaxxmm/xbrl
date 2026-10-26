@@ -67,10 +67,12 @@ FRIENDLY_ERRORS = {
         "fix": "Re-check the mapping on Review — a non-monetary item may be "
                "mapped to a monetary element."},
     "CALC_ROLLUP": {
-        "what": "A subtotal doesn't equal the sum of its parts, as the "
-                "taxonomy's calculation rules require.",
+        "what": "A subtotal doesn't equal the sum of the parts filed for it, "
+                "as the taxonomy's calculation rules require.",
         "fix": "Check the component figures in your workbook add up to the "
-               "subtotal, then generate again."},
+               "subtotal. If the line you mapped is itself a total, map it to "
+               "the part element instead (the total is then derived) and mark "
+               "any zero duplicate “Not filed” on Review. Then generate again."},
     "CALC_ROUNDING": {
         "what": "A subtotal is off the sum of its parts only by '000 rounding "
                 "(each figure is rounded on its own).",
@@ -1062,14 +1064,10 @@ def _required_numeric(db, open_statements=()) -> list:
 _BASE = {"instant": ("I_CY", "I_PY"), "duration": ("D_CY", "D_PY")}
 
 
-def derive_totals(filed: dict, db, wanted) -> list:
-    """Required totals the confirmed lines don't file, computed from them by
-    the taxonomy's calculation rules (recursively — a missing sub-total is
-    itself summed from its parts). filed = {(element, context): Decimal}.
-    Per total, the calculation role with the most computable parts is used,
-    so no part is counted twice. Returns [{element, label, values: {ctx:
-    Decimal}, parts: {ctx: [(child, signed Decimal)]}}] for totals that have
-    a current-year value."""
+def _calc_value_fn(filed: dict, db):
+    """(value, subtotals) over a {(element, context): value} map. A missing
+    element is computed from the calculation linkbase, recursively; the role
+    with the most computable parts wins, so no part is counted twice."""
     from validators.util import to_decimal
     memo = {}
 
@@ -1102,6 +1100,18 @@ def derive_totals(filed: dict, db, wanted) -> list:
                 found += subtotals(c, ctx)
         return found
 
+    return value, subtotals
+
+
+def derive_totals(filed: dict, db, wanted) -> list:
+    """Required totals the confirmed lines don't file, computed from them by
+    the taxonomy's calculation rules (recursively — a missing sub-total is
+    itself summed from its parts). filed = {(element, context): Decimal}.
+    Per total, the calculation role with the most computable parts is used,
+    so no part is counted twice. Returns [{element, label, values: {ctx:
+    Decimal}, parts: {ctx: [(child, signed Decimal)]}}] for totals that have
+    a current-year value."""
+    value, subtotals = _calc_value_fn(filed, db)
     out = []
     for e in wanted:
         el = db.element(e)
@@ -1127,16 +1137,119 @@ def derived_values_key(values: dict) -> dict:
     return {c: format(Decimal(v).normalize(), "f") for c, v in sorted(values.items())}
 
 
+# ---- completing a FILED total's calculation tree -----------------------
+# A total that is filed must equal the sum of the children it files, or any
+# XBRL calculation processor reads the gap as an inconsistency — it does not
+# care that the missing child is an intermediate sub-total. Workbooks often
+# print a sub-total that the CS maps into its parent (Skynet's "fixed assets"
+# row combined into NoncurrentAssets), or print only a leaf (cash and cash
+# equivalents) where the statement's total needs the next level up
+# (CashAndBankBalances). Both leave a hole. When the hole can be filled from
+# the confirmed parts, fill it; the parent's own printed total is the check.
+_PRIMARY_ELRS = ("BalanceSheet", "StatementOfProfitAndLoss", "CashFlow")
+
+
+def _primary_calc_groups(db) -> dict:
+    """{parent: {elr: [(child, weight)]}} for the primary statements only —
+    note and disclosure linkbases are not rolls the filing must show."""
+    out = {}
+    for r in db.con.execute("SELECT elr, parent, child, weight FROM calculation"):
+        if not any(h in r["elr"] for h in _PRIMARY_ELRS):
+            continue
+        out.setdefault(r["parent"], {}).setdefault(r["elr"], []).append(
+            (r["child"], Decimal(str(r["weight"]))))
+    return out
+
+
+def _calc_gaps(filed: dict, groups: dict, half: Decimal) -> list:
+    """[(parent, elr, ctx, present sum, present count, missing children)] for
+    every filed primary-statement total whose present children don't add up
+    beyond the filing's rounding band."""
+    from validators.util import to_decimal
+    gaps = []
+    for parent, by_elr in groups.items():
+        for elr, kids in by_elr.items():
+            for ctx in _BASE["instant"] + _BASE["duration"]:
+                pv = filed.get((parent, ctx))
+                if pv is None:
+                    continue
+                present = [(c, w) for c, w in kids if (c, ctx) in filed]
+                if not present:
+                    continue
+                total = sum((w * to_decimal(filed[(c, ctx)]) for c, w in present),
+                            Decimal(0))
+                if abs(to_decimal(pv) - total) <= half * (len(present) + 1):
+                    continue
+                gaps.append((parent, elr, ctx, total, len(present),
+                             [(c, w) for c, w in kids if (c, ctx) not in filed]))
+    return gaps
+
+
+def calc_subtotals_to_fill(filed: dict, db, skip=()) -> list:
+    """Missing sub-totals that make a FILED primary-statement total add up.
+
+    Only a child that the confirmed lines can compute, and whose addition
+    closes the gap without opening another, is proposed. `skip` keeps the
+    required totals the CS must confirm on Review out of the automatic path.
+    Returns [{element, values, parts, subtotals, parents}] with values for
+    just the contexts where the sub-total is needed.
+    """
+    from validators.util import to_decimal
+    from engine.rounding import current_quantum
+    groups = _primary_calc_groups(db)
+    value, subtotals = _calc_value_fn(filed, db)
+    half = current_quantum() / 2
+    work = dict(filed)
+    chosen = {}
+    for _ in range(24):
+        gaps = _calc_gaps(work, groups, half)
+        if not gaps:
+            break
+        before = {(p, e, c) for p, e, c, *_ in gaps}
+        pick = None
+        for parent, elr, ctx, total, present_n, missing in gaps:
+            pv = to_decimal(work[(parent, ctx)])
+            for child, weight in missing:
+                if child in skip or (child, ctx) in work:
+                    continue
+                v, parts = value(child, ctx)
+                if v is None or not parts:
+                    continue
+                if abs(pv - (total + weight * v)) > half * (present_n + 1):
+                    continue
+                trial = dict(work)
+                trial[(child, ctx)] = v
+                after = {(p, e, c) for p, e, c, *_ in _calc_gaps(trial, groups, half)}
+                if after < before:            # fewer gaps, no new ones
+                    pick = (child, ctx, v, parts, subtotals(child, ctx), parent)
+                    break
+            if pick:
+                break
+        if not pick:
+            break
+        child, ctx, v, parts, subs, parent = pick
+        work[(child, ctx)] = v
+        d = chosen.setdefault(child, {"element": child, "values": {}, "parts": {},
+                                      "subtotals": {}, "parents": set()})
+        d["values"][ctx] = v
+        d["parts"][ctx] = parts
+        d["subtotals"][ctx] = subs
+        d["parents"].add(parent)
+    return list(chosen.values())
+
+
 def confirmed_line_values(xlsx_path: str, db, memory, overrides=None,
                           rounded=True) -> dict:
     """{(element, context): value as filed} for the statement lines confirmed
     so far — what the Review screen derives missing totals from (rounded=False:
-    the workbook's full-rupee figure, in the filing's sign)."""
+    the workbook's full-rupee figure, in the filing's sign). Lines the CS chose
+    to combine sum into one value, exactly as generation files them."""
     from engine.profile import _round_thousands
-    filed = {}
+    filed, combined, monetary = {}, set(), {}
     items = statement_items(xlsx_path, db, overrides)
+    labels = review_labels(items)
     els = []
-    for li, lab in zip(items, review_labels(items)):
+    for li, lab in zip(items, labels):
         el = memory.element_for(lab, li.section)
         els.append(el if el and not element_fits_row(db, el, li.section, li.side)
                    else None)
@@ -1146,12 +1259,25 @@ def confirmed_line_values(xlsx_path: str, db, memory, overrides=None,
             continue
         e = db.element(el)
         mult = signs.get(idx, (1, None))[0]
+        rec = memory.lookup(labels[idx], li.section) or {}
         cy_ctx, py_ctx = _BASE[e["period_type"]]
         for ctx, v in ((cy_ctx, li.cy_value), (py_ctx, li.py_value)):
-            if v is not None:
-                v = v * mult
-                filed.setdefault((el, ctx), _round_thousands(v)
-                                 if rounded and e["data_type"] == "monetaryItemType" else v)
+            if v is None:
+                continue
+            v = v * mult
+            key = (el, ctx)
+            monetary[key] = e["data_type"] == "monetaryItemType"
+            if key in filed and (rec.get("combine") or key in combined):
+                filed[key] += v                   # one fact, the sum (as filed)
+                combined.add(key)
+            else:
+                filed.setdefault(key, v)
+                if rec.get("combine"):
+                    combined.add(key)
+    if rounded:                                   # round the SUM, as generation does
+        for key in filed:
+            if monetary.get(key):
+                filed[key] = _round_thousands(filed[key])
     return filed
 
 
@@ -1287,21 +1413,33 @@ def _has_figure(li) -> bool:
     return any(v not in (None, 0) for v in (li.cy_value, li.py_value))
 
 
+def filing_rounding_level(memory) -> str:
+    """The client's chosen level of rounding (profile), default Thousands.
+    Everything that shows or confirms a derived total must use it: the
+    Review screen's figures and the generator's must be the same, or a
+    confirmation is stored for values the generator never computes."""
+    from engine.rounding import DEFAULT_LEVEL, is_valid_level
+    level = DEFAULT_LEVEL
+    prof_path = os.path.join(memory.dir, "profile.json")
+    if os.path.exists(prof_path):
+        try:
+            with open(prof_path, encoding="utf-8") as f:
+                chosen = (json.load(f) or {}).get("level_of_rounding")
+        except (OSError, ValueError):
+            chosen = None
+        if is_valid_level(chosen):
+            level = chosen
+    return level
+
+
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                             report_docx: dict = None, overrides=None,
                             last_year_xml: str = None) -> dict:
     """Forward path — see _generate_from_confirmed. The filing's rounding
     level (profile['level_of_rounding'], default Thousands) is applied to the
     whole build: values, decimals and calc tolerance all follow it."""
-    from engine.rounding import DEFAULT_LEVEL, is_valid_level, rounding_level
-    level = DEFAULT_LEVEL
-    prof_path = os.path.join(memory.dir, "profile.json")
-    if os.path.exists(prof_path):
-        with open(prof_path, encoding="utf-8") as f:
-            chosen = (json.load(f) or {}).get("level_of_rounding")
-        if is_valid_level(chosen):
-            level = chosen
-    with rounding_level(level):
+    from engine.rounding import rounding_level
+    with rounding_level(filing_rounding_level(memory)):
         return _generate_from_confirmed(xlsx_path, fy, cin, memory, db,
                                         report_docx, overrides, last_year_xml)
 
@@ -1548,6 +1686,25 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                                   value=format(Decimal(val).normalize(), "f"),
                                   unit_id=unit_id, decimals=decimals))
 
+    # complete the calculation tree of FILED totals: a total whose present
+    # children don't add up is a calculation inconsistency for any XBRL
+    # processor. Fill a missing sub-total only when the confirmed parts can
+    # compute it and it closes the gap; a required total still waits for the
+    # CS's confirmation (it was reported above instead).
+    skip = set(_required_numeric(db, set(pending))) | {d["element"] for d in derivable}
+    filed = {(f.element, f.context_id): f.value for f in facts}
+    structural = calc_subtotals_to_fill(filed, db, skip)
+    for d in structural:
+        for ctx, v in d["values"].items():
+            for el, val in [(d["element"], v)] + d["subtotals"].get(ctx, []):
+                if (el, ctx) in emitted:
+                    continue
+                emitted.add((el, ctx))
+                unit_id, decimals = derive_unit(db.element(el)["data_type"])
+                facts.append(Fact(element=el, context_id=ctx,
+                                  value=format(Decimal(val).normalize(), "f"),
+                                  unit_id=unit_id, decimals=decimals))
+
     # nil-able disclosures (investments note, aged receivables): filed only
     # when the statements or the CS make them known — after the primaries
     filed = {(f.element, f.context_id): f.value for f in facts}
@@ -1570,6 +1727,20 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
+    for d in structural:
+        years = {"I_CY": "current year", "D_CY": "current year",
+                 "I_PY": "previous year", "D_PY": "previous year"}
+        shown = ", ".join(f"{v:,} ({years.get(ctx, ctx)})"
+                          for ctx, v in sorted(d["values"].items()))
+        parent = " / ".join(sorted(d["parents"]))
+        parts = d["parts"].get("I_CY", d["parts"].get("D_CY", []))
+        made = " + ".join(f"{c} {v:,}" for c, v in parts[:8])
+        report.add("CALC_SUBTOTAL_ADDED", Severity.WARNING,
+                   f"{d['element']} ({shown}) was not a confirmed line, but "
+                   f"{parent} is filed and the taxonomy adds {d['element']} "
+                   f"into it. Filed it automatically as the sum of its "
+                   f"confirmed parts: {made}. Check those parts on Preview.",
+                   element=d["element"])
     report.extend(fidelity_findings(xml, facts))
     for code, msg in note_issues:
         report.add(code, Severity.WARNING, msg)

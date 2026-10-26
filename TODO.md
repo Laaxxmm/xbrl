@@ -602,6 +602,30 @@ Forward-path completion (autonomous, toward a real first filing):
       complete instance that passes validators clean — not just the round-trip.
       (Audit re-runs #3/#4: Syeds, HPL, Skynet clean + signed.)
 
+Skynet FY 2023-24 generation fix (26 Oct): the live workbook failed 9
+calculation/mandatory errors that were the TOOL's fault, not the data's.
+- Filed totals whose present calc children didn't add up — the workbook
+  prints a sub-total the CS maps into its parent (fixed assets →
+  NoncurrentAssets) or only a leaf where the statement needs the next level
+  (cash & equivalents → CashAndBankBalances). services.calc_subtotals_to_fill()
+  now completes the primary-statement calculation tree from the confirmed
+  parts, but ONLY when the computed sub-total closes the gap without opening
+  another, and reports each one as CALC_SUBTOTAL_ADDED (warning, with its
+  parts) so it is never silent. Required totals (TaxExpense…) are excluded —
+  they still go through the Review confirmation.
+- Review derived totals were computed at the default '000 while generation
+  used the profile's Lakhs, so a confirmed TaxExpense never matched and
+  TOTAL_NOT_CONFIRMED survived a click the CS had made. Both sides now use
+  services.filing_rounding_level(); confirmed_line_values rounds the SUM (as
+  generation does) and combines lines marked 'combine'.
+- CALC_ROLLUP names the filed parts and, when the printed line is mapped to
+  the total while its part is 0, says to map the line to the part instead.
+Skynet result: 9 errors → 5 with no data change (FixedAssets 23.3M and
+CashAndBankBalances 111.2M auto-filed); the remaining 5 need the CS:
+confirm TaxExpense (4,200,000), map "Depreciation" → DepreciationExpense,
+mark "Adjusted depreciation for earlier years" Not filed. Then 0 errors,
+245 facts, 28 warnings. Suite 402 passed, 1 skipped; four regression tests.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression

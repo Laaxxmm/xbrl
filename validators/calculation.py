@@ -74,14 +74,24 @@ def validate_calculation(fs, db, rules) -> list:
                     detail={"parent": str(pv), "sum": str(total),
                             "elr": elr.split("/")[-1], "present": len(present)}))
             elif diff:
+                parts = ", ".join(f"{c} {fs.numeric[(c, ctx_id)]:,}"
+                                  for c, _ in present[:6])
+                zero_parts = pv and all(fs.numeric[(c, ctx_id)] == 0
+                                        for c, _ in present)
+                hint = (" — the printed line is mapped to this total while its "
+                        "filed part is 0; map the line to the part instead"
+                        if zero_parts else "")
                 findings.append(Finding(
                     "CALC_ROLLUP", Severity.ERROR,
-                    f"{parent} ({pv}) does not equal the sum of its components "
-                    f"({total}) in context {ctx_id}",
+                    f"{parent} ({pv:,}) does not equal the sum of its "
+                    f"components ({total:,}) in context {ctx_id} — filed: "
+                    f"{parts}{hint}",
                     element=parent, context_id=ctx_id,
                     detail={"parent": str(pv), "sum": str(total),
                             "elr": elr.split("/")[-1],
-                            "present": len(present), "children": len(kids)}))
+                            "present": len(present), "children": len(kids),
+                            "parts": [[c, str(fs.numeric[(c, ctx_id)])]
+                                      for c, _ in present]}))
 
     # --- balance identities (e.g. Assets = Equity and Liabilities) --------
     # An identity is an ERROR unless the rules file says otherwise: a
