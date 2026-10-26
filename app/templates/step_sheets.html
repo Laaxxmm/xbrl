@@ -1,14 +1,17 @@
 {% extends "base.html" %}
 {% block title %}Choose sheets{% endblock %}
 {% block body %}
-<div class="card">
+<div class="page-head">
+  <p class="eyebrow">Step 3 of 6 · Workbook layout</p>
   <h1>Which sheet is which statement?</h1>
   <p class="lead">This workbook has more than one sheet that could be a statement,
   or sheets that declare different scales. Pick the sheet we should read for each
   statement and tell us what its figures are in — XBRL is filed in
   <strong>absolute rupees</strong>, so we convert them for you. Your source file is
   never changed.</p>
+</div>
 
+<div class="card">
   <details class="help" open>
     <summary>What to do here</summary>
     <ol>
@@ -18,14 +21,22 @@
     </ol>
   </details>
 
-  {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
+  {% for e in errors or [] %}
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">{{ e }}</div>
+  </div>
+  {% endfor %}
 
   {% if xls_note %}
-  <div class="err" role="status" style="background:#fff7e6;color:#8a5a00;border-color:#f0c36d">
-    This workbook was converted from the old <strong>.xls</strong> format
-    ({{ xls_note }}). Excel's display formats don't survive that conversion, so
-    a sheet that <em>shows</em> thousands can't be detected — check the scale
-    below against the sheet's own “In Thousands / In Lakhs” heading.
+  <div class="callout warning" role="status">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      This workbook was converted from the old <strong>.xls</strong> format
+      ({{ xls_note }}). Excel's display formats don't survive that conversion, so
+      a sheet that <em>shows</em> thousands can't be detected — check the scale
+      below against the sheet's own “In Thousands / In Lakhs” heading.
+    </div>
   </div>
   {% endif %}
 
@@ -34,56 +45,61 @@
     {% for sec in sections %}
       {% set cands = candidates[sec] %}
       {% set picked = config[sec] %}
-      <div class="card" style="margin:0 0 14px;box-shadow:none">
-        <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
-          <strong style="font-size:15px">{{ titles[sec] }}</strong>
-          {% if sec == 'CFS' %}<span class="badge" style="background:#eef1f5;color:var(--muted)">Optional</span>
+      <fieldset class="sheet-block">
+        <legend>
+          {{ titles[sec] }}
+          {% if sec == 'CFS' %}<span class="badge neutral">Optional</span>
           {% else %}<span class="badge amber">Required</span>{% endif %}
-        </div>
+        </legend>
         {% if not cands %}
           <p class="hint">No sheet's name or headings look like the {{ titles[sec] }} —
           pick the sheet that holds it{% if sec == 'CFS' %}, or leave it as not present{% endif %}.</p>
         {% endif %}
-        {% if true %}
-          <label for="sheet_{{ sec }}">Sheet to read</label>
-          <select id="sheet_{{ sec }}" name="sheet_{{ sec }}" onchange="suggestScale(this, '{{ sec }}')">
-            {% if sec != 'CFS' and not picked.sheet %}
-              <option value="" selected>— Choose the FY {{ fy_end - 1 }}-{{ '%02d' % (fy_end % 100) }} sheet —</option>
-            {% endif %}
-            {% for c in cands %}
-              <option value="{{ c.sheet }}" data-suggested="{{ c.suggested }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
-                {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}{% if c.detected == 'contents' %} · recognised from its headings{% endif %}
-              </option>
-            {% endfor %}
-            {% set listed = cands | map(attribute='sheet') | list %}
-            {% set others = all_sheets | reject('in', listed) | list %}
-            {% if others %}<optgroup label="Other sheets in this workbook">
-              {% for t in others %}<option value="{{ t }}" {% if t == picked.sheet %}selected{% endif %}>{{ t }}</option>{% endfor %}
-            </optgroup>{% endif %}
-            {% if sec == 'CFS' %}
-              <option value="" {% if not picked.sheet %}selected{% endif %}>Not present in this workbook</option>
-            {% endif %}
-          </select>
-          {% for c in cands if c.display_divisor > 1 %}
-            <p class="hint">“{{ c.sheet }}” says {{ scale_labels.get(c.factor, 'a scale') if c.factor else 'nothing' }}, but its cells
-            store full rupees — Excel only <em>displays</em> them ÷{{ '{:,}'.format(c.display_divisor) }}. Read it as
-            <strong>Rupees (as-is)</strong>.</p>
+
+        <label for="sheet_{{ sec }}">Sheet to read</label>
+        <select id="sheet_{{ sec }}" name="sheet_{{ sec }}" onchange="suggestScale(this, '{{ sec }}')">
+          {% if sec != 'CFS' and not picked.sheet %}
+            <option value="" selected>— Choose the FY {{ fy_end - 1 }}-{{ '%02d' % (fy_end % 100) }} sheet —</option>
+          {% endif %}
+          {% for c in cands %}
+            <option value="{{ c.sheet }}" data-suggested="{{ c.suggested }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
+              {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}{% if c.detected == 'contents' %} · recognised from its headings{% endif %}
+            </option>
           {% endfor %}
-          <label for="scale_{{ sec }}">Figures on that sheet are in</label>
-          <select id="scale_{{ sec }}" name="scale_{{ sec }}">
-            {% for value, label in scales %}
-              <option value="{{ value }}" {% if value == picked.scale %}selected{% endif %}>{{ label }}</option>
-            {% endfor %}
-          </select>
-          <p class="hint">Anything other than “Rupees (as-is)” multiplies every
-          figure on this sheet up to full rupees before tagging.</p>
-        {% endif %}
-      </div>
+          {% set listed = cands | map(attribute='sheet') | list %}
+          {% set others = all_sheets | reject('in', listed) | list %}
+          {% if others %}<optgroup label="Other sheets in this workbook">
+            {% for t in others %}<option value="{{ t }}" {% if t == picked.sheet %}selected{% endif %}>{{ t }}</option>{% endfor %}
+          </optgroup>{% endif %}
+          {% if sec == 'CFS' %}
+            <option value="" {% if not picked.sheet %}selected{% endif %}>Not present in this workbook</option>
+          {% endif %}
+        </select>
+
+        {% for c in cands if c.display_divisor > 1 %}
+          <p class="hint">“{{ c.sheet }}” says {{ scale_labels.get(c.factor, 'a scale') if c.factor else 'nothing' }}, but its cells
+          store full rupees — Excel only <em>displays</em> them ÷{{ '{:,}'.format(c.display_divisor) }}. Read it as
+          <strong>Rupees (as-is)</strong>.</p>
+        {% endfor %}
+
+        <label for="scale_{{ sec }}">Figures on that sheet are in</label>
+        <select id="scale_{{ sec }}" name="scale_{{ sec }}">
+          {% for value, label in scales %}
+            <option value="{{ value }}" {% if value == picked.scale %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <p class="hint">Anything other than “Rupees (as-is)” multiplies every
+        figure on this sheet up to full rupees before tagging.</p>
+      </fieldset>
     {% endfor %}
 
-    <p style="margin-top:6px"><button class="btn" type="submit">Continue →</button></p>
+    <p class="actions" style="margin-top:6px">
+      <button class="btn" type="submit">Continue →</button>
+      <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to upload</a>
+    </p>
   </form>
 </div>
+
 <script>
   function suggestScale(sel, sec){
     var o = sel.options[sel.selectedIndex], v = o && o.getAttribute('data-suggested');

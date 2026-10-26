@@ -2,17 +2,32 @@
 {% from "partials/field_input.html" import field_input %}
 {% block title %}Disclosures{% endblock %}
 {% block body %}
-<style>
-  .fld-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
-  .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:0 22px}
-</style>
-<form method="post" action="{{ url_for('wizard.disclosures') }}">
-<div class="card">
+<div class="page-head">
+  <p class="eyebrow">Filing content · Disclosures</p>
   <h1>Disclosures</h1>
-  <p class="lead">Everything an AOC-4 XBRL filing carries beyond the financial statements and
-  company details. Answers are saved for this client; anything left blank is <strong>not
-  filed</strong> (never guessed) — the coverage report on Generate shows what is missing.</p>
-  <details class="help">
+  <p class="lead">Everything an AOC-4 XBRL filing carries beyond the financial
+  statements and company details. Answers are saved for this client; anything left
+  blank is <strong>not filed</strong> (never guessed) — the coverage report on
+  Generate shows what is missing.</p>
+  <nav class="chips form-section-nav" aria-label="Disclosure sections">
+    <a class="chip" href="#general">General disclosures</a>
+    <a class="chip" href="#caro">CARO clauses</a>
+    <a class="chip" href="#notes">Explanatory notes</a>
+    {% for s in page.sections %}
+      <a class="chip" href="#{{ s.source }}">{{ s.title }}</a>
+    {% endfor %}
+  </nav>
+  <p class="actions" style="margin:14px 0 0">
+    <button class="btn secondary" type="submit" form="disclosures-form">
+      Save disclosures
+    </button>
+    <span class="muted" style="font-size:13px">Saves every section on this page.</span>
+  </p>
+</div>
+
+<form id="disclosures-form" method="post" action="{{ url_for('wizard.disclosures') }}">
+<div class="card">
+  <details class="help" open>
     <summary>What to do here</summary>
     <ol>
       <li>Answer the questions from the audited accounts, the board's report and the auditor's report (CARO).</li>
@@ -20,29 +35,63 @@
       <li>Add every shareholder holding more than 5%, every related party, and the principal products.</li>
     </ol>
   </details>
-  {% if saved %}<div class="badge green" role="status">✓ Saved</div>{% endif %}
-  {% for e in errors or [] %}<div class="err" role="alert">{{ e }}</div>{% endfor %}
+
+  {% if saved %}
+  <div class="callout success" role="status">
+    <span class="ico" aria-hidden="true">✓</span>
+    <div class="body"><strong>✓ Saved.</strong> These answers will be carried into
+    this filing. Anything still blank stays out.</div>
+  </div>
+  {% endif %}
+  {% for e in errors or [] %}
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">{{ e }}</div>
+  </div>
+  {% endfor %}
+  <p class="hint" style="margin:0">The buttons at the bottom save every section on
+  this page at once. You can leave and come back — your saved answers are kept.</p>
 </div>
 
-<div class="card">
-  <h2>General disclosures</h2>
+<div class="card" id="general">
+  <div class="section-card-head">
+    <h2 style="margin:0">General disclosures</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ page.general|length }} question{{ 's' if page.general|length != 1 }}</span>
+  </div>
   {% set yesno = page.general | selectattr('kind', 'equalto', 'bool') | list %}
   {% set short = page.general | rejectattr('kind', 'equalto', 'bool') | rejectattr('kind', 'equalto', 'textarea') | list %}
   {% set long = page.general | selectattr('kind', 'equalto', 'textarea') | list %}
-  <h3 style="font-size:13px;margin:8px 0 0">Yes / No</h3>
-  <div class="q-grid">{% for f in yesno %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
-  <h3 style="font-size:13px;margin:16px 0 0">Dates and choices</h3>
-  <div class="fld-grid">{% for f in short %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
-  <h3 style="font-size:13px;margin:16px 0 0">Narratives</h3>
-  {% for f in long %}{{ field_input(f, f.name, f.name) }}{% endfor %}
+  {% if yesno %}
+  <div class="answer-group">
+    <h3>Yes / No</h3>
+    <div class="q-grid">{% for f in yesno %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
+  </div>
+  {% endif %}
+  {% if short %}
+  <div class="answer-group">
+    <h3>Dates and choices</h3>
+    <div class="fld-grid">{% for f in short %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
+  </div>
+  {% endif %}
+  {% if long %}
+  <div class="answer-group">
+    <h3>Narratives</h3>
+    {% for f in long %}{{ field_input(f, f.name, f.name) }}{% endfor %}
+  </div>
+  {% endif %}
 </div>
 
 <div class="card" id="caro">
-  <h2>CARO — auditor's report clauses</h2>
+  <div class="section-card-head">
+    <h2 style="margin:0">CARO — auditor's report clauses</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ page.caro|length }} clause{{ 's' if page.caro|length != 1 }}</span>
+  </div>
   <p class="hint">For each clause the auditor reported on: the kind of remark and the auditor's words.</p>
   {% for c in page.caro %}
-    <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 12px;margin:10px 0">
-      <legend style="font-weight:600;padding:0 6px;font-size:13px">{{ c.label }}</legend>
+    <fieldset>
+      <legend>{{ c.label }}</legend>
       <label for="caro-{{ loop.index }}-m">Auditor's remark</label>
       <select id="caro-{{ loop.index }}-m" name="caro::{{ c.element }}::member">
         <option value="">— Not reported —</option>
@@ -54,31 +103,45 @@
   {% endfor %}
 </div>
 
-<div class="card">
-  <h2>Explanatory notes</h2>
+<div class="card" id="notes">
+  <div class="section-card-head">
+    <h2 style="margin:0">Explanatory notes</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ page.notes|length }} note{{ 's' if page.notes|length != 1 }}</span>
+  </div>
   {% for f in page.notes %}{{ field_input(f, f.name, f.name) }}{% endfor %}
 </div>
 
 {% for s in page.sections %}
 <div class="card" id="{{ s.source }}">
-  <h2>{{ s.title }}</h2>
-  {% if s.read_from %}<p class="hint" role="status">Read from the workbook ({{ s.read_from.from }}) —
+  <div class="section-card-head">
+    <h2 style="margin:0">{{ s.title }}</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ s.rows | length - 1 }} on record</span>
+  </div>
+  {% if s.read_from %}
+  <div class="readback" role="status">
+    <p>Read from the workbook ({{ s.read_from.from }}) —
     <strong>not saved yet</strong>.
     {% if s.read_from.matched %}{{ s.read_from.matched }} of {{ s.rows | length - 1 }} matched last
     year's filing: name, PAN and country taken from it; shares and % are this year's.{% endif %}
-    Check every {{ s.singular }}, fill what's missing, then save.</p>{% endif %}
+    Check every {{ s.singular }}, fill what's missing, then save.</p>
+  </div>
+  {% endif %}
   {% for row in s.rows %}
     {% set last = loop.last %}{% set i = loop.index0 %}
-    <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 14px;margin:14px 0">
-      <legend style="font-weight:600;padding:0 6px">
+    <fieldset>
+      <legend>
         {% if last %}Add a {{ s.singular }} <span class="muted">— leave blank if none</span>
         {% else %}{{ s.singular | capitalize }} {{ loop.index }}{% endif %}</legend>
       <div class="fld-grid">
       {% for f in row %}{{ field_input(f, s.source ~ '-' ~ i ~ '-' ~ f.field, s.source ~ '-' ~ i ~ '-' ~ f.field) }}{% endfor %}
       </div>
       {% if not last %}
-        <label style="font-weight:400"><input type="checkbox" name="{{ s.source }}-{{ i }}-_remove" value="1"
-               style="width:auto;margin-right:6px">Remove this {{ s.singular }}</label>
+        <label style="margin-top:10px">
+          <input type="checkbox" name="{{ s.source }}-{{ i }}-_remove" value="1">
+          Remove this {{ s.singular }}
+        </label>
       {% endif %}
     </fieldset>
   {% endfor %}

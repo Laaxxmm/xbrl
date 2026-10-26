@@ -4,19 +4,26 @@
 {% from "partials/field_input.html" import field_input %}
 
 {% block body %}
-<style>
-  .fld-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 18px}
-</style>
+<div class="page-head">
+  <p class="eyebrow">Step 1 of 6 · Company master</p>
+  <h1>Company details</h1>
+  <p class="lead">Facts every AOC-4 XBRL filing carries that aren't in the
+  financial statements. Saved for this client, so next year they are already
+  filled in.</p>
+  <nav class="chips" aria-label="Company details sections">
+    <a class="chip" href="#identity">Company identity</a>
+    {% for s in sections %}
+      <a class="chip" href="#{{ s.source }}">{{ s.title }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
 <form method="post" action="{{ url_for('wizard.company') }}">
 {# Enter submits the first button in the form: make that "continue", not "add another" #}
 <button type="submit" tabindex="-1" aria-hidden="true"
         style="position:absolute;left:-9999px;width:1px;height:1px">Save and continue</button>
-<div class="card">
-  <h1>Company details</h1>
-  <p class="lead">Facts every AOC-4 XBRL filing carries that aren't in the
-  financial statements. Saved for this client, so next year they're already
-  filled in.</p>
 
+<div class="card" id="identity">
   <details class="help" open>
     <summary>What to do here</summary>
     <ol>
@@ -29,18 +36,28 @@
     </ol>
   </details>
 
-  {% for e in errors or [] %}<div class="err" role="alert">{{ e }}</div>{% endfor %}
+  {% for e in errors or [] %}
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">{{ e }}</div>
+  </div>
+  {% endfor %}
 
-  {% for f in fields %}{{ field_input(f, f.field, 'f-' ~ f.field) }}{% endfor %}
+  <div class="fld-grid">
+    {% for f in fields %}{{ field_input(f, f.field, 'f-' ~ f.field) }}{% endfor %}
+  </div>
 </div>
 
 {% for s in sections %}
 <div class="card" id="{{ s.source }}">
-  <h2>{{ s.title }}</h2>
+  <div class="section-head">
+    <h2>{{ s.title }}</h2>
+    <span class="badge neutral">{{ s.rows | length - 1 }} on record</span>
+  </div>
   {% for row in s.rows %}
     {% set last = loop.last %}
-    <fieldset style="border:1px solid var(--line);border-radius:var(--radius);padding:4px 16px 14px;margin:14px 0">
-      <legend style="font-weight:600;padding:0 6px">
+    <fieldset>
+      <legend>
         {% if last %}Add a {{ s.singular }} <span class="muted">— leave blank if none</span>
         {% else %}{{ s.singular | capitalize }} {{ loop.index }}{% endif %}</legend>
       {% set i = loop.index0 %}
@@ -48,12 +65,16 @@
       {% for f in row %}{{ field_input(f, s.source ~ '-' ~ i ~ '-' ~ f.field, s.source ~ '-' ~ i ~ '-' ~ f.field) }}{% endfor %}
       </div>
       {% if not last %}
-        <label style="font-weight:400"><input type="checkbox" name="{{ s.source }}-{{ i }}-_remove" value="1"
-               style="width:auto;margin-right:6px">Remove this {{ s.singular }}</label>
+        <label style="margin-top:12px">
+          <input type="checkbox" name="{{ s.source }}-{{ i }}-_remove" value="1">
+          Remove this {{ s.singular }}
+        </label>
       {% endif %}
     </fieldset>
   {% endfor %}
-  <button class="btn secondary" type="submit" name="add" value="{{ s.source }}">Save and add another {{ s.singular }}</button>
+  <button class="btn secondary" type="submit" name="add" value="{{ s.source }}">
+    Save and add another {{ s.singular }}
+  </button>
 </div>
 {% endfor %}
 

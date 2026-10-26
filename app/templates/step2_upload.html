@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block title %}Upload documents{% endblock %}
 {% block body %}
-<div class="card">
+<div class="page-head">
+  <p class="eyebrow">Step 2 of 6</p>
   <h1>Upload documents</h1>
   <p class="lead">Only the audited financials (Excel) are required. We read most
   Indian FS workbooks that have a <em>Particulars</em> column with current and
   previous-year figures.</p>
+</div>
 
+<div class="card">
   <details class="help" open>
     <summary>What to do here</summary>
     <ol>
@@ -17,39 +20,54 @@
     </ol>
   </details>
 
-  {% for e in errors or [] %}<div class="err">{{ e }}</div>{% endfor %}
+  {% for e in errors or [] %}
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">{{ e }}</div>
+  </div>
+  {% endfor %}
   {% set up = uploaded or {} %}
 
   <form method="post" enctype="multipart/form-data" action="{{ url_for('wizard.upload') }}">
 
     {% macro filecard(field, title, req, desc, accept, exts) %}
-    <div class="card" style="margin:0 0 14px;box-shadow:none">
-      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
-        <label for="{{ field }}" style="margin:0;font-size:15px">{{ title }}</label>
+    <div class="upload-tile">
+      <div class="tile-head">
+        <span class="tile-icon" aria-hidden="true">
+          {{ '▤' if field == 'financials' else ('▦' if field.endswith('_report') else '{}') }}
+        </span>
+        <p class="tile-title" id="{{ field }}-title">{{ title }}</p>
         {% if req %}<span class="badge amber">Required</span>
-        {% else %}<span class="badge" style="background:#eef1f5;color:var(--muted)">Optional</span>{% endif %}
+        {% else %}<span class="badge neutral">Optional</span>{% endif %}
         {% if up[field] %}<span class="badge green">✓ Uploaded</span>{% endif %}
       </div>
-      <p class="hint" style="margin:6px 0 8px">{{ desc }} <span class="src">Accepts {{ exts }}</span></p>
-      <input id="{{ field }}" type="file" name="{{ field }}" accept="{{ accept }}">
+      <p class="tile-desc" id="{{ field }}-desc">{{ desc }}
+        <span class="src">Accepts {{ exts }}</span></p>
+      <label class="sr-only" for="{{ field }}">{{ title }}</label>
+      <input id="{{ field }}" type="file" name="{{ field }}" accept="{{ accept }}"
+             aria-labelledby="{{ field }}-title" aria-describedby="{{ field }}-desc">
       {% if up[field] %}<p class="hint">Already on file — choosing a new file replaces it.</p>{% endif %}
     </div>
     {% endmacro %}
 
-    {{ filecard('financials', 'Audited financials (Excel)', true,
-        'The balance sheet, P&L and cash-flow figures we tag into XBRL.',
-        '.xlsx,.xls', '.xlsx, .xls') }}
-    {{ filecard('directors_report', "Director's report (Word)", false,
-        'Narrative disclosures are pulled from here where present.',
-        '.docx', '.docx') }}
-    {{ filecard('auditors_report', "Auditor's report (Word)", false,
-        'CARO and audit-opinion narrative are pulled from here where present.',
-        '.docx', '.docx') }}
-    {{ filecard('last_year_xml', "Last year's XBRL (XML)", false,
-        'Kept with this filing for reference only. This year\'s XBRL is always built from this year\'s workbook — never copied from last year\'s file.',
-        '.xml', '.xml') }}
+    <div class="upload-grid">
+      {{ filecard('financials', 'Audited financials (Excel)', true,
+          'The balance sheet, P&L and cash-flow figures we tag into XBRL.',
+          '.xlsx,.xls', '.xlsx, .xls') }}
+      {{ filecard('directors_report', "Director's report (Word)", false,
+          'Narrative disclosures are pulled from here where present.',
+          '.docx', '.docx') }}
+      {{ filecard('auditors_report', "Auditor's report (Word)", false,
+          'CARO and audit-opinion narrative are pulled from here where present.',
+          '.docx', '.docx') }}
+      {{ filecard('last_year_xml', "Last year's XBRL (XML)", false,
+          'Kept with this filing for reference only. This year\'s XBRL is always built from this year\'s workbook — never copied from last year\'s file.',
+          '.xml', '.xml') }}
+    </div>
 
-    <p style="margin-top:6px"><button class="btn" type="submit">Continue →</button></p>
+    <p class="actions">
+      <button class="btn" type="submit">Continue to processing →</button>
+    </p>
   </form>
 </div>
 {% endblock %}

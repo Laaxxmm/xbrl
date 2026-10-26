@@ -857,6 +857,16 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
     def _src(s):
         return f"{s.sheet}!{s.cell}" if s and s.cell else (s.sheet if s else "")
 
+    def _num(v):
+        """Readable figure for the on-screen check (display only)."""
+        if v is None:
+            return "—"
+        try:
+            d = Decimal(str(v))
+        except (ArithmeticError, ValueError, TypeError):
+            return str(v)
+        return f"{d:,.0f}" if d == d.to_integral_value() else f"{d:,.2f}"
+
     def _try(fn):
         try:
             return fn()
@@ -871,18 +881,18 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
         sections.append({"title": "Share capital", "member_axis": "share class",
             "rows": [
                 {"label": f"{n.class_label} — issued capital",
-                 "value": str(n.issued_value), "source": _src(n.source), "member": m},
+                 "value": _num(n.issued_value), "source": _src(n.source), "member": m},
                 {"label": f"{n.class_label} — authorised capital",
-                 "value": str(n.authorised_value), "source": _src(n.source), "member": m},
+                 "value": _num(n.authorised_value), "source": _src(n.source), "member": m},
             ]})
     rows = []
     for n in _try(lambda: extract_reserves(xlsx_path, stmts)) or []:
         m = reserve_component_member(n.component_label, db)
-        rows.append({"label": f"{n.component_label} — closing", "value": str(n.closing),
+        rows.append({"label": f"{n.component_label} — closing", "value": _num(n.closing),
                      "source": _src(n.source), "member": m})
         if n.profit is not None:
             rows.append({"label": f"{n.component_label} — profit for the year",
-                         "value": str(n.profit), "source": _src(n.source), "member": m})
+                         "value": _num(n.profit), "source": _src(n.source), "member": m})
     if rows:
         sections.append({"title": "Reserves & surplus", "member_axis": "reserve component",
                          "rows": rows})
@@ -890,14 +900,14 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
     if n:
         m = inventory_class_member(n.component_label, db)
         sections.append({"title": "Inventories", "member_axis": "inventory class",
-            "rows": [{"label": n.component_label, "value": str(n.value),
+            "rows": [{"label": n.component_label, "value": _num(n.value),
                       "source": _src(n.source), "member": m}]})
     ppe = _try(lambda: extract_ppe_schedule(xlsx_path, stmts)) or []
     if ppe:
         rows = []
         for a in ppe:
             rows.append({"label": a.label,
-                         "value": f"gross {a.gross_closing} · acc. dep. {a.accumulated_closing}",
+                         "value": f"gross {_num(a.gross_closing)} · acc. dep. {_num(a.accumulated_closing)}",
                          "source": _src(a.source), "member": ppe_class_member(a.label, db)})
         sections.append({"title": "Property, plant & equipment (by class)",
                          "member_axis": "asset class", "rows": rows})
@@ -1675,33 +1685,90 @@ def preview_html(rows) -> str:
     def esc(v):
         return "" if v is None else _html.escape(str(v))
 
-    parts = ["<html><head><meta charset='utf-8'><title>Filing preview</title>"
-             "<style>"
-             "body{font:13px -apple-system,Segoe UI,sans-serif;margin:24px;color:#1a2230}"
-             "table{border-collapse:collapse;width:100%;margin-bottom:18px}"
-             "td,th{border:1px solid #c9ced6;padding:4px 6px;text-align:left}"
-             "td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}"
-             "h2{font:600 16px sans-serif;margin:22px 0 6px}"
-             "</style></head><body>"
-             "<h1 style='font:600 20px sans-serif'>Filing preview</h1>"
-             "<p>Proposed element for each statement line. Print this page to "
-             "save it as a PDF.</p>"]
     by_section = {}
     for r in rows:
         by_section.setdefault(g(r, "section"), []).append(r)
+
+    parts = [
+        "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        "<meta name='color-scheme' content='light'>"
+        "<title>Filing preview</title><style>"
+        ":root{--ink:#101b2d;--ink-2:#334155;--muted:#5b6b80;--line:#dfe5ee;"
+        "--soft:#f5f8fc;--brand:#2357d9}"
+        "*{box-sizing:border-box}"
+        "body{margin:0;padding:28px 24px 48px;background:#fff;color:var(--ink);"
+        "font:14px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;"
+        "-webkit-font-smoothing:antialiased}"
+        ".sheet{max-width:900px;margin:0 auto}"
+        ".eyebrow{margin:0 0 6px;color:var(--brand);font-size:11.5px;font-weight:800;"
+        "letter-spacing:.08em;text-transform:uppercase}"
+        "h1{margin:0 0 6px;font-size:26px;line-height:1.2;letter-spacing:-.02em}"
+        ".lead{margin:0 0 4px;color:var(--muted);font-size:14px;max-width:70ch}"
+        ".meta{margin:0;color:var(--muted);font-size:12.5px}"
+        ".rule{height:1px;background:var(--line);border:0;margin:20px 0}"
+        "h2{margin:26px 0 2px;font-size:17px;letter-spacing:-.01em;"
+        "break-after:avoid-page}"
+        "h2 .count{color:var(--muted);font-size:12.5px;font-weight:600;letter-spacing:0}"
+        "table{border-collapse:collapse;width:100%;margin:8px 0 4px;font-size:13px}"
+        "thead{display:table-header-group}"
+        "tr{break-inside:avoid}"
+        "th{background:var(--soft);color:var(--muted);font-size:10.5px;font-weight:800;"
+        "letter-spacing:.05em;text-transform:uppercase;text-align:left;"
+        "border-bottom:1px solid var(--line);padding:7px 9px}"
+        "td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;"
+        "vertical-align:top}"
+        "tbody tr:last-child td{border-bottom:0}"
+        "td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}"
+        "td.element{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;"
+        "font-size:11.5px;overflow-wrap:anywhere}"
+        ".empty{color:var(--muted);padding:18px 0}"
+        ".foot{margin-top:28px;padding-top:14px;border-top:1px solid var(--line);"
+        "color:var(--muted);font-size:11.5px}"
+        ".sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;"
+        "overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}"
+        "@page{margin:16mm}"
+        "@media print{body{padding:0;font-size:11.5px}"
+        "h2{break-after:avoid}.sheet{max-width:none}"
+        "th{background:#f2f4f7 !important;-webkit-print-color-adjust:exact;"
+        "print-color-adjust:exact}}"
+        "</style></head><body><div class='sheet'>"
+        "<p class='eyebrow'>AOC-4 XBRL · C&amp;I Taxonomy 2016</p>"
+        "<h1>Filing preview</h1>"
+        "<p class='lead'>Proposed element for each statement line. Print this page "
+        "to save it as a PDF.</p>"
+        f"<p class='meta'>{len(rows)} statement line"
+        f"{'' if len(rows) == 1 else 's'} across {len(by_section)} statement"
+        f"{'' if len(by_section) == 1 else 's'}.</p>"
+        "<hr class='rule'>"
+    ]
+
     for section in sorted(by_section, key=lambda s: SECTION_ORDER.get(s, 99)):
-        parts.append(f"<h2>{esc(SECTION_TITLE.get(section, section))}</h2><table>")
-        parts.append("<tr><th>Line item</th><th>Element</th>"
-                     "<th class='num'>Current year</th>"
-                     "<th class='num'>Previous year</th></tr>")
-        for r in by_section[section]:
+        rows_here = by_section[section]
+        title = esc(SECTION_TITLE.get(section, section))
+        parts.append(
+            f"<h2>{title} <span class='count'>· {len(rows_here)} line"
+            f"{'' if len(rows_here) == 1 else 's'}</span></h2>"
+            "<table>"
+            f"<caption class='sr-only'>{title}: line item, MCA element, "
+            "current year and previous year figures</caption>"
+            "<thead><tr><th scope='col'>Line item</th><th scope='col'>Element</th>"
+            "<th scope='col' class='num'>Current year</th>"
+            "<th scope='col' class='num'>Previous year</th></tr></thead><tbody>")
+        for r in rows_here:
             parts.append(
                 f"<tr><td>{esc(g(r, 'label'))}</td>"
-                f"<td>{esc(g(r, 'proposed_element'))}</td>"
+                f"<td class='element'>{esc(g(r, 'proposed_element'))}</td>"
                 f"<td class='num'>{esc(g(r, 'cy_value'))}</td>"
                 f"<td class='num'>{esc(g(r, 'py_value'))}</td></tr>")
-        parts.append("</table>")
-    parts.append("</body></html>")
+        parts.append("</tbody></table>")
+
+    if not rows:
+        parts.append("<p class='empty'>No statement lines were captured for this filing.</p>")
+    parts.append(
+        "<p class='foot'>Preview only — the filed figures are the confirmed mappings "
+        "in the generated XBRL instance, not this page.</p>"
+        "</div></body></html>")
     return "".join(parts)
 
 

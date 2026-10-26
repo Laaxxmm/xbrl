@@ -3,175 +3,88 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}XBRL Filing{% endblock %} — CS Tool</title>
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#2357d9">
+  <title>{% block title %}XBRL Filing{% endblock %} · XBRL Filing Assistant</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
   <script src="https://unpkg.com/htmx.org@1.9.12"
           integrity="sha384-ujb1lZYygJmzgSwoxRggbCHcjc0rB2XoQrxeTUQyRjrOnlCoYta87iKBWq3EsdM2"
           crossorigin="anonymous"></script>
   <script defer src="https://unpkg.com/alpinejs@3.17.5/dist/cdn.min.js"
           integrity="sha384-FYLKjwG3aohNhNZoVG8sY/5ntunm+MqylL90Q+rT3OM7AwV9/BKFjk/RjoIpIgsI"
           crossorigin="anonymous"></script>
-  <style>
-    :root{--bg:#f4f6f9;--card:#fff;--line:#e3e6ea;--ink:#1a2230;--muted:#6b7280;
-          --green:#1a7f37;--green-bg:#e7f5ec;--amber:#9a6700;--amber-bg:#fff5e0;
-          --red:#b42318;--red-bg:#fdecea;--accent:#2456c7;--accent-bg:#eaf0fb;
-          --focus:#2456c7;--radius:10px;
-          --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);}
-    *{box-sizing:border-box}
-    html{-webkit-text-size-adjust:100%}
-    body{margin:0;background:var(--bg);color:var(--ink);
-         font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-    .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
-
-    /* ---- app header + step indicator ---- */
-    header{background:var(--card);border-bottom:1px solid var(--line)}
-    .header-inner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;
-                  max-width:1040px;margin:0 auto;padding:12px 24px 12px}
-    .brand{display:flex;align-items:center;gap:10px;font-weight:700}
-    .brand-mark{background:var(--accent);color:#fff;font-size:12px;font-weight:800;
-                letter-spacing:.5px;padding:4px 8px;border-radius:6px}
-    .brand-name{font-size:15px}
-    .brand-sub{color:var(--muted);font-weight:600;font-size:12px}
-    .ctx{margin-left:auto;text-align:right;font-size:13px;line-height:1.35;
-         display:flex;flex-direction:column;align-items:flex-end}
-    .ctx-fy{color:var(--accent);font-weight:600}
-    .steps{display:flex;gap:4px;list-style:none;margin:0 auto;padding:10px 24px 14px;
-           max-width:1040px;flex-wrap:wrap;overflow-x:auto}
-    .steps li{display:flex;align-items:center;gap:7px;font-size:12.5px;
-              color:var(--muted);padding:5px 12px 5px 6px;border-radius:20px;
-              background:#eef1f5;white-space:nowrap}
-    .steps .step-n{display:inline-flex;align-items:center;justify-content:center;
-                   width:20px;height:20px;border-radius:50%;background:#d7dce4;
-                   color:#5b6472;font-weight:700;font-size:11px}
-    .steps li.active{background:var(--accent);color:#fff}
-    .steps li.active .step-n{background:rgba(255,255,255,.25);color:#fff}
-    .steps li.done{background:var(--green-bg);color:var(--green)}
-    .steps li.done .step-n{background:var(--green);color:#fff}
-    .steps li a{display:flex;align-items:center;gap:7px;color:inherit;text-decoration:none}
-    .steps li.locked{opacity:.45;cursor:not-allowed}
-
-    /* ---- layout + typography ---- */
-    main.wrap{padding-top:24px;padding-bottom:48px}
-    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
-          padding:20px 22px;margin-bottom:16px;box-shadow:var(--shadow)}
-    h1{font-size:21px;margin:0 0 6px;letter-spacing:-.2px}
-    h2{font-size:15px;margin:18px 0 8px}
-    p{margin:0 0 10px} p:last-child{margin-bottom:0}
-    .muted{color:var(--muted)}
-    .lead{color:var(--muted);max-width:70ch}
-    a.link{color:var(--accent);text-decoration:none;font-weight:600}
-    a.link:hover{text-decoration:underline}
-
-    /* ---- "what to do here" help block ---- */
-    details.help{background:var(--accent-bg);border:1px solid #cddcf5;
-                 border-radius:var(--radius);padding:2px 14px;margin:0 0 16px}
-    details.help>summary{cursor:pointer;font-weight:600;color:var(--accent);
-                         padding:10px 0;list-style:none;display:flex;align-items:center;gap:8px}
-    details.help>summary::-webkit-details-marker{display:none}
-    details.help>summary::before{content:"›";font-size:18px;line-height:1;
-                                  transition:transform .15s;color:var(--accent)}
-    details.help[open]>summary::before{transform:rotate(90deg)}
-    details.help ol{margin:0 0 12px;padding-left:22px}
-    details.help li{margin:4px 0;color:var(--ink)}
-
-    /* ---- forms ---- */
-    label{display:block;font-weight:600;margin:14px 0 5px}
-    input,select,textarea{width:100%;padding:9px 11px;border:1px solid #cbd2db;
-         border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
-    input[type=file]{padding:8px;background:#fafbfc}
-    input::placeholder{color:#9aa2af}
-    input:disabled,select:disabled,textarea:disabled{background:#f1f3f6;color:var(--muted);
-         border-color:var(--line);cursor:not-allowed}
-    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
-         box-shadow:0 0 0 3px var(--accent-bg)}
-    select{appearance:none;-webkit-appearance:none;background-image:
-      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' fill='none' stroke='%236b7280' stroke-width='1.6'/></svg>");
-      background-repeat:no-repeat;background-position:right 11px center;padding-right:32px}
-
-    /* ---- buttons ---- */
-    .btn{display:inline-block;background:var(--accent);color:#fff;border:0;border-radius:8px;
-         padding:10px 18px;font:600 14px inherit;cursor:pointer;text-decoration:none;
-         line-height:1.2}
-    .btn:hover{background:#1e49aa}
-    .btn.secondary{background:#eef1f5;color:var(--ink)}
-    .btn.secondary:hover{background:#e2e7ee}
-    .btn:disabled{opacity:.6;cursor:default}
-    .btn:focus-visible,a.link:focus-visible,summary:focus-visible{outline:2px solid var(--focus);
-         outline-offset:2px}
-    .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-
-    /* ---- feedback ---- */
-    .err{color:var(--red);background:var(--red-bg);border:1px solid #f3c0bb;
-         border-radius:8px;padding:10px 13px;margin:8px 0}
-    .hint{font-size:12px;color:var(--muted);margin-top:4px}
-    .src{font:11px ui-monospace,Menlo,monospace;color:var(--muted)}
-    .flag{font-size:12px;color:var(--amber);margin-top:3px}
-
-    /* ---- badges ---- */
-    .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;
-           border-radius:11px;white-space:nowrap;line-height:1.6}
-    .green{color:var(--green);background:var(--green-bg)}
-    .amber{color:var(--amber);background:var(--amber-bg)}
-    .red{color:var(--red);background:var(--red-bg)}
-
-    /* ---- progress bar ---- */
-    .progress{height:8px;background:#e6eaef;border-radius:6px;overflow:hidden;margin:4px 0}
-    .progress-bar{height:100%;background:var(--green);border-radius:6px;transition:width .3s}
-
-    /* ---- tables ---- */
-    table{border-collapse:collapse;width:100%;font-size:13px}
-    th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
-    /* keep the column headers visible while scrolling a long statement,
-       sitting just below the sticky toolbar (48px tall) */
-    thead th{position:sticky;top:48px;background:var(--card);z-index:3;
-             box-shadow:inset 0 -1px 0 var(--line);font-size:11.5px;
-             text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
-    tbody tr:hover{background:#fbfcfe}
-    tr.unlabelled td{background:#fafbfc;color:var(--muted)}
-    .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-
-    /* ---- sticky in-page toolbar (Review/Notes/Classify) ---- */
-    .toolbar{position:sticky;top:0;z-index:5;background:var(--bg);height:48px;
-             display:flex;gap:12px;align-items:center;flex-wrap:nowrap;
-             overflow-x:auto;border-bottom:1px solid var(--line);margin-bottom:16px}
-  </style>
 </head>
 <body>
-  <header>
-    <div class="header-inner">
-      <div class="brand">
-        <span class="brand-mark">XBRL</span>
-        <span class="brand-name">Filing Assistant <span class="brand-sub">· MCA AOC-4</span></span>
-      </div>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="{{ url_for('wizard.index') }}"
+         aria-label="XBRL Filing Assistant — start a filing">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 3.5h7.2L19 8.3V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/>
+            <path d="M14 3.5V8.5H19"/>
+            <path d="m9 14.5 2 2 4-4.5"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">XBRL Filing Assistant</span>
+          <span class="brand-sub">MCA AOC-4 · C&amp;I Taxonomy 2016</span>
+        </span>
+      </a>
+
       {% if name or cin or fy %}
-      <div class="ctx">
-        {% if name %}<strong>{{ name }}</strong>{% endif %}
-        <span>
+      <div class="ctx" role="group" aria-label="Current filing">
+        {% if name %}<span class="ctx-name" title="{{ name }}">{{ name }}</span>{% endif %}
+        <span class="ctx-meta">
           {% if fy %}<span class="ctx-fy">FY {{ fy }}</span>{% endif %}
           {% if cin %}<span class="src">{{ cin }}</span>{% endif %}
-          {% if cs_name %}<span class="src">· CS: {{ cs_name }}</span>{% endif %}
+          {% if cs_name %}<span class="src">CS: {{ cs_name }}</span>{% endif %}
         </span>
       </div>
       {% endif %}
     </div>
+
+    {% if step %}
     {% set labels = ['Start','Upload','Process','Review','Generate','File'] %}
     {% set step_urls = [url_for('wizard.index'), url_for('wizard.upload'),
                         url_for('wizard.process'), url_for('wizard.review'),
                         url_for('wizard.generate'), url_for('wizard.final')] %}
-    <ol class="steps" aria-label="Filing steps">
-      {% for i in range(1,7) %}
-        {% set reachable = max_step is defined and i <= max_step %}
-        <li class="{% if step==i %}active{% elif step and step>i %}done{% endif %}{% if not reachable %} locked{% endif %}"
-            {% if step==i %}aria-current="step"{% endif %}>
-          {% if reachable and step != i %}<a href="{{ step_urls[i-1] }}">{% endif %}
-          <span class="step-n">{% if step and step>i %}✓{% else %}{{ i }}{% endif %}</span>
-          <span class="step-l">{{ labels[i-1] }}</span>
-          {% if reachable and step != i %}</a>{% endif %}
-        </li>
-      {% endfor %}
-    </ol>
+    <nav class="wrap steps-wrap" aria-label="Filing steps">
+      <ol class="steps">
+        {% for i in range(1,7) %}
+          {% set reachable = max_step is defined and i <= max_step %}
+          <li class="{% if step==i %}active{% elif step and step>i %}done{% endif %}{% if not reachable %} locked{% endif %}"
+              {% if step==i %}aria-current="step"{% endif %}
+              {% if not reachable %}aria-disabled="true" title="Complete the earlier steps to unlock"{% endif %}>
+            {% if reachable and step != i %}
+            <a href="{{ step_urls[i-1] }}">
+            {% endif %}
+              <span class="step-n" aria-hidden="true">{% if step and step>i %}✓{% else %}{{ i }}{% endif %}</span>
+              <span class="step-l"><span class="sr-only">Step {{ i }}: </span>{{ labels[i-1] }}</span>
+            {% if reachable and step != i %}
+            </a>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    </nav>
+    {% endif %}
   </header>
-  <main class="wrap">
+
+  <main id="main" class="wrap" tabindex="-1">
     {% block body %}{% endblock %}
   </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <span><span class="dot" aria-hidden="true"></span> Runs on this machine — client data never leaves it.</span>
+      <span>Figures are read deterministically; generation stays blocked while an error remains.</span>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </body>
 </html>

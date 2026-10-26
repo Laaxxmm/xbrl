@@ -1,16 +1,17 @@
 {% if results %}
 <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
-      hx-swap="innerHTML" style="margin-top:6px">
+      hx-swap="innerHTML" style="margin-top:8px">
   <input type="hidden" name="label" value="{{ label }}">
   <input type="hidden" name="section" value="{{ section or '' }}">
   <input type="hidden" name="confidence" value="{{ confidence }}">
-  <select name="element">
+  <label class="sr-only" for="sr-select-{{ rid }}">Matching MCA elements</label>
+  <select id="sr-select-{{ rid }}" name="element">
     {% for c in results %}
       <option value="{{ c.element }}">{{ c.label or c.element }} — {{ c.element }}</option>
     {% endfor %}
   </select>
-  <button class="btn" type="submit" style="margin-top:6px">Confirm this</button>
+  <button class="btn small" type="submit" style="margin-top:6px">Confirm this</button>
 </form>
 {% else %}
-<span class="muted">Type at least 2 letters to search the taxonomy.</span>
+<p class="hint" style="margin:6px 0 0">Type at least 2 letters to search the taxonomy.</p>
 {% endif %}

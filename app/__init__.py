@@ -80,6 +80,24 @@ def create_app(config=None):
         if os.path.exists(path):
             os.chmod(path, mode)
 
+    @app.template_filter("amount")
+    def _amount(value):
+        """Readable amounts for screen display: 51000000 -> 51,000,000 and
+        41014809.58966312 -> 41,014,809.59. Non-numeric text is untouched;
+        the underlying figure is never changed."""
+        if value in (None, ""):
+            return ""
+        try:
+            from decimal import Decimal, InvalidOperation
+            d = Decimal(str(value).replace(",", "").strip())
+            if not d.is_finite():
+                return value
+            if d == d.to_integral_value():
+                return f"{d:,.0f}"
+            return f"{d:,.2f}"
+        except (InvalidOperation, ValueError, TypeError):
+            return value
+
     # one read-only taxonomy connection shared across worker threads
     app.taxonomy = TaxonomyDB(app.config["TAXONOMY_DB"], check_same_thread=False)
     con = appdb.connect(app.config["APP_DB"])

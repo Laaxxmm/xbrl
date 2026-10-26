@@ -1,13 +1,18 @@
 {% extends "base.html" %}
 {% block title %}Note schedules captured{% endblock %}
 {% block body %}
-
-<div class="toolbar">
-  <a class="link" href="{{ url_for('wizard.review') }}">← Back to review</a>
-  <strong>Note schedules captured</strong>
-  <span style="flex:1"></span>
-  <a class="link" href="{{ url_for('wizard.classify') }}">Classify notes →</a>
-  <a class="link" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+<div class="page-head">
+  <p class="eyebrow">Step 4 of 6 · Note schedules</p>
+  <h1>Note schedules captured</h1>
+  <p class="lead">A read-only check of the note figures we read from your workbook.
+  Figures are shown as extracted from the <strong>Note BS / Note PL</strong> sheets
+  and are rounded to the level of rounding your filing declares (company details)
+  at generation.</p>
+  <nav class="chips" aria-label="Related pages">
+    <a class="chip" href="{{ url_for('wizard.review') }}">← Back to review</a>
+    <a class="chip" href="{{ url_for('wizard.classify') }}">Classify notes <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.generate') }}">Validate &amp; generate <span aria-hidden="true">→</span></a>
+  </nav>
 </div>
 
 <div class="card">
@@ -19,28 +24,39 @@
       <li>A row shown as <span class="badge red">unmapped</span> needs classifying on the <a class="link" href="{{ url_for('wizard.classify') }}">Classify</a> screen.</li>
     </ol>
   </details>
-  <p class="hint" style="margin:0">Figures are shown as extracted from your
-  <strong>Note BS / Note PL</strong> sheets and are rounded to the level of
-  rounding your filing declares (company details) at generation.</p>
+  <p class="hint" style="margin:0">Nothing on this page changes your filing.
+  Corrections are made in the workbook, on the Review screen, or on Classify.</p>
 </div>
 
 {% if not sections %}
-<div class="card"><p class="muted">No note schedules were found in this workbook.</p></div>
+<div class="card">
+  <div class="empty">
+    <span class="empty-icon" aria-hidden="true">≡</span>
+    <strong>No note schedules were found in this workbook.</strong>
+    <span>That's fine if your filing has no note breakdowns. If it does, check the
+    note sheets have a <em>Particulars</em> column and this year's figures.</span>
+  </div>
+</div>
 {% endif %}
 
 {% for s in sections %}
 <div class="card">
-  <h2 style="margin-top:0">{{ s.title }}</h2>
+  <div class="section-card-head">
+    <h2 style="margin:0">{{ s.title }}</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ s.rows|length }} line{{ 's' if s.rows|length != 1 }}</span>
+  </div>
   <table>
+    <caption class="sr-only">{{ s.title }} — line, figure, source cell and taxonomy member</caption>
     <thead>
-      <tr><th style="width:42%">Line</th><th class="num">Figure</th>
-          <th>Source</th><th>{{ s.member_axis|capitalize }}</th></tr>
+      <tr><th scope="col" style="width:42%">Line</th><th scope="col" class="num">Figure</th>
+          <th scope="col">Source</th><th scope="col">{{ s.member_axis|capitalize }}</th></tr>
     </thead>
     <tbody>
     {% for r in s.rows %}
       <tr>
         <td>{{ r.label }}</td>
-        <td class="num">{{ r.value }}</td>
+        <td class="num">{{ r.value | amount }}</td>
         <td><span class="src">{{ r.source }}</span></td>
         <td>
           {% if r.member %}<span class="badge green">{{ r.member }}</span>
@@ -52,5 +68,4 @@
   </table>
 </div>
 {% endfor %}
-
 {% endblock %}

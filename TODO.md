@@ -608,11 +608,11 @@ Manual / gated on you:
       case. File 3–5 real clients.
 - [x] Set ANTHROPIC_API_KEY + `pip install anthropic` to enable live LLM
       disambiguation and unskip the matcher live eval. (Live eval: Sonnet 4.6
-      87/108, greens 10/10. Live proposals in the full wizard flow still
-      unmeasured: 5 Oct attempt blocked — the Anthropic account's credit
-      balance is too low (HTTP 400 on every call). Re-run scratchpad
-      live/live_eval.py once credit is added. That run found the API failure
-      was silent; Review now flags it and the app logs the cause.)
+      87/108, greens 10/10. The 5 Oct credit blocker is resolved: the 26 Oct
+      Syeds run classified 78/85 lines with claude-sonnet-4-6; the other 7 are
+      unlabelled totals with no candidates. Confidence for that run: 5 green /
+      62 amber / 18 red — amber means the top-two candidates were close, not
+      that the AI was absent. Review now shows the green count explicitly.)
 - [ ] Then decide: Ind-AS taxonomy, multi-user auth/billing, Mac Mini/Ollama
       local matcher.
 

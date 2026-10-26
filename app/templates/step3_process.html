@@ -1,24 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Auto-process{% endblock %}
 {% block body %}
-<div class="card">
+<div class="page-head">
+  <p class="eyebrow">Step 3 of 6</p>
   <h1>Auto-process</h1>
   <p class="lead">We read the figures from your financials deterministically — to
   the rupee — then propose an MCA element for each line item. Numbers are never
   altered; every figure stays linked to its source cell.</p>
+</div>
 
+<div class="card">
   {% if error %}
-    <div class="err"><strong>Couldn't process:</strong> {{ error }}
-      <div style="margin-top:8px">
-        <a class="link" href="{{ url_for('wizard.upload') }}">← Re-upload</a> ·
-        <a class="link" href="{{ url_for('wizard.template') }}">Download the template</a>
+    <div class="callout danger" role="alert">
+      <span class="ico" aria-hidden="true">!</span>
+      <div class="body">
+        <p><strong>Couldn't process:</strong> {{ error }}</p>
+        <p style="margin-top:8px">
+          <a class="link" href="{{ url_for('wizard.upload') }}">← Re-upload</a>
+          &middot;
+          <a class="link" href="{{ url_for('wizard.template') }}">Download the template</a>
+        </p>
       </div>
     </div>
   {% endif %}
 
   {% if not has_file %}
-    <div class="err">No financials uploaded yet.
-      <a class="link" href="{{ url_for('wizard.upload') }}">Go back to upload</a>.</div>
+    <div class="callout warning" role="alert">
+      <span class="ico" aria-hidden="true">!</span>
+      <div class="body">
+        <p><strong>No financials uploaded yet.</strong>
+        <a class="link" href="{{ url_for('wizard.upload') }}">Go back to upload</a>.</p>
+      </div>
+    </div>
   {% else %}
   <details class="help" open>
     <summary>What happens when you click Process</summary>
@@ -29,30 +42,39 @@
     </ol>
   </details>
 
-  <ol style="list-style:none;padding:0;margin:0 0 18px">
-    <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
-      <span class="step-n" style="background:var(--accent);color:#fff">1</span>
-      <div><strong>Extract figures</strong>
-        <div class="hint">Balance Sheet, P&amp;L and Cash Flow line items + current/previous-year figures.</div></div>
+  <ol class="pipeline" aria-label="Processing stages">
+    <li>
+      <span class="n" aria-hidden="true">1</span>
+      <div>
+        <strong>Extract figures</strong>
+        <p class="hint">Balance Sheet, P&amp;L and Cash Flow line items plus current
+        and previous-year figures.</p>
+      </div>
     </li>
-    <li style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)">
-      <span class="step-n" style="background:var(--accent);color:#fff">2</span>
-      <div><strong>Match to taxonomy</strong>
-        <div class="hint">Propose a valid MCA element for each line item.</div></div>
+    <li>
+      <span class="n" aria-hidden="true">2</span>
+      <div>
+        <strong>Match to taxonomy</strong>
+        <p class="hint">Propose a valid MCA element for each line item.</p>
+      </div>
     </li>
-    <li style="display:flex;gap:12px;padding:10px 0">
-      <span class="step-n" style="background:var(--accent);color:#fff">3</span>
-      <div><strong>Score confidence</strong>
-        <div class="hint">Green = safe to confirm, amber = check, red = decide.</div></div>
+    <li>
+      <span class="n" aria-hidden="true">3</span>
+      <div>
+        <strong>Score confidence</strong>
+        <p class="hint">Green = safe to confirm, amber = check, red = decide.</p>
+      </div>
     </li>
   </ol>
 
   <form method="post" action="{{ url_for('wizard.process') }}"
         onsubmit="var b=this.querySelector('button');b.disabled=true;
                   b.textContent='Processing… this can take a minute';">
-    <button class="btn" type="submit">Process documents →</button>
+    <p class="actions" style="margin:0">
+      <button class="btn" type="submit">Process documents →</button>
+    </p>
   </form>
-  <p class="hint" style="margin-top:10px">Reading the wrong sheet, or figures in
+  <p class="hint" style="margin-top:12px">Reading the wrong sheet, or figures in
   lakhs/thousands?
   <a class="link" href="{{ url_for('wizard.sheets') }}">Choose sheets and scale</a>.</p>
   {% endif %}

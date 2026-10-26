@@ -1,132 +1,194 @@
 {% extends "base.html" %}
 {% block title %}Review & confirm{% endblock %}
 {% block body %}
-<style>
-  /* subtle confidence cue on the row's left edge */
-  tbody tr[data-state] td:first-child{box-shadow:inset 3px 0 0 transparent}
-  tbody tr[data-state="red"] td:first-child{box-shadow:inset 3px 0 0 var(--red)}
-  tbody tr[data-state="amber"] td:first-child{box-shadow:inset 3px 0 0 var(--amber)}
-  tbody tr[data-state="green"] td:first-child{box-shadow:inset 3px 0 0 #bfe0ca}
-  tbody tr[data-state="confirmed"] td:first-child{box-shadow:inset 3px 0 0 var(--green)}
-  .rev-el select{margin:0}
-  .rev-el details{margin-top:6px}
-  .rev-el summary{font-size:12px}
-</style>
+{% set ns = namespace(red=0, amber=0, green=0, not_filed=0, lines=0) %}
+{% for title, scode, rows in sections %}
+  {% set ns.lines = ns.lines + rows|length %}
+  {% for r in rows %}
+    {% if not r.confirmed_element %}
+      {% if r.excluded %}
+        {% set ns.not_filed = ns.not_filed + 1 %}
+      {% elif r.confidence == 'red' %}
+        {% set ns.red = ns.red + 1 %}
+      {% elif r.confidence == 'amber' %}
+        {% set ns.amber = ns.amber + 1 %}
+      {% else %}
+        {% set ns.green = ns.green + 1 %}
+      {% endif %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+{% set open_count = total - confirmed - ns.not_filed %}
+{% set pct = (confirmed / total * 100)|round(0, 'floor') if total else 0 %}
 
-<div class="toolbar">
-  <a class="link" href="{{ url_for('wizard.upload') }}">← Back</a>
-  <strong>Review &amp; confirm</strong>
-  {% if reused %}<span class="badge green" title="Mappings carried from this client's last filing">↻ {{ reused }} reused</span>{% endif %}
-  <span style="flex:1"></span>
-  <a class="link" href="{{ url_for('wizard.notes') }}">Notes captured →</a>
-  <a class="link" href="{{ url_for('wizard.classify') }}">Classify notes →</a>
-  <a class="link" href="{{ url_for('wizard.disclosures') }}">Disclosures →</a>
-  <a class="link" href="{{ url_for('wizard.generate') }}">Generate →</a>
+<div class="page-head">
+  <p class="eyebrow">Step 4 of 6</p>
+  <h1>Review &amp; confirm</h1>
+  <p class="lead">Check the MCA element proposed for every line item, then confirm it.
+  Confirmed lines become the facts in the XBRL instance; nothing is guessed or
+  filed without your decision.</p>
+  <nav class="chips" aria-label="Related pages">
+    {% if reused %}<span class="badge green" title="Mappings carried from this client's last filing">↻ {{ reused }} reused</span>{% endif %}
+    <a class="chip" href="{{ url_for('wizard.notes') }}">Notes captured <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.classify') }}">Classify note schedules <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.disclosures') }}">Disclosures <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.generate') }}">Validate &amp; generate <span aria-hidden="true">→</span></a>
+  </nav>
 </div>
 
 {% if tieout %}
   {% if tieout.complete %}
-  <div class="card" style="border-left:4px solid var(--green)">
-    <strong>✓ Extraction check passed.</strong>
-    Every non-zero figure in every amount column of
-    {% for s in tieout.sheets %}{{ s.sheet }} ({{ s.scanned_cols|join(', ') }}){% if not loop.last %}, {% endif %}{% endfor %}
-    was captured — nothing missed inside the statements.
-    {% for s in tieout.sheets %}{% for ic in s.ignored_year_cols %}
-      <span class="hint">Column {{ ic.col }} on {{ s.sheet }} ({{ ic.year }}) is an
-      older-year comparative and is not filed.</span>
-    {% endfor %}{% endfor %}
+  <div class="callout success" role="status">
+    <span class="ico" aria-hidden="true">✓</span>
+    <div class="body">
+      <p><strong>✓ Extraction check passed.</strong>
+      Every non-zero figure in every amount column of
+      {% for s in tieout.sheets %}{{ s.sheet }} ({{ s.scanned_cols|join(', ') }}){% if not loop.last %}, {% endif %}{% endfor %}
+      was captured — nothing missed inside the statements.</p>
+      {% for s in tieout.sheets %}{% for ic in s.ignored_year_cols %}
+        <p class="hint">Column {{ ic.col }} on {{ s.sheet }} ({{ ic.year }}) is an
+        older-year comparative and is not filed.</p>
+      {% endfor %}{% endfor %}
+    </div>
   </div>
   {% else %}
-  <div class="card" style="border-left:4px solid var(--red)">
-    <strong>⚠ Extraction check found figures we did NOT capture.</strong>
-    Generation stays blocked until this is resolved — fix the layout (or use the
-    template) and upload the workbook again:
-    <ul style="margin:6px 0 0">
-    {% for s in tieout.sheets %}{% if s.uncached %}
-      <li><span class="src">{{ s.sheet }}</span>: {{ s.uncached|length }} formula cells have no
-        saved result (e.g. {{ s.uncached[:3]|join(', ') }}) — open the workbook in Excel and Save.</li>
-    {% endif %}{% for m in s.missed %}
-      <li><span class="src">{{ s.sheet }}!{{ m.cell }}</span> holds {{ m.value }}</li>
-    {% endfor %}{% endfor %}
-    </ul>
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <p><strong>⚠ Extraction check found figures we did NOT capture.</strong>
+      Generation stays blocked until this is resolved — fix the layout (or use the
+      template) and upload the workbook again:</p>
+      <ul class="check-list">
+      {% for s in tieout.sheets %}{% if s.uncached %}
+        <li><span class="src">{{ s.sheet }}</span>: {{ s.uncached|length }} formula cells have no
+          saved result (e.g. {{ s.uncached[:3]|join(', ') }}) — open the workbook in Excel and Save.</li>
+      {% endif %}{% for m in s.missed %}
+        <li><span class="src">{{ s.sheet }}!{{ m.cell }}</span> holds {{ m.value }}</li>
+      {% endfor %}{% endfor %}
+      </ul>
+    </div>
   </div>
   {% endif %}
+
   {% set extras = [] %}{% for s in tieout.sheets %}{% for x in s.extra_cols or [] %}{% set _ = extras.append((s.sheet, x)) %}{% endfor %}{% endfor %}
   {% if extras %}
-  <div class="card" style="border-left:4px solid var(--amber)">
-    <strong>Check: figures to the right of the statement columns were not read.</strong>
-    <ul style="margin:6px 0 0">
-    {% for sheet, x in extras %}
-      <li><span class="src">{{ sheet }}</span> column {{ x.col }} ({{ x.count }} figure{{ 's' if x.count != 1 }})
-        — {% if x.kind == 'difference' %}a current − previous year working column; not filed.
-        {% else %}no heading. Make sure it isn't part of the statement.{% endif %}</li>
-    {% endfor %}
-    </ul>
+  <div class="callout warning" role="status">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <p><strong>Check: figures to the right of the statement columns were not read.</strong></p>
+      <ul class="check-list">
+      {% for sheet, x in extras %}
+        <li><span class="src">{{ sheet }}</span> column {{ x.col }} ({{ x.count }} figure{{ 's' if x.count != 1 }})
+          — {% if x.kind == 'difference' %}a current − previous year working column; not filed.
+          {% else %}no heading. Make sure it isn't part of the statement.{% endif %}</li>
+      {% endfor %}
+      </ul>
+    </div>
   </div>
   {% endif %}
+
   {% set chosen = tieout.missing_sections | select('in', absent or []) | list %}
   {% for s in chosen %}
-  <div class="card hint">{{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}:
-    you marked it not present in this workbook, so it is not filed.
-    <a class="link" href="{{ url_for('wizard.sheets') }}">Change</a></div>
+  <div class="callout plain">
+    <span class="ico" aria-hidden="true">i</span>
+    <div class="body">{{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}:
+      you marked it not present in this workbook, so it is not filed.
+      <a class="link" href="{{ url_for('wizard.sheets') }}">Change</a></div>
+  </div>
   {% endfor %}
+
   {% set undetected = tieout.missing_sections | reject('in', absent or []) | list %}
   {% if undetected %}
-  <div class="card" style="border-left:4px solid var(--amber)">
-    <strong>⚠ Statement not detected:</strong>
-    {% for s in undetected %}
-      {{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}{% if not loop.last %}, {% endif %}
-    {% endfor %} — the workbook sheet may use a layout we can't read yet
-    (no <em>Particulars</em> header). Its figures are NOT in this review.
-    Reformat that sheet like the others or use the
-    <a class="link" href="{{ url_for('wizard.template') }}">template</a>, then re-process.
+  <div class="callout warning" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <p><strong>⚠ Statement not detected:</strong>
+      {% for s in undetected %}
+        {{ {'BS':'Balance Sheet','PL':'Profit & Loss','CFS':'Cash Flow Statement'}[s] }}{% if not loop.last %}, {% endif %}
+      {% endfor %} — the workbook sheet may use a layout we can't read yet
+      (no <em>Particulars</em> header). Its figures are NOT in this review.
+      Reformat that sheet like the others or use the
+      <a class="link" href="{{ url_for('wizard.template') }}">template</a>, then re-process.</p>
+    </div>
   </div>
   {% endif %}
 {% endif %}
 
 {% if applied_scales %}
-<div class="card" style="border-left:4px solid var(--green)">
-  <strong>✓ Figures converted to absolute rupees:</strong>
-  {% for title, factor in applied_scales %}{{ title }} ×{{ '%i'|format(factor) }}{% if not loop.last %}, {% endif %}{% endfor %}.
-  The figures below — and the filing — are in full rupees; your workbook is unchanged.
-  <a class="link" href="{{ url_for('wizard.sheets') }}">Change sheets or scale</a>
+<div class="callout success" role="status">
+  <span class="ico" aria-hidden="true">✓</span>
+  <div class="body">
+    <p><strong>✓ Figures converted to absolute rupees:</strong>
+    {% for title, factor in applied_scales %}{{ title }} ×{{ '%i'|format(factor) }}{% if not loop.last %}, {% endif %}{% endfor %}.
+    The figures below — and the filing — are in full rupees; your workbook is unchanged.
+    <a class="link" href="{{ url_for('wizard.sheets') }}">Change sheets or scale</a></p>
+  </div>
 </div>
 {% elif scale_hint %}
-<div class="card" style="border-left:4px solid var(--amber)">
-  <strong>⚠ Check your figures' scale.</strong>
-  Your workbook header says <em>“{{ scale_hint.phrase }}”</em>. XBRL is filed in
-  <strong>absolute rupees</strong>. Make sure the figures below are already in
-  full rupees — if they are actually in {{ '%i'|format(scale_hint.factor) }}s,
-  the filing would be off by that multiple. The values are filed exactly as shown.
-  <a class="link" href="{{ url_for('wizard.sheets') }}">Check the scale on the sheet step →</a>
+<div class="callout warning" role="alert">
+  <span class="ico" aria-hidden="true">!</span>
+  <div class="body">
+    <p><strong>⚠ Check your figures' scale.</strong>
+    Your workbook header says <em>“{{ scale_hint.phrase }}”</em>. XBRL is filed in
+    <strong>absolute rupees</strong>. Make sure the figures below are already in
+    full rupees — if they are actually in {{ '%i'|format(scale_hint.factor) }}s,
+    the filing would be off by that multiple. The values are filed exactly as shown.
+    <a class="link" href="{{ url_for('wizard.sheets') }}">Check the scale on the sheet step →</a></p>
+  </div>
 </div>
 {% endif %}
 
-<div class="card">
-  <details class="help" open>
-    <summary>What to do here</summary>
-    <ol>
-      <li>For each line, check the <strong>MCA element</strong> on the right — change it if it's wrong, then <strong>Confirm</strong>.</li>
-      <li>Green rows passed every automatic check (and, without the AI key, only rows last year's filing agrees with turn green) — still glance at them, then use <strong>Confirm all green</strong> to accept them for a whole statement at once. Amber and red rows need your decision row by row.</li>
-      <li>Focus on <span class="badge red">Red</span> (decide) and <span class="badge amber">Amber</span> (check) rows — the filter below helps.</li>
-    </ol>
-  </details>
+<div class="card review-summary">
+  <div class="section-card-head">
+    <h2 style="margin:0">Review progress</h2>
+    <span class="spacer"></span>
+    <span class="meta"><strong>{{ confirmed }}</strong> of <strong>{{ total }}</strong> lines confirmed</span>
+  </div>
 
-  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-    <div style="flex:1;min-width:220px">
-      {% set pct = (confirmed / total * 100)|round(0, 'floor') if total else 0 %}
-      <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:2px">
-        <strong>{{ confirmed }} of {{ total }} confirmed</strong>
-        <span class="muted">{{ pct|int }}%</span>
-      </div>
-      <div class="progress" role="progressbar" aria-valuenow="{{ confirmed }}"
-           aria-valuemin="0" aria-valuemax="{{ total }}">
-        <div class="progress-bar" style="width:{{ pct }}%"></div>
-      </div>
+  <div class="review-progress" style="margin-top:14px">
+    <div class="progress-meta">
+      <span><strong>{{ pct|int }}% confirmed</strong></span>
+      <span class="muted">{{ open_count }} still to resolve</span>
     </div>
-    <div>
-      <label for="rowfilter" style="margin:0 0 4px;font-size:12px">Show</label>
-      <select id="rowfilter" onchange="filterRows(this.value)" style="min-width:190px">
+    <div class="progress" role="progressbar" aria-valuenow="{{ confirmed }}"
+         aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuetext="{{ confirmed }} of {{ total }} lines confirmed">
+      <div class="progress-bar" style="width:{{ pct }}%"></div>
+    </div>
+  </div>
+
+  <div class="stats" aria-label="Line item status">
+    <div class="stat green">
+      <div class="k">Ready to confirm</div>
+      <div class="v">{{ ns.green }} <small>green</small></div>
+    </div>
+    <div class="stat red">
+      <div class="k">Needs decision</div>
+      <div class="v">{{ ns.red }}</div>
+    </div>
+    <div class="stat amber">
+      <div class="k">To check</div>
+      <div class="v">{{ ns.amber }}</div>
+    </div>
+    <div class="stat">
+      <div class="k">Not filed</div>
+      <div class="v">{{ ns.not_filed }}</div>
+    </div>
+    <div class="stat primary">
+      <div class="k">Confirmed</div>
+      <div class="v">{{ confirmed }} <small>of {{ total }}</small></div>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="fld">
+      <label for="rowsearch">Find a line item</label>
+      <input id="rowsearch" type="search" autocomplete="off"
+             placeholder="Type a line item or element…"
+             aria-describedby="rowsearch-hint">
+    </div>
+    <div class="fld">
+      <label for="rowfilter">Show</label>
+      <select id="rowfilter" onchange="window.filterRows &amp;&amp; filterRows(this.value)">
         <option value="all">All rows</option>
         <option value="red">Needs decision (red)</option>
         <option value="amber">Check (amber)</option>
@@ -135,7 +197,29 @@
         <option value="excluded">Not filed</option>
       </select>
     </div>
+    <p class="filter-status" id="rowsearch-hint">
+      <span class="count" data-filter-count>{{ total }} of {{ total }} rows</span>
+      <span aria-hidden="true">·</span>
+      <span>filters apply to every statement below</span>
+    </p>
   </div>
+
+  <div class="legend-row" aria-label="Status key">
+    <span class="item"><span class="dot red" aria-hidden="true"></span>Red — decide</span>
+    <span class="item"><span class="dot amber" aria-hidden="true"></span>Amber — check</span>
+    <span class="item"><span class="dot green" aria-hidden="true"></span>Green — safe to confirm</span>
+    <span class="item"><span class="dot slate" aria-hidden="true"></span>Not filed</span>
+  </div>
+
+  <details class="help" style="margin:16px 0 0">
+    <summary>What to do here</summary>
+    <ol>
+      <li>For each line, check the <strong>MCA element</strong> on the right — change it if it's wrong, then <strong>Confirm</strong>.</li>
+      <li>Green rows passed every automatic check (and, without the AI key, only rows last year's filing agrees with turn green) — still glance at them, then use <strong>Confirm all green</strong> to accept them for a whole statement at once. Amber and red rows need your decision row by row.</li>
+      <li>Focus on <span class="badge red">Red</span> (decide) and <span class="badge amber">Amber</span> (check) rows — the filter above helps.</li>
+      <li><strong>Amber is the normal state, not an error.</strong> The tool withholds auto-confirm whenever two taxonomy elements score close together, even when the AI's first choice is right — most amber rows only need a quick glance.</li>
+    </ol>
+  </details>
 
   <p class="hint" style="margin-top:12px">
   Left is the line item as it reads in your accounts, with its source cell.
@@ -144,22 +228,29 @@
   so proposals are the closest search result and most rows show as amber. With the
   key set, similar items are auto-resolved to green and you confirm far fewer.{% endif %}
   </p>
-  {% if ai_down %}<p class="hint" role="alert" style="color:var(--red)"><strong>The AI matcher
+  {% if ai_down %}
+  <p class="hint" role="alert" style="color:var(--danger)"><strong>The AI matcher
   couldn't be reached</strong> for {{ ai_down }} line{{ 's' if ai_down != 1 }}: the API call failed
   (check the Anthropic account's credit balance, the API key, or the network). Those proposals
   are search results only — amber at best — so check each one. Once it's fixed, process the
-  workbook again to get AI proposals.</p>{% endif %}
+  workbook again to get AI proposals.</p>
+  {% endif %}
 </div>
 
 {% if derived %}
-<div class="card" id="derived" style="border-left:4px solid var(--accent)">
-  <h2 style="margin:0 0 4px">Totals the workbook doesn't print</h2>
-  <p class="hint" style="margin:0 0 10px">MCA requires these totals, but your workbook
+<div class="card" id="derived">
+  <div class="section-card-head">
+    <h2>Totals the workbook doesn't print</h2>
+    <span class="badge info">Required totals</span>
+  </div>
+  <p class="hint" style="margin:8px 0 10px">MCA requires these totals, but your workbook
     has no line for them. They are computed from the lines you confirmed, using the
     taxonomy's own sums — check the parts, then confirm.</p>
   <table>
-    <thead><tr><th>Total</th><th class="num">Current yr</th><th class="num">Prev yr</th>
-      <th>Made up of (current year)</th><th>Status</th></tr></thead>
+    <caption class="sr-only">Required totals computed from confirmed lines</caption>
+    <thead><tr><th scope="col">Total</th><th scope="col" class="num">Current yr</th>
+      <th scope="col" class="num">Prev yr</th>
+      <th scope="col">Made up of (current year)</th><th scope="col">Status</th></tr></thead>
     <tbody>
     {% for d in derived %}
       {% set cy = d['values'].get('I_CY', d['values'].get('D_CY')) %}
@@ -167,20 +258,20 @@
       {% set parts = d['parts'].get('I_CY', d['parts'].get('D_CY', [])) %}
       <tr>
         <td><strong>{{ d.label }}</strong><div class="src">{{ d.element }}</div></td>
-        <td class="num">{{ '{:,}'.format(cy) if cy is not none else '' }}</td>
-        <td class="num">{{ '{:,}'.format(py) if py is not none else '' }}</td>
-        <td class="hint">{% for c, v in parts %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %} + {% endif %}{% endfor %}
+        <td class="num">{{ cy|amount }}</td>
+        <td class="num">{{ py|amount }}</td>
+        <td class="hint">{% for c, v in parts %}{{ c }} {{ v|amount }}{% if not loop.last %} + {% endif %}{% endfor %}
           {% set subs = d['subtotals'].get('I_CY', d['subtotals'].get('D_CY', [])) %}
-          {% if subs %}<div>Also filed (sub-totals it rests on): {% for c, v in subs %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+          {% if subs %}<div>Also filed (sub-totals it rests on): {% for c, v in subs %}{{ c }} {{ v|amount }}{% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
           {% set pparts = d['parts'].get('I_PY', d['parts'].get('D_PY', [])) %}
-          {% if pparts %}<div>Previous year: {% for c, v in pparts %}{{ c }} {{ '{:,}'.format(v) }}{% if not loop.last %} + {% endif %}{% endfor %}</div>{% endif %}</td>
+          {% if pparts %}<div>Previous year: {% for c, v in pparts %}{{ c }} {{ v|amount }}{% if not loop.last %} + {% endif %}{% endfor %}</div>{% endif %}</td>
         <td>
           {% if d.confirmed %}<span class="badge green">✓ filed as derived</span>
           {% else %}
           {% if d.changed %}<div class="badge amber" style="margin-bottom:4px">changed since you confirmed it</div>{% endif %}
           <form method="post" action="{{ url_for('wizard.confirm_derived') }}" style="margin:0">
             <input type="hidden" name="element" value="{{ d.element }}">
-            <button class="btn secondary" type="submit">Confirm total</button>
+            <button class="btn secondary small" type="submit">Confirm total</button>
           </form>
           {% endif %}
         </td>
@@ -192,24 +283,29 @@
 {% endif %}
 
 {% for title, scode, rows in sections %}
-<div class="card">
-  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-    <h2 style="margin:0">{{ title }}</h2>
-    {% set greens = rows | selectattr('confidence', 'equalto', 'green') | rejectattr('confirmed_element') | list %}
+{% set greens = rows | selectattr('confidence', 'equalto', 'green') | rejectattr('confirmed_element') | list %}
+<div class="card" id="section-{{ scode }}">
+  <div class="section-card-head">
+    <h2>{{ title }}</h2>
+    <span class="badge neutral">{{ rows|length }} line{{ 's' if rows|length != 1 }}</span>
+    {% if greens %}<span class="badge green">{{ greens|length }} green</span>{% endif %}
+    <span class="spacer"></span>
     <form method="post" action="{{ url_for('wizard.confirm_section') }}" style="margin:0">
       <input type="hidden" name="section" value="{{ scode }}">
-      <button class="btn secondary" type="submit" {% if not greens %}disabled{% endif %}
+      <button class="btn secondary small" type="submit" {% if not greens %}disabled{% endif %}
               title="Confirm every green proposal in this statement; amber and red rows need your decision one by one">
         Confirm all green ({{ greens | length }})</button>
     </form>
   </div>
   <table>
+    <caption class="sr-only">{{ title }} line items, proposed MCA element and status</caption>
     <thead>
     <tr>
-      <th style="width:34%">Line item</th>
-      <th class="num">Current yr</th><th class="num">Prev yr</th>
-      <th style="width:32%">MCA element</th>
-      <th>Status</th>
+      <th scope="col" style="width:34%">Line item</th>
+      <th scope="col" class="num">Current yr</th>
+      <th scope="col" class="num">Prev yr</th>
+      <th scope="col" style="width:32%">MCA element</th>
+      <th scope="col">Status</th>
     </tr>
     </thead>
     <tbody>
@@ -218,12 +314,13 @@
     {% set state = 'confirmed' if r.confirmed_element else ('excluded' if r.excluded else r.confidence) %}
     <tr class="{{ 'unlabelled' if r.is_unlabelled }}" data-state="{{ state }}">
       <td>
-        {{ r.label }}{% if r.from_memory %} <span class="badge green" title="Carried from this client's last filing">↻ reused</span>{% endif %}
+        <span class="row-line">{{ r.label }}</span>
+        {% if r.from_memory %} <span class="badge green" title="Carried from this client's last filing">↻ reused</span>{% endif %}
         <div class="src">{{ r.source }}{% if r.note_ref %} · note {{ r.note_ref }}{% endif %}</div>
         {% if r.hint %}<div class="hint">{{ r.hint }}</div>{% endif %}
       </td>
-      <td class="num">{{ r.cy_value or '' }}</td>
-      <td class="num">{{ r.py_value or '' }}</td>
+      <td class="num">{{ r.cy_value|amount }}</td>
+      <td class="num">{{ r.py_value|amount }}</td>
       <td class="rev-el">
         {% if r.candidates %}
         <form hx-post="{{ url_for('wizard.confirm') }}" hx-target="#{{ rid }}"
@@ -238,14 +335,15 @@
               </option>
             {% endfor %}
           </select>
-          <button class="btn" type="submit" style="margin-top:6px">Confirm</button>
+          <button class="btn small" type="submit">Confirm</button>
         </form>
         {% endif %}
-        <details {% if not r.candidates %}open{% endif %}>
-          <summary class="link">
+        <details class="inline">
+          <summary>
             {% if r.candidates %}Not right? Search all elements{% else %}Search for the right element{% endif %}
           </summary>
-          <input type="search" placeholder="e.g. trade payables"
+          <label class="sr-only" for="q-{{ rid }}">Search all MCA elements for {{ r.label }}</label>
+          <input id="q-{{ rid }}" type="search" placeholder="e.g. trade payables"
                  hx-get="{{ url_for('wizard.search') }}"
                  hx-trigger="keyup changed delay:400ms, search"
                  hx-target="#sr-{{ rid }}" hx-swap="innerHTML"
@@ -254,26 +352,26 @@
           <input type="hidden" name="label" value="{{ r.label }}">
           <input type="hidden" name="rid" value="{{ rid }}">
           <input type="hidden" name="confidence" value="{{ r.confidence }}">
-          <div id="sr-{{ rid }}"></div>
+          <div id="sr-{{ rid }}" aria-live="polite"></div>
         </details>
-        <details>
-          <summary class="link">Don't file this line</summary>
+        <details class="inline">
+          <summary>Don't file this line</summary>
           <form hx-post="{{ url_for('wizard.exclude') }}" hx-target="#{{ rid }}" hx-swap="innerHTML">
             <input type="hidden" name="label" value="{{ r.label }}">
             <input type="hidden" name="section" value="{{ scode }}">
             <input name="reason" maxlength="200" placeholder="Why? e.g. working total, duplicate of row above"
                    aria-label="Reason this line is not filed" style="margin-top:4px">
-            <button class="btn secondary" type="submit" style="margin-top:6px">Mark as not filed</button>
+            <button class="btn secondary small" type="submit" style="margin-top:6px">Mark as not filed</button>
           </form>
         </details>
       </td>
       <td>
         <span class="badge {{ r.confidence }}">{{ r.confidence|capitalize }}</span>
-        <div id="{{ rid }}" style="margin-top:6px">
+        <div id="{{ rid }}" style="margin-top:6px" aria-live="polite">
           {% if r.confirmed_element %}
             <span class="badge green">✓ {{ r.confirmed_element }}</span>
           {% elif r.excluded %}
-            <span class="badge" style="background:#eef1f5;color:var(--muted)">⊘ Not filed</span>
+            <span class="badge neutral">⊘ Not filed</span>
           {% endif %}
         </div>
       </td>
@@ -281,22 +379,15 @@
     {% endfor %}
     </tbody>
   </table>
+  <p class="no-rows" hidden>No line items in {{ title }} match the current filter.</p>
 </div>
 {% endfor %}
 
-<div class="card actions">
-  <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
-  <a class="btn secondary" href="{{ url_for('wizard.classify') }}">Classify note schedules →</a>
-  <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+<div class="card">
+  <p class="actions" style="margin:0">
+    <a class="btn secondary" href="{{ url_for('wizard.upload') }}">← Back to documents</a>
+    <a class="btn secondary" href="{{ url_for('wizard.classify') }}">Classify note schedules →</a>
+    <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+  </p>
 </div>
-
-<script>
-  function filterRows(v){
-    document.querySelectorAll('tr[data-state]').forEach(function(tr){
-      var st = tr.dataset.state,
-          open = st !== 'confirmed' && st !== 'excluded';
-      tr.style.display = (v === 'all' || st === v || (v === 'open' && open)) ? '' : 'none';
-    });
-  }
-</script>
 {% endblock %}

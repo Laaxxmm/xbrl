@@ -1,34 +1,53 @@
 {% extends "base.html" %}
 {% block title %}Final gate{% endblock %}
 {% block body %}
-<div class="card">
+<div class="page-head">
+  <p class="eyebrow">Step 6 of 6</p>
   <h1>Final steps — MCA Validation Tool V5.1</h1>
-  {% if signoff %}<p class="hint">Signed off by <strong>{{ signoff.reviewer }}</strong> ·
-    {{ signoff.timestamp[:16] }} UTC · <span class="src">{{ signoff.sha256[:16] }}…</span></p>{% endif %}
   <p class="lead">The generated XML is ready. These last steps run on the MCA
   portal and the Windows validation tool, so they can't be automated here — work
   through them in order.</p>
+  {% if signoff %}
+  <p class="kv" style="margin-top:10px">
+    <span><b>Signed off by</b> {{ signoff.reviewer }}</span>
+    <span><b>Time</b> {{ signoff.timestamp[:16] }} UTC</span>
+    <span><b>File</b> <span class="src">{{ signoff.sha256[:16] }}…</span></span>
+  </p>
+  {% endif %}
+</div>
 
-  <ol style="list-style:none;padding:0;margin:16px 0 0;counter-reset:fin">
+<div class="card">
+  <div class="callout warning" role="status">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <strong>V5.1 is a Windows-only tool.</strong> Run it on the machine you will
+      use to submit AOC-4, then come back here only if it reports an error.
+    </div>
+  </div>
+
+  <ol class="timeline" aria-label="Final filing steps">
     {% set steps = [
-      ('Download the XML', 'Save the generated instance from the previous step to your Windows machine.'),
-      ('Run the MCA XBRL Validation Tool V5.1', 'Open the tool, load the XML and run validation. This is mandatory on every filing.'),
-      ('Fix any errors it reports', 'Come back here, correct the mapping on the Review screen (or the figure in your workbook), regenerate, and re-validate. Every V5.1 error becomes a permanent check here so it can never recur silently.'),
-      ('Attach the clean XML to AOC-4', 'On a clean pass, attach the validated XML to the AOC-4 e-form.'),
-      ('Get the CS / DSC signature', 'Have the Company Secretary sign the form with the digital signature (DSC).'),
-      ('Upload on the MCA portal', 'Submit the signed AOC-4 on the MCA portal to complete the filing.')
+      ('Download the XML', 'Save the generated instance from the previous step to your Windows machine.', false),
+      ('Run the MCA XBRL Validation Tool V5.1', 'Open the tool, load the XML and run validation. This is mandatory on every filing.', true),
+      ('Fix any errors it reports', 'Come back here, correct the mapping on the Review screen (or the figure in your workbook), regenerate, and re-validate. Every V5.1 error becomes a permanent check here so it can never recur silently.', false),
+      ('Attach the clean XML to AOC-4', 'On a clean pass, attach the validated XML to the AOC-4 e-form.', false),
+      ('Get the CS / DSC signature', 'Have the Company Secretary sign the form with the digital signature (DSC).', false),
+      ('Upload on the MCA portal', 'Submit the signed AOC-4 on the MCA portal to complete the filing.', false)
     ] %}
-    {% for title, desc in steps %}
-    <li style="display:flex;gap:14px;padding:12px 0;{% if not loop.last %}border-bottom:1px solid var(--line){% endif %}">
-      <span class="step-n" style="flex:none;background:var(--accent);color:#fff">{{ loop.index }}</span>
-      <div><strong>{{ title }}</strong><div class="hint" style="font-size:13px;margin-top:2px">{{ desc }}</div></div>
+    {% for title, desc, must in steps %}
+    <li>
+      <span class="n" aria-hidden="true">{{ loop.index }}</span>
+      <div>
+        <strong>{{ title }}{% if must %} <span class="must">— required</span>{% endif %}</strong>
+        <p class="hint">{{ desc }}</p>
+      </div>
     </li>
     {% endfor %}
   </ol>
 
-  <div class="actions" style="margin-top:18px">
+  <p class="actions" style="margin-top:18px">
     <a class="btn" href="{{ url_for('wizard.download') }}">Download XML again</a>
     <a class="btn secondary" href="{{ url_for('wizard.review') }}">← Back to review</a>
-  </div>
+  </p>
 </div>
 {% endblock %}

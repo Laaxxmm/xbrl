@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Classify note schedules{% endblock %}
 {% block body %}
-
-<div class="toolbar">
-  <a class="link" href="{{ url_for('wizard.review') }}">← Back to review</a>
-  <strong>Classify note schedules</strong>
-  <span style="flex:1"></span>
-  <a class="link" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+<div class="page-head">
+  <p class="eyebrow">Step 4 of 6 · Note schedules</p>
+  <h1>Classify note schedules</h1>
+  <p class="lead">These notes break a figure down by classification. The figures
+  are read from your workbook; you confirm the classification per line.</p>
+  <nav class="chips" aria-label="Related pages">
+    <a class="chip" href="{{ url_for('wizard.review') }}">← Back to review</a>
+    <a class="chip" href="{{ url_for('wizard.notes') }}">Notes captured</a>
+    <a class="chip" href="{{ url_for('wizard.generate') }}">Validate &amp; generate <span aria-hidden="true">→</span></a>
+  </nav>
 </div>
 
 <div class="card">
@@ -18,33 +22,41 @@
       <li>We pre-select the most likely option — change it only where it's wrong.</li>
     </ol>
   </details>
-  <p class="hint" style="margin:0">These notes break a figure down by classification.
-  The figures are read from your workbook; you confirm the classification per line.</p>
+  <p class="hint" style="margin:0">A tick appears next to a line once its
+  classification is saved. Unconfirmed lines still appear in the filing's note
+  schedule only when a class is known.</p>
 </div>
 
 {% for note in notes %}
 <div class="card">
-  <h2 style="margin-top:0">{{ note.title }}</h2>
+  <div class="section-card-head">
+    <h2 style="margin:0">{{ note.title }}</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ note.rows|length }} line{{ 's' if note.rows|length != 1 }}</span>
+  </div>
   {% if not note.rows %}
-    <p class="muted">No lines found for this note.</p>
+    <div class="empty" style="padding:24px 12px">
+      <span class="empty-icon" aria-hidden="true">≡</span>
+      <strong>No lines found for this note.</strong>
+      <span>Check that the note sheet has a <em>Particulars</em> column and this year's figures.</span>
+    </div>
   {% endif %}
   {% for r in note.rows %}
   {% set rid = "cl-" ~ note.id ~ "-" ~ loop.index %}
-  <div style="border-bottom:1px solid var(--line);padding:12px 0">
-    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+  <div class="classify-row">
+    <div class="row-head">
       <strong>{{ r.label }}</strong>
       <span class="num">{{ r.value }}</span>
-      <span class="src">· {{ r.source }} · maps to {{ r.element }}</span>
+      <span class="src">{{ r.source }} · maps to {{ r.element }}</span>
     </div>
     <form hx-post="{{ url_for('wizard.classify_confirm') }}" hx-target="#{{ rid }}"
-          hx-swap="innerHTML"
-          style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px">
+          hx-swap="innerHTML" class="classify-form">
       <input type="hidden" name="label" value="{{ r.label }}">
       <input type="hidden" name="element" value="{{ r.element }}">
       {% for ax in r.axes %}
-      <div>
-        <label style="font-size:12px;margin:0 0 4px" for="{{ rid }}-{{ loop.index }}">{{ ax.label }}</label>
-        <select id="{{ rid }}-{{ loop.index }}" name="member__{{ ax.qname }}" style="min-width:210px">
+      <div class="fld">
+        <label for="{{ rid }}-{{ loop.index }}">{{ ax.label }}</label>
+        <select id="{{ rid }}-{{ loop.index }}" name="member__{{ ax.qname }}">
           {% for o in ax.options %}
             <option value="{{ o.member }}" {% if o.member == ax.selected %}selected{% endif %}>
               {{ o.label }}</option>
@@ -53,7 +65,7 @@
       </div>
       {% endfor %}
       <button class="btn" type="submit">Confirm</button>
-      <span id="{{ rid }}">
+      <span id="{{ rid }}" class="result" aria-live="polite">
         {% if r.confirmed %}<span class="badge green">✓ classified</span>{% endif %}
       </span>
     </form>
@@ -62,8 +74,10 @@
 </div>
 {% endfor %}
 
-<div class="card actions">
-  <a class="btn secondary" href="{{ url_for('wizard.review') }}">← Back to review</a>
-  <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+<div class="card">
+  <p class="actions" style="margin:0">
+    <a class="btn secondary" href="{{ url_for('wizard.review') }}">← Back to review</a>
+    <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+  </p>
 </div>
 {% endblock %}

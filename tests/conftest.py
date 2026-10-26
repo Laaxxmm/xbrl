@@ -8,6 +8,13 @@ import pytest
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO_ROOT)
 
+# Tests must be deterministic and must never spend money on the live model.
+# create_app() loads .env, which may contain a real ANTHROPIC_API_KEY; blank it
+# before that happens (load_dotenv never overrides an existing value). Set
+# XBRL_LIVE_TESTS=1 to opt in to the live classifier evaluation.
+if not os.environ.get("XBRL_LIVE_TESTS"):
+    os.environ["ANTHROPIC_API_KEY"] = ""
+
 DB_PATH = os.path.join(REPO_ROOT, "data", "taxonomy.db")
 TAXONOMY_DIR = os.path.join(REPO_ROOT, "taxonomy")
 

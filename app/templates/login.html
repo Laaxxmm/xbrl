@@ -1,18 +1,31 @@
 {% extends "base.html" %}
 {% block title %}Sign in{% endblock %}
 {% block body %}
-<div class="card" style="max-width:460px;margin:60px auto">
-  <h1>Sign in</h1>
-  <p class="lead">This filing tool is protected by a shared access password.</p>
-  {% if error %}<div class="err" role="alert">{{ error }}</div>{% endif %}
-  <form method="post" action="{{ url_for('wizard.login') }}">
-    <input type="hidden" name="next" value="{{ next }}">
-    <label for="password">Access password</label>
-    <input id="password" name="password" type="password" required
-           autocomplete="current-password" autofocus>
-    <p class="actions" style="margin-top:14px">
-      <button class="btn" type="submit">Continue →</button>
-    </p>
-  </form>
+<div class="auth-shell">
+  <div class="auth-card">
+    <div class="page-head" style="margin-bottom:18px">
+      <p class="eyebrow">Protected workspace</p>
+      <h1>Sign in</h1>
+      <p class="lead">This filing tool is protected by a shared access password.
+      Ask the filing team if you don't have it.</p>
+    </div>
+    {% if error %}<div class="callout danger" role="alert">
+      <span class="ico" aria-hidden="true">!</span>
+      <div class="body">{{ error }}</div>
+    </div>{% endif %}
+    <form method="post" action="{{ url_for('wizard.login') }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <label for="password">Access password</label>
+      <input id="password" name="password" type="password" required
+             autocomplete="current-password" autofocus>
+      <p class="hint">
+        <button class="btn ghost small" type="button"
+                data-password-toggle="password" aria-pressed="false">Show</button>
+      </p>
+      <p class="actions">
+        <button class="btn block" type="submit">Continue →</button>
+      </p>
+    </form>
+  </div>
 </div>
 {% endblock %}
