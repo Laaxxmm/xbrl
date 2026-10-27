@@ -27,6 +27,10 @@ _YEAR = re.compile(r"(?:19|20)\d{2}")
 _PAR = re.compile(r"(?:face value|par value)\s*of\s*rs\.?\s*([\d,]+)", re.I)
 
 
+def _mul(v, k):
+    return None if v is None else v * k
+
+
 @dataclass
 class ShareCapitalNote:
     class_label: str                 # e.g. "Equity shares"
@@ -36,6 +40,17 @@ class ShareCapitalNote:
     authorised_shares: Optional[Decimal]
     issued_shares: Optional[Decimal]
     source: SourceRef                # the issued-capital cell
+    scale: int = 1                   # rupees per unit the note is written in
+
+    def scaled(self, k: int):
+        """Convert a note written in '000 / lakhs to rupees (in place); share
+        counts follow from value ÷ par."""
+        self.scale, k = self.scale * k, Decimal(k)
+        self.authorised_value = _mul(self.authorised_value, k)
+        self.issued_value = _mul(self.issued_value, k)
+        self.authorised_shares = (self.authorised_value / self.par_value) if self.authorised_value else None
+        self.issued_shares = (self.issued_value / self.par_value) if self.issued_value else None
+        return self
 
     def as_schedule_entry(self, member: str) -> dict:
         """Shape the note into a share_capital_classes schedule entry."""
@@ -85,14 +100,24 @@ def _note_value_columns(ws, start, span=4):
         """Columns dated in rows r0..r1-1 that ALSO carry figures in the note
         — a year inside a description ('(2023 : 10,000,000) Equity shares')
         doesn't make a text column a year column."""
-        out = []
+        dated, out = [], []
         for c in range(1, ws.max_column + 1):
-            text = " ".join(str(ws.cell(r, c).value) for r in range(max(r0, 1), r1)
-                            if ws.cell(r, c).value not in (None, ""))
+            # header TEXT only: a figure like 19525.64 in the body must never
+            # read as the year 1952 (Skynet's inventories note took last
+            # year's column that way)
+            text = " ".join(t for t in (_header_text(ws.cell(r, c).value)
+                                        for r in range(max(r0, 1), r1)) if t)
             years = _YEAR.findall(text)
-            if years and any(isinstance(ws.cell(r, c).value, (int, float))
-                             and not isinstance(ws.cell(r, c).value, bool) for r in body):
-                out.append((c, max(int(y) for y in years)))
+            if not years:
+                continue
+            dated.append(max(int(y) for y in years))
+            if any(isinstance(ws.cell(r, c).value, (int, float))
+                   and not isinstance(ws.cell(r, c).value, bool) for r in body):
+                out.append((c, dated[-1]))
+        # a header whose newest-year column carries no figures here belongs
+        # to another table (a shareholding pattern above): keep looking
+        if dated and max(dated) not in {y for _, y in out}:
+            return []
         return out
     cols = year_cols(start, start + span)
     for up in range(1, 250):                  # up to the shared header
@@ -167,6 +192,14 @@ class ReservesNote:
     cy: dict
     py: dict
     source: SourceRef
+    scale: int = 1
+
+    def scaled(self, k: int):
+        self.scale, k = self.scale * k, Decimal(k)
+        for y in (self.cy, self.py):
+            for key, v in list(y.items()):
+                y[key] = _mul(v, k)
+        return self
 
     opening = property(lambda self: self.cy.get("opening"))
     profit = property(lambda self: self.cy.get("profit"))
@@ -300,6 +333,13 @@ class InventoriesNote:
     component_label: str             # e.g. "Closing stock"
     value: Optional[Decimal]
     source: SourceRef
+    total: Optional[Decimal] = None  # the note's total (all components)
+    scale: int = 1
+
+    def scaled(self, k: int):
+        self.scale, k = self.scale * k, Decimal(k)
+        self.value, self.total = _mul(self.value, k), _mul(self.total, k)
+        return self
 
     def as_schedule_entry(self, member: str) -> dict:
         return {"member": member, "inventories": self.value}
@@ -313,19 +353,25 @@ def _extract_inventories_from_sheet(ws, start=1) -> Optional[InventoriesNote]:
     if cy_col is None:
         return None
 
-    component = value = src = None
+    component = value = src = total = None
+    parts = []
     for r in range(note_row + 1, min(note_row + 12, ws.max_row) + 1):
         raw, text = _row_text(ws, r, note_col)
-        if text in ("", "particulars", "inventories", "total"):
-            continue
         v, s = _value_near(ws, r, cy_col, lookahead=0)
-        if v:                             # first stock component carrying stock
-            component, value, src = raw, v, s
+        if text == "total" or (not text and v is not None and parts):
+            total = v                     # the note's own total (labelled or not)
             break
+        if text in ("", "particulars", "inventories"):
+            continue
+        if v is not None:
+            parts.append(v)
+        if v and value is None:           # first stock component carrying stock
+            component, value, src = raw, v, s
     if value is None:
         return None
     return InventoriesNote(component_label=component or "Closing stock",
-                           value=value, source=src)
+                           value=value, source=src,
+                           total=total if total is not None else sum(parts))
 
 
 def extract_inventories(xlsx_path: str, statement_sheets=()) -> Optional[InventoriesNote]:
@@ -346,6 +392,14 @@ class PPEAssetClass:
     disposals: Optional[Decimal] = None
     accumulated_opening: Optional[Decimal] = None
     depreciation: Optional[Decimal] = None
+    scale: int = 1
+
+    def scaled(self, k: int):
+        self.scale, k = self.scale * k, Decimal(k)
+        for f in ("gross_closing", "accumulated_closing", "gross_opening", "additions",
+                  "disposals", "accumulated_opening", "depreciation"):
+            setattr(self, f, _mul(getattr(self, f), k))
+        return self
 
 
 _YEAR_WORD = re.compile(r"\b((?:19|20)\d{2})\b")

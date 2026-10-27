@@ -5,9 +5,10 @@
   <p class="eyebrow">Step 4 of 6 · Note schedules</p>
   <h1>Note schedules captured</h1>
   <p class="lead">A read-only check of the note figures we read from your workbook.
-  Figures are shown as extracted from the <strong>Note BS / Note PL</strong> sheets
-  and are rounded to the level of rounding your filing declares (company details)
-  at generation.</p>
+  Figures are shown in <strong>rupees, as they will file</strong>: a note written in
+  thousands or lakhs is converted using the scale you confirmed for its statement, and
+  each note is checked against the statement line it breaks down. Rounding to the level
+  your filing declares (company details) happens at generation.</p>
   <nav class="chips" aria-label="Related pages">
     <a class="chip" href="{{ url_for('wizard.review') }}">← Back to review</a>
     <a class="chip" href="{{ url_for('wizard.classify') }}">Classify notes <span aria-hidden="true">→</span></a>
@@ -46,6 +47,11 @@
     <span class="spacer"></span>
     <span class="badge neutral">{{ s.rows|length }} line{{ 's' if s.rows|length != 1 }}</span>
   </div>
+  {% if s.unit %}<p class="hint" style="margin:4px 0 8px"{% if s.unit.ok is false %} role="alert"{% endif %}>
+    {% if s.unit.ok %}<span class="badge green">ties to the statement</span>
+    {% elif s.unit.ok is false %}<span class="badge {{ 'amber' if s.unit.filed else 'red' }}">{{ 'differs' if s.unit.filed else 'not filed' }}</span>
+    {% else %}<span class="badge neutral">unchecked</span>{% endif %}
+    {{ s.unit.text }}</p>{% endif %}
   <table>
     <caption class="sr-only">{{ s.title }} — line, figure, source cell and taxonomy member</caption>
     <thead>

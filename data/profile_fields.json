@@ -460,6 +460,7 @@
   "explicit_schedules": [
     {
       "id": "inventory_classes",
+      "ties_to": "Inventories",
       "axis": "ClassificationOfInventoriesAxis",
       "source": "inventories_classes",
       "member_field": "member",
@@ -472,6 +473,7 @@
     },
     {
       "id": "reserves_components",
+      "ties_to": "ReservesAndSurplus",
       "axis": "ComponentsOfReservesAxis",
       "source": "reserves_components",
       "member_field": "member",
@@ -520,6 +522,7 @@
     },
     {
       "id": "share_capital_classes",
+      "ties_to": "ShareCapital",
       "axis": "ClassesOfShareCapitalAxis",
       "source": "share_capital_classes",
       "member_field": "member",
@@ -898,6 +901,7 @@
     ]
   },
   "ppe_schedule": {
+    "ties_to": "TangibleAssets",
     "class_axis": "ClassesOfTangibleAssetsAxis",
     "sub_axis": "SubClassesOfTangibleAssetsAxis",
     "owned_member": "OwnedAssetsMember",

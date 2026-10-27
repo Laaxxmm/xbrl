@@ -461,3 +461,123 @@ def test_prefilled_shareholders_take_identity_from_last_years_filing(tmp_path):
     x = tmp_path / "same.xlsx"; wb.save(x)
     p = workbook_prefill(str(x), None, GOLDEN)["shareholders"]   # golden: 2550 each
     assert p["matched"] == 0 and [r["name"] for r in p["rows"]] == ["A Kumar", "B Rao"]
+
+
+def _lakhs_workbook(tmp_path, ppe_sheet_unit=100000, inventories_total=None):
+    """Skynet FY 2023-24: statements AND notes written in lakhs on the
+    balance-sheet sheet, the fixed-assets schedule on its own sheet."""
+    import openpyxl
+    wb = openpyxl.Workbook(); bs = wb.active; bs.title = "Balance Sheet"
+    _grid(bs, {1: ("", "", "Particulars", "", "", "31.03.2024", "31.03.2023"),
+               2: ("", "", "Share capital", "", "", 1000, 1000),
+               3: ("", "", "Reserves and surplus", "", "", -2706.8728, -8370.0921),
+               4: ("", "", "Property, plant and equipment", "", "", 31.5058, 31.5058),
+               5: ("", "", "Inventories", "", "", 3240.6236, 1837.9864),
+               6: ("", "", "Trade receivables", "", "", 21032.83, 19525.64),
+               7: ("", "", "Total", "", "", 21798.09, 11284.89),
+               8: ("", "", "Particulars", "", "", "31.03.2024", "31.03.2023"),
+               9: ("", "Share Capital",),
+               10: ("", "Authorised :",), 11: ("10000000", "", "(2023 : 10,000,000) Equity shares", "", "", 1000, 1000),
+               12: ("", "Issued, Subscribed & Paid-Up :",), 13: ("10000000", "", "(2023 : 10,000,000) Equity shares", "", "", 1000, 1000),
+               15: ("", "Shareholding Pattern",),
+               16: ("", "", "Name of the Share holders", "As at 31st March, 2024", "", "As at 31st March, 2023"),
+               17: ("", "", "", "No. of Shares held", "% Holding ", "No. of Shares held", "% Holding "),
+               18: ("", "", "Mr.Yang Zhijun", 95, 0.95, 95, 0.95),
+               19: ("", "", "Ms.Qian Yan", 5, 0.05, 5, 0.05),
+               20: ("", "", "", 100, 1, 100, 1),
+               22: ("", "Reserves and Surplus :",),
+               23: ("", "Profit & Loss Account :",),
+               24: ("", "", "Opening balance", "", "", -8370.0921, -11000),
+               25: ("", "", "Add : Profit / (Loss) for the year", "", "", 5663.2193, 2629.9079),
+               26: ("", "", "Closing balance", "", "", -2706.8728, -8370.0921),
+               27: ("", "", "Particulars", "", "", "As at", "As at"),
+               28: ("", "Inventories",),
+               29: ("", "", "Stock In Trade", "", "", 3240.6236, 1837.9864),
+               30: ("", "", "", "", "", inventories_total if inventories_total is not None else 3240.6236, 1837.9864)})
+    fa = wb.create_sheet("FASSETS"); u = ppe_sheet_unit
+    _grid(fa, {5: ("", "COST", "", "", "", "", "", "DEPRECIATION"),
+               6: ("Description", "As on 1st", "Additions", "Deductions", "Acquired", "Revaluations",
+                   "As on 31st", "As on 1st", "for the year", "Adjustments", "Upto 31st"),
+               8: ("", 2023, "year", "year", "business", "", 2024, 2023, "", "year", 2024),
+               12: ("I. TANGIBLE ASSETS",),
+               14: ("I) Furniture", 10728268 / u, 0, 0, 0, 0, 10728268 / u, 8905701 / u, 0, 0, 8905701 / u),
+               16: ("II) Vehicle", 2421757 / u, 0, 0, 0, 0, 2421757 / u, 1093744 / u, 0, 0, 1093744 / u),
+               26: ("II. INTANGIBLE ASSETS",)})
+    p = tmp_path / "lakhs.xlsx"; wb.save(p)
+    return str(p)
+
+
+LAKHS_CFG = {"BS": {"sheet": "Balance Sheet", "scale": 100000},
+             "PL": {"sheet": None, "scale": 100000}, "CFS": {"sheet": None, "scale": 100000}}
+
+
+def _confirm_bs(mem):
+    for lab, el in (("Share capital", "ShareCapital"), ("Reserves and surplus", "ReservesAndSurplus"),
+                    ("Property, plant and equipment", "TangibleAssets"), ("Inventories", "Inventories"),
+                    ("Trade receivables", "TradeReceivables")):
+        mem.confirm(lab, el, confirmed_by="cs", section="BS")
+
+
+def test_note_year_columns_never_read_a_figure_as_a_year(tmp_path):
+    """Skynet's inventories note took last year's column because 19525.64
+    (trade receivables, beside it) read as the year 1952."""
+    from extraction.notes import extract_inventories
+    x = _lakhs_workbook(tmp_path)
+    n = extract_inventories(x, {"Balance Sheet"})
+    assert n.value == Decimal("3240.6236") and n.source.cell == "F29"
+    assert n.total == Decimal("3240.6236")
+
+
+def test_notes_on_a_lakhs_statement_sheet_file_in_rupees_and_tie(tmp_path, db):
+    """Skynet FY 2023-24: every note figure filed as 0 (lakhs rounded to
+    lakhs) and shares issued as 100. Notes take the statement's confirmed
+    scale and must tie to the statement line they break down."""
+    from app.services import note_schedule_summary
+    x = _lakhs_workbook(tmp_path)
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    _confirm_bs(mem)
+    out = generate_from_confirmed(x, FY, CIN, mem, db, overrides=LAKHS_CFG)
+    by = {(f.element, f.context_id): f.value for f in out["facts"]}
+    assert by[("ShareCapital", "EquityShares1Member_I_CY")] == "100000000"
+    assert by[("NumberOfSharesIssued", "EquityShares1Member_I_CY")] == "10000000"
+    assert by[("Inventories", "StockInTradeMember_I_CY")] == "324062000"
+    assert by[("Reserves", "SurplusMember_I_CY")] == "-270687000"
+    assert by[("Reserves", "SurplusMember_I_PY")] == "-837009000"
+    # the fixed-assets sheet (lakhs, its own sheet) ties to the PPE line -> scaled
+    assert by[("TangibleAssets", "FurnitureAndFixturesMember_Owned_Gross_I_CY")] == "10728000"
+    assert not [f for f in out["report"].warnings if f.code.startswith("NOTE_")]
+    units = {s["title"]: s["unit"] for s in note_schedule_summary(x, db, LAKHS_CFG, mem)}
+    assert all(u["ok"] for u in units.values()), units
+    assert "lakhs (x 100,000)" in units["Share capital"]["text"]
+    assert "ties to the ShareCapital line" in units["Share capital"]["text"]
+
+
+def test_a_note_that_ties_at_no_scale_is_not_filed_and_a_differing_one_is_flagged(tmp_path, db):
+    x = _lakhs_workbook(tmp_path, ppe_sheet_unit=7, inventories_total=3300)   # PPE in no known unit
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    _confirm_bs(mem)
+    out = generate_from_confirmed(x, FY, CIN, mem, db, overrides=LAKHS_CFG)
+    codes = {(f.code, f.message.split(":")[0]) for f in out["report"].warnings if f.code.startswith("NOTE_")}
+    assert ("NOTE_NOT_TIED", "Fixed assets note") in codes
+    assert ("NOTE_DIFFERS", "Inventories note") in codes       # on the statement sheet: filed, flagged
+    assert not any(f.context_id.startswith("FurnitureAndFixturesMember") for f in out["facts"])
+    assert any(f.context_id == "StockInTradeMember_I_CY" for f in out["facts"])
+
+
+def test_shareholder_counts_on_a_lakhs_sheet_are_scaled(tmp_path):
+    from app.services import workbook_prefill
+    x = _lakhs_workbook(tmp_path)
+    rows = workbook_prefill(x, LAKHS_CFG)["shareholders"]["rows"]
+    assert [(r["name"], r["shares"], r["percentage"]) for r in rows] == \
+        [("Mr.Yang Zhijun", 9500000, Decimal("0.95"))]
+
+
+def test_the_previous_years_opening_instant_is_its_own_date():
+    """The two-years-ago instant (I_PPY: a reserve's opening balance for the
+    prior year) was dated the same as the prior year's closing, so Reserves
+    filed two values for one period (DUPLICATE_CONFLICT on every client)."""
+    from datetime import date
+    from app.services import reporting_period_from_fy
+    rp = reporting_period_from_fy("2024-25")
+    assert (rp.ppy_end, rp.py_end, rp.cy_end) == (date(2023, 3, 31), date(2024, 3, 31), date(2025, 3, 31))
+    assert rp.ppy_end == rp.py_start - __import__("datetime").timedelta(days=1)

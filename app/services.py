@@ -127,6 +127,18 @@ FRIENDLY_ERRORS = {
         "fix": "If it carries a real balance, add its caption to the "
                "member binding in data/profile_fields.json, or ask for it "
                "to be added."},
+    "NOTE_DIFFERS": {
+        "what": "A note schedule's total doesn't equal the statement line it "
+                "breaks down (share capital, reserves, inventories, fixed "
+                "assets). Both come from your workbook; they disagree.",
+        "fix": "Check the note against the statement in the workbook. Both "
+               "figures are filed as shown."},
+    "NOTE_NOT_TIED": {
+        "what": "A note schedule on a separate sheet totals to the statement "
+                "line at no scale (rupees, thousands, lakhs…), so its unit "
+                "can't be established — it is not filed.",
+        "fix": "Check the note's figures and unit in the workbook; the "
+               "statement line itself is filed."},
     "NOTE_ROLLFORWARD": {
         "what": "The note's closing balance isn't its opening balance plus "
                 "the year's movements — the workbook's note doesn't add up.",
@@ -845,12 +857,13 @@ def _statement_sheets(xlsx_path, overrides=None) -> set:
     return set(extract_statements(xlsx_path, overrides).meta["sections"].values())
 
 
-def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
+def note_schedule_summary(xlsx_path: str, db, overrides=None, memory=None) -> List[dict]:
     """Read-only view of the note schedules the generator picks up from the
     Note BS / Note PL sheets, so the CS can see what was captured (and how each
-    class maps to a taxonomy member) before generating. Figures are shown as
-    extracted; rounding to the filing's '000 happens at generation. Robust to a
-    workbook that lacks any given note."""
+    class maps to a taxonomy member) before generating. Figures are shown in
+    rupees exactly as they will file (scale_notes); each section says what
+    unit the note was written in and whether it ties to its statement line.
+    Robust to a workbook that lacks any given note."""
     from extraction.notes import (extract_share_capital, extract_reserves,
                                    extract_inventories, extract_ppe_schedule)
     from engine.profile import (share_class_member, reserve_component_member,
@@ -877,10 +890,29 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
 
     sections = []
     stmts = _statement_sheets(xlsx_path, overrides)
-    n = _try(lambda: extract_share_capital(xlsx_path, stmts))
+    found = {"share_capital_classes": _try(lambda: extract_share_capital(xlsx_path, stmts)),
+             "reserves_components": _try(lambda: extract_reserves(xlsx_path, stmts)) or [],
+             "inventory_classes": _try(lambda: extract_inventories(xlsx_path, stmts)),
+             "ppe": _try(lambda: extract_ppe_schedule(xlsx_path, stmts)) or []}
+    scales = _try(lambda: scale_notes(found, xlsx_path, db, memory, overrides)) or {}
+
+    def _unit(kind):
+        info = scales.get(kind) or {}
+        k = info.get("scale", 1)
+        unit = {1: "rupees", 1000: "thousands", 100000: "lakhs", 10000000: "crores"}.get(k, f"x {k:,}")
+        s = f"Written in {unit}" + (f" (x {k:,})" if k != 1 else "") + f" — {info.get('basis', 'unit not checked')}"
+        if info.get("ok") is False:
+            s += (f". Differs from the statement: note {info['note']:,.0f} vs line {info['statement']:,.0f}"
+                  + ("" if info.get("filed") else " — NOT FILED"))
+        elif info.get("ok") is None and memory is not None:
+            s += ". Confirm the statement line on Review to check it."
+        return {"text": s, "ok": info.get("ok"), "filed": info.get("filed", True)}
+
+    n = found["share_capital_classes"]
     if n:
         m = share_class_member(n.class_label, db)
         sections.append({"title": "Share capital", "member_axis": "share class",
+            "unit": _unit("share_capital_classes"),
             "rows": [
                 {"label": f"{n.class_label} — issued capital",
                  "value": _num(n.issued_value), "source": _src(n.source), "member": m},
@@ -888,7 +920,7 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
                  "value": _num(n.authorised_value), "source": _src(n.source), "member": m},
             ]})
     rows = []
-    for n in _try(lambda: extract_reserves(xlsx_path, stmts)) or []:
+    for n in found["reserves_components"]:
         m = reserve_component_member(n.component_label, db)
         rows.append({"label": f"{n.component_label} — closing", "value": _num(n.closing),
                      "source": _src(n.source), "member": m})
@@ -897,14 +929,15 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
                          "value": _num(n.profit), "source": _src(n.source), "member": m})
     if rows:
         sections.append({"title": "Reserves & surplus", "member_axis": "reserve component",
-                         "rows": rows})
-    n = _try(lambda: extract_inventories(xlsx_path, stmts))
+                         "unit": _unit("reserves_components"), "rows": rows})
+    n = found["inventory_classes"]
     if n:
         m = inventory_class_member(n.component_label, db)
         sections.append({"title": "Inventories", "member_axis": "inventory class",
+            "unit": _unit("inventory_classes"),
             "rows": [{"label": n.component_label, "value": _num(n.value),
                       "source": _src(n.source), "member": m}]})
-    ppe = _try(lambda: extract_ppe_schedule(xlsx_path, stmts)) or []
+    ppe = found["ppe"]
     if ppe:
         rows = []
         for a in ppe:
@@ -912,7 +945,7 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None) -> List[dict]:
                          "value": f"gross {_num(a.gross_closing)} · acc. dep. {_num(a.accumulated_closing)}",
                          "source": _src(a.source), "member": ppe_class_member(a.label, db)})
         sections.append({"title": "Property, plant & equipment (by class)",
-                         "member_axis": "asset class", "rows": rows})
+                         "member_axis": "asset class", "unit": _unit("ppe"), "rows": rows})
     return sections
 
 
@@ -966,7 +999,7 @@ def reporting_period_from_fy(fy: str, year_end: str = None) -> ReportingPeriod:
     cy_start = _on(end_year - 1) + timedelta(days=1)
     py_end = _on(end_year - 1)
     py_start = _on(end_year - 2) + timedelta(days=1)
-    ppy_end = py_end
+    ppy_end = _on(end_year - 2)             # the previous year's opening instant
     return ReportingPeriod(cy_start, cy_end, py_start, py_end, ppy_end)
 
 
@@ -1383,6 +1416,90 @@ def presentation_signs(items, elements, db) -> dict:
     return out
 
 
+_SCALES = (1, 1000, 100000, 10000000)
+
+
+def _ties_to(db) -> dict:
+    """{schedule kind: statement element its total must equal} from the
+    DB-validated bindings (ties_to in profile_fields.json)."""
+    cfg = _fields_cfg()
+    out = {"ppe": cfg["ppe_schedule"].get("ties_to")}
+    for sch in cfg["explicit_schedules"]:
+        out[sch["id"]] = sch.get("ties_to")
+    bad = sorted(e for e in out.values() if e and db.element(e) is None)
+    if bad:
+        raise LookupError(f"profile_fields.json ties_to names elements absent "
+                          f"from taxonomy.db: {bad}")
+    return out
+
+
+def _note_totals(kind, notes):
+    """(current-year total, prior-year total) a note schedule carries, in
+    the note's own unit — what must equal the statement line."""
+    D0 = Decimal(0)
+    if kind == "share_capital_classes":
+        return notes.issued_value, None
+    if kind == "reserves_components":
+        cy = [n.cy.get("closing") for n in notes]; py = [n.py.get("closing") for n in notes]
+        return (sum(v for v in cy if v is not None) if any(v is not None for v in cy) else None,
+                sum(v for v in py if v is not None) if any(v is not None for v in py) else None)
+    if kind == "inventory_classes":
+        return notes.total if notes.total is not None else notes.value, None
+    if kind == "ppe":
+        cy = sum((a.gross_closing or D0) - (a.accumulated_closing or D0) for a in notes)
+        py = [(a.gross_opening or D0) - (a.accumulated_opening or D0)
+              for a in notes if a.gross_opening is not None]
+        return cy, (sum(py) if py else None)
+    return None, None
+
+
+def scale_notes(found: dict, xlsx_path, db, memory, overrides=None) -> dict:
+    """Put every note schedule in rupees, by evidence — never a default.
+    found = {kind: note(s)} (share_capital_classes, reserves_components,
+    inventory_classes, ppe). A note on a chosen statement sheet starts at
+    that statement's CS-confirmed scale; then its total must TIE to the
+    statement line it breaks down (ties_to). On a separate sheet the tie
+    decides the scale (rupees / '000 / lakhs / crores); no tie at any scale
+    -> not filed. Returns {kind: {"scale", "basis", "ok", "filed",
+    "note", "statement"}} and scales the notes in place."""
+    sheet_scale = {c["sheet"]: int(c.get("scale") or 1)
+                   for c in (overrides or {}).values() if c.get("sheet")}
+    lines = (confirmed_line_values(xlsx_path, db, memory, overrides, rounded=False)
+             if memory is not None else {})
+    ties = _ties_to(db)
+    out = {}
+    for kind, notes in found.items():
+        if not notes:
+            continue
+        first = notes[0] if isinstance(notes, list) else notes
+        sheet = first.source.sheet if first.source else None
+        on_statement = sheet in sheet_scale
+        k0 = sheet_scale.get(sheet, 1)
+        cy, py = _note_totals(kind, notes)
+        stmt = lines.get((ties[kind], "I_CY")) if ties.get(kind) else None
+        info = {"scale": k0, "basis": ("the " + ("statement's confirmed scale"
+                                               if on_statement else "sheet's own unit")),
+                "ok": None, "filed": True, "note": cy, "statement": stmt}
+        if stmt not in (None, 0) and cy not in (None, 0):
+            def fit(k):                      # how far note x k is from the line
+                return abs(cy * k - stmt) / abs(stmt)
+            k = min([k0] + list(_SCALES), key=lambda k: (fit(k) > Decimal("0.25"), fit(k), k != k0))
+            if fit(k) <= Decimal("0.25"):    # the scale is settled by the tie
+                info["scale"] = k
+                tol = max(Decimal(k), abs(stmt) * Decimal("0.001"))
+                info["ok"] = abs(cy * k - stmt) <= tol
+                info["basis"] = ("ties to the " if info["ok"] else "nearest to the ") + ties[kind] + " line"
+            elif on_statement:
+                info["ok"] = False           # CS-confirmed unit, figures disagree
+            else:
+                info["ok"], info["filed"] = False, False
+        for n in notes if isinstance(notes, list) else [notes]:
+            n.scaled(info["scale"])
+        info["note"] = None if cy is None else cy * info["scale"]
+        out[kind] = info
+    return out
+
+
 def _profit_from_statement(reserves, xlsx_path, db, memory, overrides=None):
     """A reserves note listing balances only (HPL) shows no movement. When
     exactly one component's change for the year equals the confirmed P&L
@@ -1480,15 +1597,37 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # share-capital schedule sourced from the workbook's note (overrides any
     # placeholder in profile.json) — real figures, with their source cell
     stmts = _statement_sheets(xlsx_path, overrides)
+    from extraction.notes import extract_ppe_schedule
     scn = extract_share_capital(xlsx_path, stmts)
-    if scn is not None:
+    reserves = extract_reserves(xlsx_path, stmts)
+    inv = extract_inventories(xlsx_path, stmts)
+    ppe_rows = extract_ppe_schedule(xlsx_path, stmts)
+    # every note in rupees, by evidence: the statement's confirmed scale and
+    # the tie to the statement line it breaks down (Skynet's lakhs notes
+    # filed as 0 before this)
+    scales = scale_notes({"share_capital_classes": scn, "reserves_components": reserves,
+                          "inventory_classes": inv, "ppe": ppe_rows},
+                         xlsx_path, db, memory, overrides)
+    note_issues = []
+    _TITLES = {"share_capital_classes": "Share capital", "reserves_components": "Reserves",
+               "inventory_classes": "Inventories", "ppe": "Fixed assets"}
+    for kind, info in scales.items():
+        if info["ok"] is False:
+            note_issues.append(("NOTE_DIFFERS" if info["filed"] else "NOTE_NOT_TIED",
+                                f"{_TITLES[kind]} note: its total {info['note']:,.0f} "
+                                f"({'x ' + format(info['scale'], ',') + ' ' if info['scale'] != 1 else ''}"
+                                f"as written) is not the statement's {info['statement']:,.0f}"
+                                + ("" if info["filed"] else " at any scale — not filed")))
+    skip = {kind for kind, info in scales.items() if not info["filed"]}
+    if scn is not None and "share_capital_classes" not in skip:
         member = share_class_member(scn.class_label, db)
         if member:
             profile["share_capital_classes"] = [scn.as_schedule_entry(member)]
 
     # reserves-and-surplus schedule: every component of the note, both years
-    note_issues, rsv_entries = [], []
-    reserves = extract_reserves(xlsx_path, stmts)
+    rsv_entries = []
+    if "reserves_components" in skip:
+        reserves = []
     _profit_from_statement(reserves, xlsx_path, db, memory, overrides)
     for n in reserves:
         member = reserve_component_member(n.component_label, db)
@@ -1508,17 +1647,15 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         profile["reserves_components"] = rsv_entries
 
     # inventories schedule from the note (stock-in-trade class)
-    inv = extract_inventories(xlsx_path, stmts)
-    if inv is not None:
+    if inv is not None and "inventory_classes" not in skip:
         member = inventory_class_member(inv.component_label, db)
         if member:
             profile["inventories_classes"] = [inv.as_schedule_entry(member)]
 
     # PPE-by-class breakdown + movement from the fixed-assets schedule
     from engine.profile import ppe_class_member, ppe_facts, ppe_movement_facts
-    from extraction.notes import extract_ppe_schedule
     ppe_classes, ppe_moves = [], []
-    for a in extract_ppe_schedule(xlsx_path, stmts):
+    for a in ([] if "ppe" in skip else ppe_rows):
         member = ppe_class_member(a.label, db)
         if member:
             ppe_classes.append({"member": member, "gross": a.gross_closing,
@@ -1573,9 +1710,6 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         facts.extend(textblock_facts(report_docx, db))
 
     from engine.profile import _round_thousands
-    # ponytail: the CS's scale picks apply to the primary statements only;
-    # note-schedule sheets keep their own scale (per-note config if a workbook
-    # ever mixes them)
     items = statement_items(xlsx_path, db, overrides)
     labels = review_labels(items)
     misfits = []
@@ -2094,14 +2228,29 @@ def workbook_prefill(xlsx_path, overrides=None, last_year_xml=None) -> dict:
     filing (same share count, or same first and last name) takes its name,
     PAN and country from there; this year's shares and % stay the
     workbook's. {source: {"rows", "from", "matched"}}."""
-    from extraction.notes import extract_shareholders
+    from extraction.notes import extract_shareholders, extract_share_capital
     from validators.util import to_decimal
     try:
-        holders = extract_shareholders(xlsx_path, _statement_sheets(xlsx_path, overrides))
+        stmts = _statement_sheets(xlsx_path, overrides)
+        holders = extract_shareholders(xlsx_path, stmts)
+        capital = extract_share_capital(xlsx_path, stmts)
     except Exception:                          # unreadable: the CS enters them
         return {}
     if not holders:
         return {}
+    # share COUNTS on a sheet written in lakhs are in lakhs too (Skynet's
+    # "95" = 95,00,000 shares): scale them when that makes count x par agree
+    # with the holder's share of the issued capital
+    sheet_scale = {c["sheet"]: int(c.get("scale") or 1)
+                   for c in (overrides or {}).values() if c.get("sheet")}
+    if capital is not None and capital.issued_value and capital.source:
+        capital.scaled(sheet_scale.get(capital.source.sheet, 1))
+    for h in holders:
+        k = sheet_scale.get(h.source.sheet, 1) if h.source else 1
+        if k > 1 and h.shares and capital is not None and capital.issued_shares:
+            expect = h.percentage * capital.issued_shares
+            if abs(h.shares * k - expect) < abs(h.shares - expect):
+                h.shares = h.shares * k
     known = []
     if last_year_xml:
         try:

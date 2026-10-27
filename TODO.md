@@ -602,6 +602,29 @@ Forward-path completion (autonomous, toward a real first filing):
       complete instance that passes validators clean — not just the round-trip.
       (Audit re-runs #3/#4: Syeds, HPL, Skynet clean + signed.)
 
+Skynet FY 2023-24 notes fix (27 Oct): every note-schedule figure filed as
+0 — the workbook (and its notes) are in lakhs, the CS confirmed the lakhs
+scale for the statements, but notes ignored it and Lakhs rounding turned
+1,000 -> 0 (share capital by class 0, reserves 0, inventories 0, all six
+PPE classes 0, shares issued 100). Also the inventories note read LAST
+year's column (19525.64 beside it parsed as the year 1952), and Reserves
+filed two values for one period (ppy_end == py_end).
+- services.scale_notes(): a note on a chosen statement sheet starts at that
+  statement's confirmed scale; every note must TIE to the statement line it
+  breaks down (ties_to in profile_fields.json: ShareCapital,
+  ReservesAndSurplus, Inventories, TangibleAssets). On a separate sheet the
+  tie decides the scale (rupees / '000 / lakhs / crores); a note that ties at
+  no scale is NOT filed (NOTE_NOT_TIED); one that differs on the statement
+  sheet is filed and flagged (NOTE_DIFFERS). Share counts on a lakhs sheet
+  are scaled when count x par agrees with the holder's % of issued capital.
+- Notes screen shows rupee figures as they will file, the unit each note was
+  written in, and ties / differs / not filed per section.
+- Year headers come from header TEXT only; a dated header whose newest-year
+  column carries no figures (a shareholding pattern above) is skipped.
+- reporting_period_from_fy: ppy_end is the previous year's opening instant.
+Skynet 23-24 note facts vs the accepted FY 2024-25 filing's 31 Mar 2024
+figures: 36 equal, 0 wrong (8 are FY 23-24 movements the later filing
+carries as 0). Remaining generate errors are the CS's three actions above.
 Skynet FY 2023-24 generation fix (26 Oct): the live workbook failed 9
 calculation/mandatory errors that were the TOOL's fault, not the data's.
 - Filed totals whose present calc children didn't add up — the workbook

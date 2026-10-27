@@ -630,7 +630,7 @@ def notes():
     if not xlsx:
         return redirect(url_for("wizard.upload"))
     sections = services.note_schedule_summary(xlsx, current_app.taxonomy,
-                                              _sheet_config(cin, fy))
+                                              _sheet_config(cin, fy), _memory(cin))
     return render_template("step_notes.html", step=4, sections=sections)
 
 
