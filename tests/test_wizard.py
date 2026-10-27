@@ -775,6 +775,35 @@ def test_review_says_when_the_ai_matcher_could_not_be_reached(tmp_path, monkeypa
     assert "credit balance" in html
 
 
+def test_generate_decisions_are_taken_in_one_click_and_regenerate(tmp_path):
+    """The Generate screen offers the two Skynet decisions with a button each;
+    /decide performs the audited confirm / exclude and rebuilds the filing."""
+    from tests.test_services import _skynet_pl, _skynet_memory
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    x = _skynet_pl(tmp_path)
+    with open(x, "rb") as fx:
+        c.post("/upload", content_type="multipart/form-data", data={"financials": (fx, "fs.xlsx")})
+    c.post("/process")
+    _skynet_memory(tmp_path / "clients", app.taxonomy)
+    import re
+    count = lambda h: int((re.search(r"(\d+) decisions? to settle", h) or [0, 0])[1])
+    html = c.post("/generate").get_data(as_text=True)
+    n = count(html)
+    assert n >= 2 and "isn&#39;t printed in the workbook" in html and "mapped to a total" in html
+    html = c.post("/decide", data={"kind": "remap", "label": "Depreciation", "section": "PL",
+                                   "element": "DepreciationExpense",
+                                   "exclude": "Add / (Less) : Adjusted depreciation for earlier years"}
+                  ).get_data(as_text=True)
+    assert count(html) == n - 1 and "mapped to a total" not in html
+    for el in re.findall(r'name="element" value="([A-Za-z]+)"', html):   # the derived totals left
+        html = c.post("/decide", data={"kind": "derived", "element": el}).get_data(as_text=True)
+    assert "to settle" not in html
+    assert "CALC_ROLLUP" not in html and "TOTAL_NOT_CONFIRMED" not in html
+
+
 def test_review_offers_to_add_a_line_to_an_element_already_used(tmp_path):
     app = _make_app(tmp_path)
     c = app.test_client()

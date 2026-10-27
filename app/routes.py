@@ -800,38 +800,100 @@ def generate():
     if _sheet_choice_missing(cin, fy):         # gate: sheet step not settled
         return redirect(url_for("wizard.sheets"))
     if request.method == "POST":
-        db = current_app.taxonomy
-        # Always this year's workbook + the CS's confirmed mappings. An
-        # uploaded prior-year instance is NEVER a generation source: re-emitting
-        # it would file last year's figures as this year's.
-        out = services.generate_from_confirmed(
-            _financials_path(cin, fy), fy, cin, _memory(cin), db,
-            report_docx=_report_docx(cin, fy),
-            overrides=_sheet_config(cin, fy),
-            last_year_xml=_last_year_xml(cin, fy))
-        mode = "forward from confirmed mappings"
-        clean = out["report"].is_clean
-        xml_path = os.path.join(_filing_dir(cin, fy), "generated.xml")
-        if clean:
-            with open(xml_path, "wb") as fh:
-                fh.write(out["xml"])
-        elif os.path.exists(xml_path):
-            os.remove(xml_path)          # fail closed: no stale downloadable XML
-        digest = _sha256(out["xml"]) if clean else None
-        con = _con()
-        appdb.log_audit(con, cin, fy, "generate", element=mode,
-                        prompt_hash=digest,        # fingerprint of the XML built
-                        confirmed_by=_cs())
-        appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors")
-        con.close()
-        return render_template("step5_generate.html", step=5, generated=True,
-                               mode=mode, report=out["report"],
-                               fact_count=out["fact_count"],
-                               unmapped=out.get("unmapped", 0),
-                               digest=digest, signed=_signed_off(cin, fy),
-                               coverage=out.get("coverage", []),
-                               friendly=services.FRIENDLY_ERRORS)
+        return _run_generate(cin, fy)
     return render_template("step5_generate.html", step=5, generated=False)
+
+
+def _run_generate(cin, fy):
+    """Build, validate and show the filing — the POST /generate body, also
+    reached after a decision taken on the Generate screen (/decide)."""
+    db = current_app.taxonomy
+    # Always this year's workbook + the CS's confirmed mappings. An
+    # uploaded prior-year instance is NEVER a generation source: re-emitting
+    # it would file last year's figures as this year's.
+    out = services.generate_from_confirmed(
+        _financials_path(cin, fy), fy, cin, _memory(cin), db,
+        report_docx=_report_docx(cin, fy),
+        overrides=_sheet_config(cin, fy),
+        last_year_xml=_last_year_xml(cin, fy))
+    mode = "forward from confirmed mappings"
+    clean = out["report"].is_clean
+    xml_path = os.path.join(_filing_dir(cin, fy), "generated.xml")
+    if clean:
+        with open(xml_path, "wb") as fh:
+            fh.write(out["xml"])
+    elif os.path.exists(xml_path):
+        os.remove(xml_path)          # fail closed: no stale downloadable XML
+    digest = _sha256(out["xml"]) if clean else None
+    con = _con()
+    appdb.log_audit(con, cin, fy, "generate", element=mode,
+                    prompt_hash=digest,        # fingerprint of the XML built
+                    confirmed_by=_cs())
+    appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors")
+    con.close()
+    return render_template("step5_generate.html", step=5, generated=True,
+                           mode=mode, report=out["report"],
+                           fact_count=out["fact_count"],
+                           unmapped=out.get("unmapped", 0),
+                           digest=digest, signed=_signed_off(cin, fy),
+                           coverage=out.get("coverage", []),
+                           decisions=out.get("decisions", []),
+                           absorbed=out.get("absorbed", []),
+                           friendly=services.FRIENDLY_ERRORS)
+
+
+@bp.route("/decide", methods=["POST"])
+def decide():
+    """A decision offered on the Generate screen, taken in one click and
+    regenerated: confirm a required total the workbook doesn't print
+    (kind=derived), or file a line mapped to a total as its part and mark
+    the 0 duplicate not filed (kind=remap). Every step is the same audited
+    confirm / exclude the Review screen performs."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    db, mem, xlsx = current_app.taxonomy, _memory(cin), _financials_path(cin, fy)
+    kind, who = request.form.get("kind"), _cs()
+    con = _con()
+    if kind == "derived":
+        element = request.form.get("element", "")
+        rows = _load_rows(cin, fy) or []
+        for r in rows:
+            r["confirmed_element"] = mem.element_for(r["label"], r["section"])
+            r["excluded"] = mem.is_excluded(r["label"], r["section"])
+        with rounding_level(services.filing_rounding_level(mem)):
+            filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
+            found = {d["element"]: d for d in services.derive_totals(
+                filed, db, services._required_numeric(db, _open_statements(rows)))}
+        if element not in found:
+            con.close()
+            abort(400, "not a derivable required total")
+        mem.confirm_derived(element, confirmed_by=who,
+                            values=services.derived_values_key(found[element]["values"]))
+        appdb.log_audit(con, cin, fy, "confirm_derived", element=element,
+                        source="manual", confirmed_by=who)
+    elif kind == "remap":
+        label, section = request.form.get("label", ""), request.form.get("section", "")
+        element = request.form.get("element", "")
+        row = _row_for(cin, fy, label, section)
+        if db.element(element) is None or services.element_fits_row(
+                db, element, row["section"], row.get("side")):
+            con.close()
+            abort(400, "element can't carry this line")
+        services.confirm_mapping(mem, label, element, confirmed_by=who,
+                                 source="manual", app_con=con,
+                                 cin=cin, fy=fy, section=row["section"])
+        for zero in request.form.getlist("exclude"):
+            zrow = _row_for(cin, fy, zero, section)
+            mem.exclude(zero, confirmed_by=who, reason="0 duplicate of the part",
+                        section=zrow["section"])
+            appdb.log_audit(con, cin, fy, "exclude", label=zero,
+                            source="manual", confirmed_by=who)
+    else:
+        con.close()
+        abort(400, "unknown decision")
+    con.close()
+    return _run_generate(cin, fy)
 
 
 def _sha256(data: bytes) -> str:

@@ -602,6 +602,17 @@ Forward-path completion (autonomous, toward a real first filing):
       complete instance that passes validators clean — not just the round-trip.
       (Audit re-runs #3/#4: Syeds, HPL, Skynet clean + signed.)
 
+Generate decisions (27 Oct): Skynet's 5 red boxes were 2 decisions. The
+Generate screen now turns errors a CS can settle in one click into decisions
+(services.error_decisions), each absorbing the rollup errors that are only
+its consequences: a required total the workbook doesn't print ("Confirm
+4,200,000 as Tax expense"), and a line mapped to a TOTAL whose only filed
+part is a 0 line ("File 'Depreciation' as Depreciation expense", the 0 line
+marked not filed). POST /decide performs the same audited confirm / exclude
+as Review and rebuilds the filing. Remaining errors are listed below the
+decisions without the absorbed ones. Next: prefill directors / auditor /
+CARO / note texts / lists from last year's XBRL and the two DOCX reports
+(the 9 "empty" coverage sections).
 Skynet FY 2023-24 notes fix (27 Oct): every note-schedule figure filed as
 0 — the workbook (and its notes) are in lakhs, the CS confirmed the lakhs
 scale for the statements, but notes ignored it and Lakhs rounding turned

@@ -162,7 +162,9 @@
     <span class="ico" aria-hidden="true">!</span>
     <div class="body">
       <p><span class="badge red">{{ report.errors|length }} errors must be fixed</span>
-      No XML is produced until every error is fixed.</p>
+      No XML is produced until every error is fixed.{% if decisions %}
+      <a class="link" href="#decisions">{{ decisions|length }} decision{{ 's' if decisions|length != 1 }} below
+      settle{{ '' if decisions|length != 1 else 's' }} {{ absorbed|length }} of them.</a>{% endif %}</p>
     </div>
   </div>
 </div>
@@ -179,10 +181,36 @@
 </div>
 {% endif %}
 
-{% if report.errors %}
+{% if decisions %}
+<div class="card" id="decisions" style="border-left:4px solid var(--accent)">
+  <h2 style="margin-top:0">{{ decisions|length }} decision{{ 's' if decisions|length != 1 }} to settle
+    <span class="muted" style="font-weight:400">— they resolve {{ absorbed|length }} of the
+    {{ report.errors|length }} errors; one click each, then the filing is rebuilt</span></h2>
+  {% for d in decisions %}
+    <div class="card" style="box-shadow:none;border-left:4px solid var(--accent);margin:0 0 12px">
+      <p style="margin:0 0 4px"><strong>{{ d.title }}</strong></p>
+      <p class="hint" style="margin:0 0 8px">{{ d.detail }}</p>
+      <form method="post" action="{{ url_for('wizard.decide') }}" style="margin:0">
+        <input type="hidden" name="kind" value="{{ d.kind }}">
+        {% if d.kind == 'derived' %}<input type="hidden" name="element" value="{{ d.element }}">
+        {% else %}<input type="hidden" name="label" value="{{ d.label }}">
+          <input type="hidden" name="section" value="{{ d.section }}">
+          <input type="hidden" name="element" value="{{ d.element }}">
+          {% for z in d.exclude %}<input type="hidden" name="exclude" value="{{ z }}">{% endfor %}
+        {% endif %}
+        <button class="btn" type="submit">{{ d.button }}</button>
+        <span class="muted" style="margin-left:8px">resolves {{ d.resolves }} error{{ 's' if d.resolves != 1 }}</span>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% set remaining = report.errors|reject("in", absorbed or [])|list %}
+{% if remaining %}
 <div class="card">
-  <h2 style="margin-top:0">Errors — you must fix these before generating</h2>
-  {% for f in report.errors %}
+  <h2 style="margin-top:0">{{ 'Other errors' if decisions else 'Errors' }} — fix these before generating</h2>
+  {% for f in remaining %}
     {% set fe = (friendly or {}).get(f.code) %}
     <div class="card" style="box-shadow:none;border-left:4px solid var(--danger);margin:0 0 12px">
       <div class="section-card-head" style="border-bottom:0;padding-bottom:0">

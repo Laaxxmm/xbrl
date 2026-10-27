@@ -1211,3 +1211,69 @@ def test_per_share_figures_filed_to_the_declared_two_decimals(tmp_path, db):
     out = generate_from_confirmed(str(p), FY, CIN, mem, db)
     assert {f.context_id: f.value for f in out["facts"] if f.element == el} == \
         {"D_CY": "2.99", "D_PY": "1.01"}
+
+
+def _skynet_pl(tmp_path):
+    """Skynet FY 2023-24's two generate-screen problems in one P&L: tax
+    expense not printed (a derivable total), and 'Depreciation' mapped to
+    the total element while its only part is a 0 line."""
+    import openpyxl
+    wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Profit and Loss"
+    rows = (("Particulars", "31 March 2025", "31 March 2024"),
+            ("Depreciation", 8086000, 10750000),
+            ("Add / (Less) : Adjusted depreciation for earlier years", 0, 0),
+            ("Profit before tax", 1000000, 900000),
+            ("Less : Current tax", 200000, 180000),
+            ("Add / (Less) : Deferred tax", 50000, 20000),
+            ("Profit for the period from continuing operations", 750000, 700000))
+    for r, row in enumerate(rows, 1):
+        for c, v in enumerate(row, 1):
+            ws.cell(r, c, v)
+    bs = wb.create_sheet("Balance Sheet")
+    for r, row in enumerate((("Particulars", "31 March 2025", "31 March 2024"),
+                             ("Share capital", 100000000, 100000000)), 1):
+        for c, v in enumerate(row, 1):
+            bs.cell(r, c, v)
+    p = tmp_path / "pl.xlsx"; wb.save(p)
+    return str(p)
+
+
+def _skynet_memory(tmp_path, db):
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm("Share capital", "ShareCapital", confirmed_by="cs", section="BS")
+    for lab, el in (("Depreciation", "DepreciationDepletionAndAmortisationExpense"),
+                    ("Add / (Less) : Adjusted depreciation for earlier years", "DepreciationExpense"),
+                    ("Profit before tax", "ProfitBeforeTax"), ("Less : Current tax", "CurrentTax"),
+                    ("Add / (Less) : Deferred tax", "DeferredTax"),
+                    ("Profit for the period from continuing operations",
+                     "ProfitLossForPeriodFromContinuingOperations")):
+        mem.confirm(lab, el, confirmed_by="cs", section="PL")
+    return mem
+
+
+def test_generate_turns_consequential_errors_into_two_decisions(tmp_path, db):
+    """Skynet: 5 red boxes (4 CALC_ROLLUP + TOTAL_NOT_CONFIRMED) were 2
+    decisions. Each decision absorbs the rollup errors that are only its
+    consequences, and says what one click will do."""
+    from app.services import generate_from_confirmed
+    x = _skynet_pl(tmp_path); mem = _skynet_memory(tmp_path, db)
+    out = generate_from_confirmed(x, FY, CIN, mem, db)
+    derived = {d["element"]: d for d in out["decisions"] if d["kind"] == "derived"}
+    [remap] = [d for d in out["decisions"] if d["kind"] == "remap"]
+    assert "TaxExpense" in derived and "250,000" in derived["TaxExpense"]["button"]
+    assert remap["element"] == "DepreciationExpense"
+    assert remap["exclude"] == ["Add / (Less) : Adjusted depreciation for earlier years"]
+    absorbed = {f.code for f in out["absorbed"]}
+    assert absorbed == {"CALC_ROLLUP", "TOTAL_NOT_CONFIRMED"}
+    left = [f for f in out["report"].errors if f not in out["absorbed"]]
+    assert not [f for f in left if f.code in ("CALC_ROLLUP", "TOTAL_NOT_CONFIRMED")]
+    # taking both decisions the way /decide does leaves no such errors
+    mem.confirm("Depreciation", "DepreciationExpense", confirmed_by="cs", section="PL")
+    mem.exclude("Add / (Less) : Adjusted depreciation for earlier years", confirmed_by="cs",
+                reason="0 duplicate", section="PL")
+    from app.services import confirmed_line_values, derive_totals, _required_numeric, derived_values_key
+    for d in derive_totals(confirmed_line_values(x, db, mem), db, _required_numeric(db)):
+        mem.confirm_derived(d["element"], confirmed_by="cs", values=derived_values_key(d["values"]))
+    out = generate_from_confirmed(x, FY, CIN, mem, db)
+    assert not out["decisions"]
+    assert not [f for f in out["report"].errors if f.code in ("CALC_ROLLUP", "TOTAL_NOT_CONFIRMED")]

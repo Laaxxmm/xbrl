@@ -1526,6 +1526,85 @@ def _profit_from_statement(reserves, xlsx_path, db, memory, overrides=None):
             getattr(hits[0], year)["profit"] = profit
 
 
+def _std_label(db, element) -> str:
+    return next((l["label"] for l in db.labels(element)
+                 if l["role"] == "label" and l["lang"] == "en"), element)
+
+
+def error_decisions(report, derivable, filed, items, labels, confirmed, db) -> tuple:
+    """Turn the errors a CS can settle in one click into DECISIONS, each
+    absorbing the rollup errors that are only its consequences (Skynet: 5
+    red boxes for 2 decisions). Returns (decisions, absorbed findings).
+    - derived: a required total the workbook doesn't print, computed from
+      the confirmed lines; the rollups above it that differ by exactly that
+      amount are its consequences.
+    - remap: a printed line mapped to a TOTAL element while its only filed
+      part is a 0 line — file the line as the part, the 0 line not filed."""
+    from engine.rounding import current_quantum
+    tol = current_quantum() * 2
+    rollups = [f for f in report.errors if f.code == "CALC_ROLLUP"]
+    decisions, absorbed = [], []
+
+    def gap(f):
+        try:
+            return abs(Decimal(f.detail["parent"]) - Decimal(f.detail["sum"]))
+        except (KeyError, ArithmeticError, TypeError):
+            return None
+
+    for d in derivable:                   # ---- confirm a derived total
+        value = d["values"].get("D_CY", d["values"].get("I_CY"))
+        below = _descendants(db, d["element"])
+        consequences = [f for f in rollups if f not in absorbed
+                        and d["element"] in _descendants(db, f.element) | {f.element}
+                        and f.context_id in d["values"]
+                        and gap(f) is not None
+                        and abs(gap(f) - abs(Decimal(d["values"][f.context_id]))) <= tol]
+        for f in report.errors:
+            if f.code == "TOTAL_NOT_CONFIRMED" and f.element == d["element"]:
+                consequences.append(f)
+        absorbed.extend(consequences)
+        decisions.append({
+            "kind": "derived", "element": d["element"],
+            "title": f"{d['label']} isn't printed in the workbook",
+            "detail": f"From your confirmed lines it is {value:,}"
+                      + (f" (last year {d['values']['D_PY']:,})" if "D_PY" in d["values"] else "")
+                      + ". Confirm it and the filing is regenerated.",
+            "button": f"Confirm {value:,} as {d['label']}",
+            "resolves": len(consequences)})
+
+    seen = set()
+    for f in rollups:                     # ---- a line mapped to a total, part = 0
+        if f in absorbed or f.element in seen:
+            continue
+        parts = f.detail.get("parts") or []
+        if not parts or any(Decimal(v) != 0 for _, v in parts):
+            continue
+        zero_els = {c for c, _ in parts}
+        rows = [i for i, e in enumerate(confirmed) if e == f.element]
+        zero_rows = [i for i, e in enumerate(confirmed) if e in zero_els]
+        if len(rows) != 1 or len(zero_els) != 1 or not zero_rows:
+            continue
+        i, part = rows[0], next(iter(zero_els))
+        if element_fits_row(db, part, items[i].section, items[i].side):
+            continue
+        seen.add(f.element)
+        mine = [g for g in rollups if g.element == f.element and g not in absorbed]
+        absorbed.extend(mine)
+        li = items[i]
+        decisions.append({
+            "kind": "remap", "label": labels[i], "section": li.section, "element": part,
+            "exclude": [labels[j] for j in zero_rows],
+            "title": f"'{labels[i]}' is mapped to a total; its only part is a 0 line",
+            "detail": f"'{labels[i]}' ({li.cy_value:,.0f}) is filed as "
+                      f"{_std_label(db, f.element)}, whose only filed part, "
+                      + " / ".join(f"'{labels[j]}'" for j in zero_rows)
+                      + f", is 0 — so the total doesn't add up. File the line as "
+                      f"{_std_label(db, part)} and mark the 0 line not filed.",
+            "button": f"File '{labels[i][:40]}' as {_std_label(db, part)}",
+            "resolves": len(mine)})
+    return decisions, absorbed
+
+
 def _has_figure(li) -> bool:
     return any(v not in (None, 0) for v in (li.cy_value, li.py_value))
 
@@ -1975,9 +2054,11 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         report.add("MAPPING_MISFIT", Severity.ERROR,
                    f"'{lab}' ({SECTION_TITLE.get(section, section)}) is confirmed "
                    f"as {why} Re-pick it on Review.", element=element)
+    decisions, absorbed = error_decisions(report, derivable, filed, items, labels, confirmed, db)
     return {"cin": cin, "xml": xml, "report": report,
             "fact_count": len(facts), "unmapped": unmapped, "facts": facts,
-            "coverage": filing_coverage(facts, {s: tuple(n) for s, n in line_counts.items()})}
+            "coverage": filing_coverage(facts, {s: tuple(n) for s, n in line_counts.items()}),
+            "decisions": decisions, "absorbed": absorbed}
 
 
 def preview_html(rows) -> str:
