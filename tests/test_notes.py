@@ -55,13 +55,14 @@ def test_note_drives_schedule_facts_matching_golden(db):
     profile = {"cin": CIN, "share_capital_classes": [n.as_schedule_entry(member)]}
     rp = reporting_period_from_fy(FY)
     contexts, facts = explicit_schedule_facts(profile, db, rp)
-    by_el = {f.element: f for f in facts}
-    assert by_el["ShareCapital"].value == "51000000"
-    assert by_el["ShareCapital"].context_id == "EquityShares1Member_I_CY"
-    assert by_el["NumberOfSharesAuthorised"].value == "11000000"
-    assert by_el["ValueOfSharesAuthorised"].value == "110000000"
-    assert by_el["NumberOfSharesIssued"].value == "5100000"
-    assert by_el["ParValuePerShare"].value == "10"
+    by = {(f.element, f.context_id): f.value for f in facts}
+    assert by[("ShareCapital", "EquityShares1Member_I_CY")] == "51000000"
+    assert by[("ShareCapital", "EquityShares1Member_I_PY")] == "51000000"   # the note's other column
+    cy = "EquityShares1Member_I_CY"
+    assert by[("NumberOfSharesAuthorised", cy)] == "11000000"
+    assert by[("ValueOfSharesAuthorised", cy)] == "110000000"
+    assert by[("NumberOfSharesIssued", cy)] == "5100000"
+    assert by[("ParValuePerShare", "EquityShares1Member_D_CY")] == "10"
     # the contexts these facts use occur in the golden filing
     golden_sigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
     for c in contexts:
@@ -178,19 +179,20 @@ def test_inventories_note_reconciles_and_drives_schedule(db):
 
 def test_ppe_schedule_reconciles_to_golden(db):
     from extraction.notes import extract_ppe_schedule
-    from engine.profile import ppe_class_member, ppe_facts
+    from engine.profile import ppe_class_member, asset_schedule_facts
     rows = extract_ppe_schedule(XLSX)
     by_label = {r.label: r for r in rows}
     fur = next(r for r in rows if "furniture" in r.label.lower())
     assert fur.gross_closing == Decimal("106280")
-    assert ppe_class_member("Plant & Machinery", db) == "PlantAndEquipmentMember"
+    # a workbook class is bound to the lowest member it names (as filed)
+    assert ppe_class_member("Plant & Machinery", db) == "FactoryEquipmentsMember"
     assert ppe_class_member("Vehicle", db) == "MotorVehiclesMember"
 
     classes = [{"member": ppe_class_member(r.label, db),
                 "gross": r.gross_closing, "accumulated": r.accumulated_closing}
                for r in rows if ppe_class_member(r.label, db)]
     rp = reporting_period_from_fy(FY)
-    contexts, facts = ppe_facts(classes, db, rp, CIN)
+    contexts, facts = asset_schedule_facts(classes, db, rp, CIN)
     by_ctx = {f.context_id: f.value for f in facts}
     # Furniture: gross 106000, accumulated 24000, net 82000 (= gross - acc, '000)
     assert by_ctx["FurnitureAndFixturesMember_Owned_Gross_I_CY"] == "106000"
@@ -205,29 +207,28 @@ def test_ppe_movement_reconciles_to_golden(db):
     """Movement detail (opening, additions, disposals, depreciation-for-year)
     per class ties to the golden — context AND value."""
     from extraction.notes import extract_ppe_schedule
-    from engine.profile import ppe_class_member, ppe_movement_facts
+    from engine.profile import ppe_class_member, asset_schedule_facts
     rows = extract_ppe_schedule(XLSX)
     fur = next(r for r in rows if "furniture" in r.label.lower())
     assert fur.gross_opening == Decimal("106280")           # movement columns read
     assert fur.depreciation == Decimal("23617.711999999996")
     classes = [{"member": ppe_class_member(r.label, db),
+                "gross": r.gross_closing, "accumulated": r.accumulated_closing,
                 "gross_opening": r.gross_opening, "additions": r.additions,
                 "disposals": r.disposals,
                 "accumulated_opening": r.accumulated_opening,
                 "depreciation": r.depreciation}
                for r in rows if ppe_class_member(r.label, db)]
     rp = reporting_period_from_fy(FY)
-    contexts, facts = ppe_movement_facts(classes, db, rp, CIN)
-    by = {f.context_id: (f.element, f.value) for f in facts}
+    contexts, facts = asset_schedule_facts(classes, db, rp, CIN)
+    by = {(f.context_id, f.element): f.value for f in facts}
     # Vehicle was acquired this year: gross addition 10,553,000
-    assert by["MotorVehiclesMember_Owned_Gross_Add_D_CY"] == (
-        "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets", "10553000")
+    assert by[("MotorVehiclesMember_Owned_Gross_D_CY",
+               "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets")] == "10553000"
     # Plant depreciation charge for the year: 10,889,000
-    assert by["PlantAndEquipmentMember_Owned_Acc_Dep_D_CY"] == (
-        "DepreciationTangibleAssets", "10889000")
+    assert by[("FactoryEquipmentsMember_Owned_Acc_D_CY", "DepreciationTangibleAssets")] == "10889000"
     # Computer was fully disposed: gross disposal 1,000
-    assert by["ComputerEquipmentsMember_Owned_Gross_Disp_D_CY"] == (
-        "DisposalsTangibleAssets", "1000")
+    assert by[("ComputerEquipmentsMember_Owned_Gross_D_CY", "DisposalsTangibleAssets")] == "1000"
     # every movement context occurs in the golden
     gsigs = set(_context_signatures(etree.parse(GOLDEN).getroot()).values())
     assert all(c.signature() in gsigs for c in contexts)
@@ -348,7 +349,7 @@ def test_ppe_schedule_layouts_beyond_syeds(tmp_path, db):
     assert (comp.accumulated_opening, comp.depreciation, comp.accumulated_closing) == \
         (16526804, 2332576, 18859380)
     assert comp.source.cell == "G14"
-    assert ppe_class_member(elec.label, db) == "OtherTangibleAssetsMember"   # as filed
+    assert ppe_class_member(elec.label, db) == "OtherTangibleAssetsOthersMember"   # as filed
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "10. F A"
     _grid(ws, {
         2: ("", "Fixed Assets"),
@@ -545,7 +546,11 @@ def test_notes_on_a_lakhs_statement_sheet_file_in_rupees_and_tie(tmp_path, db):
     assert by[("Reserves", "SurplusMember_I_PY")] == "-837009000"
     # the fixed-assets sheet (lakhs, its own sheet) ties to the PPE line -> scaled
     assert by[("TangibleAssets", "FurnitureAndFixturesMember_Owned_Gross_I_CY")] == "10728000"
-    assert not [f for f in out["report"].warnings if f.code.startswith("NOTE_")]
+    # nothing about units or ties; this note states no par value, and that is said
+    notes = [f for f in out["report"].warnings if f.code.startswith("NOTE_")]
+    assert {f.code for f in notes} == {"NOTE_NOT_FILED"}
+    assert any("par value is not stated" in f.message for f in notes)
+    assert ("NumberOfSharesPaidUp", "EquityShares1Member_I_CY") not in by
     units = {s["title"]: s["unit"] for s in note_schedule_summary(x, db, LAKHS_CFG, mem)}
     assert all(u["ok"] for u in units.values()), units
     assert "lakhs (x 100,000)" in units["Share capital"]["text"]

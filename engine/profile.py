@@ -388,43 +388,84 @@ def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     return contexts, facts
 
 
-def classified_facts(classifications: list, db, rp, cin: str = ""):
+def classified_facts(classifications: list, db, rp, cin: str = "", issues: list = None):
     """Build multi-axis dimensional facts from CS-confirmed classifications.
 
-    Each classification: {element, value, members: {axis_qname: member_qname}}.
+    Each classification: {element, value, members: {axis_qname: member_qname}}
+    and optionally py_value (the note's previous-year column) and rollup_axis.
     The fact lands in one context carrying an explicit member for every axis
     (e.g. a borrowing under time × classification × secured/unsecured).
     Lines confirmed into the SAME classification (element + member set) are
     one bucket: their values are summed into a single fact — e.g. two bank OD
     accounts both long-term / repayable-on-demand / secured file as their
     total, exactly as the accepted golden does. Monetary values are rounded to
-    the filing's '000 after summing. Returns (contexts, facts).
+    the filing's '000 after summing.
+
+    rollup_axis + rollup_roles (set by the caller only when every line of the
+    note is classified and they add up to the statement line): the bucket is
+    also filed under each member ABOVE its member on that axis — in the
+    hierarchy of the note's own role(s), never another note's — and once
+    without that axis (the total of the other members); each the sum of the
+    rounded buckets beneath it, as the accepted filings carry them. A member
+    those role(s) put under more than one parent, or not at all, is filed on
+    its own and in the total only, and `issues` is told.
+    Returns (contexts, facts).
     """
-    base_for = {"instant": "I_CY", "duration": "D_CY"}
-    period_for = {"instant": ("instant", rp.cy_end),
-                  "duration": ("duration", rp.cy_start, rp.cy_end)}
-    contexts, buckets = {}, {}
+    from engine.contexts import base_periods
+    periods = base_periods(rp)
+    base_for = {"instant": ("I_CY", "I_PY"), "duration": ("D_CY", "D_PY")}
+    buckets = {}                         # (element, base, members) -> [e, sum, rollup axis]
     for c in classifications:
         e = db.element(c["element"])
         if e is None:
             raise LookupError(f"element {c['element']!r} not in taxonomy.db")
-        members = c.get("members", {})
-        cid = "_".join(split_qname(m)[1] for m in members.values()) \
-            + "_" + base_for[e["period_type"]]
-        if cid not in contexts:
-            dims = tuple(ExplicitDim(axis=ax, member=mem)
-                         for ax, mem in members.items())
-            contexts[cid] = Context(id=cid, entity_cin=cin,
-                                    period=period_for[e["period_type"]], dims=dims)
-        key = (c["element"], cid)
-        val, prev = c["value"], buckets.get(key, (e, None))[1]
-        if prev is not None:
-            val = prev if val is None else Decimal(str(prev)) + Decimal(str(val))
-        buckets[key] = (e, val)
-    facts = []
-    for (element, cid), (e, val) in buckets.items():
+        members = tuple(c.get("members", {}).items())
+        years = [(base_for[e["period_type"]][0], c["value"])]
+        if c.get("py_value") is not None:
+            years.append((base_for[e["period_type"]][1], c["py_value"]))
+        for base, val in years:
+            cell = buckets.setdefault((c["element"], base, members), [e, None, None])
+            if val is not None:
+                cell[1] = Decimal(str(val)) + (Decimal(str(cell[1])) if cell[1] is not None else 0)
+            cell[2] = cell[2] or (c.get("rollup_axis") and (c["rollup_axis"],
+                                                            tuple(c.get("rollup_roles") or ())))
+    filed = {}                           # (element, base, members) -> value, leaves first
+    above, trees, odd = {}, {}, {}
+    for (element, base, members), (e, val, axis) in buckets.items():
         if val is not None and e["data_type"] == "monetaryItemType":
             val = _round_thousands(val)
+        filed[(element, base, members)] = val
+        if not axis or val is None or axis[0] not in dict(members):
+            continue
+        axis, roles = axis
+        if (axis, roles) not in trees:
+            trees[(axis, roles)] = domain_parents(db, split_qname(axis)[1], roles)
+        mine = split_qname(dict(members)[axis])[1]
+        if unplaced_members([mine], trees[(axis, roles)]):
+            odd[mine] = True
+        ups = [tuple((ax, db.element(p)["qname"] if ax == axis else m) for ax, m in members)
+               for p in _levels(mine, trees[(axis, roles)], True)[1:-1]]
+        ups.append(tuple((ax, m) for ax, m in members if ax != axis))
+        for up in ups:
+            above[(element, base, up)] = above.get((element, base, up), 0) + Decimal(str(val))
+    for key, v in above.items():
+        filed[key] = v + (Decimal(str(filed[key])) if filed.get(key) is not None else 0)
+    for m in odd:
+        label = next((l["label"] for l in db.labels(m)
+                      if l["role"] == "label" and l["lang"] == "en"), m).replace(" [Member]", "")
+        if issues is not None:
+            issues.append(("NOTE_CLASS_AMBIGUOUS",
+                           f"“{label}” has no single place in this note's hierarchy in the "
+                           f"taxonomy, so it is filed on its own and in the note's total, not "
+                           f"under a class above it."))
+    contexts, facts = {}, []
+    for (element, base, members), val in filed.items():
+        e = db.element(element)
+        cid = "_".join([split_qname(m)[1] for _, m in members] + [base])
+        if members and cid not in contexts:      # no member left: the plain period context
+            contexts[cid] = Context(id=cid, entity_cin=cin, period=periods[base],
+                                    dims=tuple(ExplicitDim(axis=ax, member=mem)
+                                               for ax, mem in members))
         unit_id, decimals = derive_unit(e["data_type"])
         facts.append(Fact(element=element, context_id=cid,
                           value=str(val), unit_id=unit_id, decimals=decimals))
@@ -433,10 +474,14 @@ def classified_facts(classifications: list, db, rp, cin: str = ""):
 
 def load_explicit_schedules(path: str, db) -> list:
     """Load explicit-dimension schedule bindings, failing closed if any axis or
-    bound element is absent from taxonomy.db (members are data, validated at
-    build time)."""
+    bound element is absent from taxonomy.db, a "rollup" block names a field
+    the schedule does not have, a bound role is not a role that carries the
+    axis, or a member of the schedule's label binding ("class_members") is
+    not a member of the axis in those role(s). (An entry's own member is
+    data, validated at build time.)"""
     with open(path, encoding="utf-8") as f:
-        schedules = json.load(f).get("explicit_schedules", [])
+        data = json.load(f)
+    schedules = data.get("explicit_schedules", [])
     bad = []
     for s in schedules:
         if db.element(s["axis"]) is None:
@@ -446,6 +491,16 @@ def load_explicit_schedules(path: str, db) -> list:
         raise LookupError(
             f"profile_fields.json names elements absent from taxonomy.db: "
             f"{sorted(set(bad))}")
+    for s in schedules:
+        fields = {m["field"] for m in s["fields"]}
+        stray = sorted({f for fs in s.get("rollup", {}).values() for f in fs} - fields)
+        if stray:
+            raise LookupError(f"explicit schedule {s['id']!r}: rollup names fields it "
+                              f"does not have: {stray}")
+        if "roles" in s or "rollup" in s or "class_members" in s:
+            _check_members(db, f"explicit schedule {s['id']!r} class members", s["axis"],
+                           s.get("roles"),
+                           [m["member"] for m in data.get(s.get("class_members"), [])])
     return schedules
 
 
@@ -480,123 +535,256 @@ def ppe_class_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
     return _member_for(label, db, "ppe_class_members", fields_path)
 
 
-def _ppe_cfg(db, fields_path: str = DEFAULT_FIELDS) -> dict:
-    """Load the PPE schedule's axes/members/elements from profile_fields.json
+def domain_parents(db, axis: str, roles) -> tuple:
+    """(parents, unplaced) for an axis's domain AS ONE NOTE'S ROLE(S) draw it
+    — taxonomy.db's `dimensions` table keeps the role of every arc, and the
+    same member sits under different parents in different notes (an
+    inter-corporate deposit is a deposit in the borrowings note and a loan in
+    the loans-and-advances one).
+
+    parents = {member: its parent member}; None for a member directly under
+    the domain's head, whose parent is the company total, filed WITHOUT the
+    dimension. unplaced = members the role(s) put under more than one parent:
+    nothing may be added up above them. Fails closed (LookupError) when a
+    role is not in the taxonomy, does not give the axis exactly one domain
+    head, or that head is not the axis's default member."""
+    roles = list(roles or ())
+    marks = ",".join("?" * len(roles))
+    known = {r[0] for r in db.con.execute(f"SELECT uri FROM elrs WHERE uri IN ({marks})", roles)}
+    if not roles or known != set(roles):
+        raise LookupError(f"axis {axis!r}: roles absent from taxonomy.db: "
+                          f"{sorted(set(roles) - known) or 'none bound'}")
+    heads = {r[0] for r in db.con.execute(
+        f"SELECT to_el FROM dimensions WHERE from_el=? AND arcrole='dimension-domain' "
+        f"AND elr IN ({marks})", [axis] + roles)}
+    default = {r[0] for r in db.con.execute(
+        "SELECT to_el FROM dimensions WHERE from_el=? AND arcrole='dimension-default'", (axis,))}
+    if len(heads) != 1 or heads != default:
+        raise LookupError(f"axis {axis!r} has no single domain head that is its default "
+                          f"member in {roles}: heads {sorted(heads)}, default {sorted(default)}")
+    kids = {}
+    for parent, kid in db.con.execute(
+            f"SELECT DISTINCT from_el, to_el FROM dimensions WHERE arcrole='domain-member' "
+            f"AND elr IN ({marks})", roles):
+        kids.setdefault(parent, []).append(kid)
+    head = next(iter(heads))
+    parents, unplaced, frontier = {}, set(), [head]
+    while frontier:
+        cur = frontier.pop()
+        for kid in kids.get(cur, ()):
+            up = None if cur == head else cur
+            if kid not in parents:
+                parents[kid] = up
+                frontier.append(kid)
+            elif parents[kid] != up:
+                unplaced.add(kid)
+    return parents, unplaced
+
+
+def _levels(member: str, tree: tuple, rollup: bool) -> list:
+    """The member, then (when rolling up) each class above it in the note's
+    hierarchy, then None for the company total. A member the hierarchy does
+    not place under exactly one parent — itself, or anything above it — has
+    no class above: only the company total."""
+    out = [member]
+    if rollup:
+        parents, unplaced = tree
+        chain = []
+        while parents.get(([member] + chain)[-1]):
+            chain.append(parents[([member] + chain)[-1]])
+        if member in parents and not ({member} | set(chain)) & unplaced:
+            out += chain
+        out.append(None)
+    return out
+
+
+def unplaced_members(members, tree: tuple) -> list:
+    """Of `members`, those with no single place in the note's hierarchy (see
+    _levels) — the ones whose classes above are not filed."""
+    parents, unplaced = tree
+    out = []
+    for m in members:
+        chain = [m]
+        while parents.get(chain[-1]):
+            chain.append(parents[chain[-1]])
+        if m not in parents or set(chain) & unplaced:
+            out.append(m)
+    return out
+
+
+def _check_members(db, what: str, axis: str, roles, members):
+    """Fail closed when a configured member is not a member of its axis in
+    the note's role(s)."""
+    parents, _ = domain_parents(db, axis, roles)
+    bad = sorted(m for m in members if m not in parents)
+    if bad:
+        raise LookupError(f"{what}: not members of {axis} in {list(roles)}: {bad}")
+
+
+def intangible_class_member(label: str, db, fields_path: str = DEFAULT_FIELDS):
+    """'Computer Software' -> its intangible-asset-class member (or None)."""
+    return _member_for(label, db, "intangible_class_members", fields_path)
+
+
+def _ppe_cfg(db, fields_path: str = DEFAULT_FIELDS, schedule: str = "ppe_schedule") -> dict:
+    """Load an asset schedule's axes/members/elements from profile_fields.json
     (Guardrail 2 — no XBRL names hardcoded in code), resolving each local name
     to its prefixed qname via taxonomy.db and failing closed on anything the
-    taxonomy doesn't declare."""
+    taxonomy doesn't declare: a name that is not an element, a role that is
+    not a role, a member (sub-class, gross, accumulated, or a bound class)
+    that is not a member of its axis in the schedule's role(s)."""
     with open(fields_path, encoding="utf-8") as f:
-        cfg = json.load(f).get("ppe_schedule")
+        data = json.load(f)
+    cfg = data.get(schedule)
     if not cfg:
-        raise LookupError("profile_fields.json has no ppe_schedule binding")
-    names = ([v for k, v in cfg.items() if isinstance(v, str)]
+        raise LookupError(f"profile_fields.json has no {schedule} binding")
+    names = ([v for k, v in cfg.items() if isinstance(v, str) and k != "class_members"]
              + list(cfg.get("movement_elements", {}).values()))
     bad = sorted(n for n in names if db.element(n) is None)
     if bad:
-        raise LookupError(f"ppe_schedule names absent from taxonomy.db: {bad}")
+        raise LookupError(f"{schedule} names absent from taxonomy.db: {bad}")
+    roles = cfg.get("roles")
+    _check_members(db, f"{schedule} sub_member", cfg["sub_axis"], roles, [cfg["sub_member"]])
+    _check_members(db, f"{schedule} gross / accumulated member", cfg["carry_axis"], roles,
+                   [cfg["gross_member"], cfg["accumulated_member"]])
+    _check_members(db, f"{schedule} class members", cfg["class_axis"], roles,
+                   [m["member"] for m in data.get(cfg.get("class_members"), [])])
     q = lambda local: db.element(local)["qname"]
     return {
         "CLASS": q(cfg["class_axis"]), "SUB": q(cfg["sub_axis"]),
-        "OWNED": q(cfg["owned_member"]), "CARRY": q(cfg["carry_axis"]),
+        "OWNED": q(cfg["sub_member"]), "CARRY": q(cfg["carry_axis"]),
         "GROSS": q(cfg["gross_member"]), "ACC": q(cfg["accumulated_member"]),
-        "element": cfg["element"],
+        "element": cfg["element"], "roles": roles,
         "movement": cfg.get("movement_elements", {}),
     }
 
 
-def ppe_facts(asset_classes: list, db, rp, cin: str = "",
-              fields_path: str = DEFAULT_FIELDS):
-    """Core PPE-by-class facts (instant): closing gross block, closing
-    accumulated depreciation, and net (= gross - accumulated, both rounded to
-    '000 so the carrying-amount rollup ties). Each under
-    ClassesOfTangibleAssets × SubClasses(Owned) × CarryingAmount(Gross/Acc) —
-    all names from the DB-validated ppe_schedule config. asset_classes:
-    [{member (qname), gross, accumulated}]. Returns (contexts, facts).
-    Movement detail is in ppe_movement_facts."""
-    c = _ppe_cfg(db, fields_path)
-    CLASS, SUB, OWNED = c["CLASS"], c["SUB"], c["OWNED"]
-    CARRY, GROSS, ACC = c["CARRY"], c["GROSS"], c["ACC"]
-    period = ("instant", rp.cy_end)
-    unit_id, decimals = derive_unit("monetaryItemType")
-    contexts, facts = {}, []
+def asset_schedule_facts(rows: list, db, rp, cin: str = "",
+                         fields_path: str = DEFAULT_FIELDS,
+                         schedule: str = "ppe_schedule", rollup: bool = False,
+                         issues: list = None):
+    """An asset schedule (fixed assets; intangible assets) as the accepted
+    filings carry it. Per class, under class x sub-class (x gross /
+    accumulated): the closing and opening balances, gross - accumulated as
+    the net; the year's additions and disposals at gross, the charge at
+    accumulated; at net the additions, the disposals NET of the depreciation
+    written back on them, the charge (negative); and the class's total
+    movement at each level.
 
-    def emit(cid, dims, value):
-        if cid not in contexts:
-            contexts[cid] = Context(id=cid, entity_cin=cin, period=period,
-                                    dims=dims)
-        facts.append(Fact(element=c["element"], context_id=cid,
-                          value=str(value), unit_id=unit_id, decimals=decimals))
+    rows: [{member, label, gross, accumulated, gross_opening, additions,
+    disposals, accumulated_opening, depreciation, accumulated_disposals}] in
+    rupees, a class per workbook row. Everything is rounded to the filing's
+    level first and every other figure is arithmetic on those rounded parts,
+    so the rollups tie at the filing's precision.
 
-    for a in asset_classes:
+    What is filed follows what the schedule's own figures PROVE, to the rupee:
+      gross:        opening + additions - disposals = closing
+      accumulated:  opening + charge - written back on disposals = closing
+    Where a side holds, its closing balance is that same sum of rounded parts
+    and its total movement is filed (at accumulated only when nothing was
+    written back: the accepted filings show no element for that, so none is
+    invented and a total that would not add up is left out). Where it does
+    not hold (a revaluation or adjustment column this reader does not take)
+    the closing is the figure as written and that side has no total movement.
+    The NET level — additions, disposals, charge, total movement — is filed
+    only when BOTH sides hold; otherwise none of it is filed for the class or
+    for anything above it, and `issues` is told which class. A balance is
+    filed even when nil; a movement only when it is not. An opening balance
+    the schedule has no column for is not filed.
+
+    rollup=True (the caller has shown the schedule is complete) adds every
+    class ABOVE a filed class in the hierarchy of the schedule's own note
+    role(s) — the sum of the classes filed under it — and the company totals
+    (no class dimension; movements at net land in the plain period context).
+    A class the role(s) put under more than one parent has no class above it
+    (`issues` is told). The net company balance is the balance sheet's own
+    line and is left to it. Returns (contexts, facts)."""
+    import re
+    c = _ppe_cfg(db, fields_path, schedule)
+    mv, bal = c["movement"], c["element"]
+    periods = {"I_CY": ("instant", rp.cy_end), "I_PY": ("instant", rp.py_end),
+               "D_CY": ("duration", rp.cy_start, rp.cy_end)}
+    tree = domain_parents(db, split_qname(c["CLASS"])[1], c["roles"])
+    D0 = Decimal(0)
+    cells, short = {}, set()         # (level, carry, base, element) -> figure
+    issues = issues if issues is not None else []
+
+    def put(ok, levels, carry, base, element, value):
+        for lv in levels:
+            if ok:
+                cells[(lv, carry, base, element)] = cells.get((lv, carry, base, element), D0) + value
+            else:                    # a class without it: nothing above can total it
+                short.add((lv, carry, base, element))
+
+    members = {}                     # member -> the workbook's own word for it
+    for a in rows:
         me = db.element(split_qname(a["member"])[1])
         if me is None:
-            raise LookupError(f"PPE class member {a['member']!r} not in taxonomy.db")
-        m = me["qname"]                            # resolve local -> prefixed qname
-        ml = split_qname(m)[1]
-        g = _round_thousands(a["gross"])
-        acc = _round_thousands(a.get("accumulated") or 0)
-        emit(f"{ml}_Owned_Gross_I_CY",
-             (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED), ExplicitDim(CARRY, GROSS)), g)
-        emit(f"{ml}_Owned_Acc_I_CY",
-             (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED), ExplicitDim(CARRY, ACC)), acc)
-        emit(f"{ml}_Owned_I_CY",
-             (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED)), g - acc)
-    return list(contexts.values()), facts
+            raise LookupError(f"asset class member {a['member']!r} not in taxonomy.db")
+        members.setdefault(me["name"], a.get("label") or me["name"])
+        levels = _levels(me["name"], tree, rollup)
+        raw = lambda k: Decimal(str(a.get(k) or 0))
+        rnd = lambda k: None if a.get(k) is None else _round_thousands(a[k])
+        go, ao = rnd("gross_opening"), rnd("accumulated_opening")
+        add, disp, dep, back = (rnd(k) or D0 for k in (
+            "additions", "disposals", "depreciation", "accumulated_disposals"))
+        g_ties = go is not None and abs(
+            raw("gross_opening") + raw("additions") - raw("disposals") - raw("gross")) <= 1
+        a_ties = ao is not None and abs(
+            raw("accumulated_opening") + raw("depreciation") - raw("accumulated_disposals")
+            - raw("accumulated")) <= 1
+        gc = go + add - disp if g_ties else _round_thousands(a["gross"])
+        ac = ao + dep - back if a_ties else _round_thousands(a.get("accumulated") or 0)
+        for base, g, acc in (("I_CY", gc, ac), ("I_PY", go, ao)):
+            put(g is not None, levels, "GROSS", base, bal, g)
+            put(acc is not None, levels, "ACC", base, bal, acc)
+            put(g is not None and acc is not None, levels, None, base, bal,
+                None if g is None or acc is None else g - acc)
+        for key, v in (("additions", add), ("disposals", disp), ("disposals_others", disp)):
+            if key in mv:
+                put(True, levels, "GROSS", "D_CY", mv[key], v)
+        if "depreciation" in mv:
+            put(True, levels, "ACC", "D_CY", mv["depreciation"], dep)
+        both = g_ties and a_ties
+        for key, v in (("additions", add), ("disposals", disp - back),
+                       ("disposals_others", disp - back), ("depreciation", -dep)):
+            if key in mv:
+                put(both, levels, None, "D_CY", mv[key], v)
+        if "changes" in mv:
+            put(g_ties, levels, "GROSS", "D_CY", mv["changes"], add - disp)
+            put(a_ties and not back, levels, "ACC", "D_CY", mv["changes"], dep)
+            put(both, levels, None, "D_CY", mv["changes"], add - disp + back - dep)
+        if mv and not both and (add or disp or dep or back):
+            issues.append(("NOTE_ROLLFORWARD",
+                           f"Fixed-assets schedule, '{a.get('label') or me['name']}': opening + the "
+                           f"year's movements is not the closing balance ("
+                           + " and ".join(w for w, ok in (("cost", g_ties), ("depreciation", a_ties))
+                                          if not ok)
+                           + "), so its movement at net value is not filed — nor that of the "
+                             "classes above it or of the company."))
+    for m in (unplaced_members(members, tree) if rollup else ()):
+        issues.append(("NOTE_CLASS_AMBIGUOUS",
+                       f"Fixed-assets schedule: the taxonomy does not put '{members[m]}' "
+                       f"under one class in this note, so no class above it is filed."))
 
-
-def ppe_movement_facts(asset_classes: list, db, rp, cin: str = "",
-                       fields_path: str = DEFAULT_FIELDS):
-    """PPE movement detail per class (all '000-rounded so the rollup ties):
-    opening gross/accumulated/net (prior-year-end instant) and the period's
-    gross additions, gross disposals and depreciation charge (current-year
-    duration), under ClassesOfTangibleAssets × SubClasses(Owned) ×
-    CarryingAmount(Gross/Acc) — all names from the DB-validated ppe_schedule
-    config. asset_classes: [{member, gross_opening, additions, disposals,
-    accumulated_opening, depreciation}]. Movement components are emitted only
-    when present and non-zero (an absent column is simply omitted). Returns
-    (contexts, facts)."""
-    c = _ppe_cfg(db, fields_path)
-    CLASS, SUB, OWNED = c["CLASS"], c["SUB"], c["OWNED"]
-    CARRY, GROSS, ACC = c["CARRY"], c["GROSS"], c["ACC"]
-    opening = ("instant", rp.py_end)
-    period = ("duration", rp.cy_start, rp.cy_end)
     unit_id, decimals = derive_unit("monetaryItemType")
+    sub_tag = re.sub(r"(Assets)?Member$", "", split_qname(c["OWNED"])[1])
     contexts, facts = {}, []
-
-    def emit(cid, per, dims, element, value):
-        if cid not in contexts:
-            contexts[cid] = Context(id=cid, entity_cin=cin, period=per, dims=dims)
-        facts.append(Fact(element=element, context_id=cid, value=str(value),
+    for (lv, carry, base, element), v in cells.items():
+        if (lv, carry, base, element) in short or (element != bal and not v) \
+                or (lv is None and carry is None and element == bal):
+            continue
+        dims = ((ExplicitDim(c["CLASS"], db.element(lv)["qname"]), ExplicitDim(c["SUB"], c["OWNED"]))
+                if lv else ())
+        if carry:
+            dims += (ExplicitDim(c["CARRY"], c[carry]),)
+        cid = "_".join(p for p in (lv or bal, sub_tag if lv else None,
+                                   {"GROSS": "Gross", "ACC": "Acc"}.get(carry), base) if p) \
+            if dims else base        # no dimension: the filing's own period context
+        if dims and cid not in contexts:
+            contexts[cid] = Context(id=cid, entity_cin=cin, period=periods[base], dims=dims)
+        facts.append(Fact(element=element, context_id=cid, value=str(v),
                           unit_id=unit_id, decimals=decimals))
-
-    for a in asset_classes:
-        me = db.element(split_qname(a["member"])[1])
-        if me is None:
-            raise LookupError(f"PPE class member {a['member']!r} not in taxonomy.db")
-        m = me["qname"]
-        ml = split_qname(m)[1]
-        owned = (ExplicitDim(CLASS, m), ExplicitDim(SUB, OWNED))
-        gdim = owned + (ExplicitDim(CARRY, GROSS),)
-        adim = owned + (ExplicitDim(CARRY, ACC),)
-        # opening balances (prior-year-end), rounded independently
-        go = _round_thousands(a.get("gross_opening") or 0)
-        ao = _round_thousands(a.get("accumulated_opening") or 0)
-        emit(f"{ml}_Owned_Gross_I_PY", opening, gdim, c["element"], go)
-        emit(f"{ml}_Owned_Acc_I_PY", opening, adim, c["element"], ao)
-        emit(f"{ml}_Owned_I_PY", opening, owned, c["element"], go - ao)
-        # period movements (current-year duration), only when present/non-zero
-        add = _round_thousands(a.get("additions") or 0)
-        if add:
-            emit(f"{ml}_Owned_Gross_Add_D_CY", period, gdim,
-                 c["movement"]["additions"], add)
-        disp = _round_thousands(a.get("disposals") or 0)
-        if disp:
-            emit(f"{ml}_Owned_Gross_Disp_D_CY", period, gdim,
-                 c["movement"]["disposals"], disp)
-        dep = _round_thousands(a.get("depreciation") or 0)
-        if dep:
-            emit(f"{ml}_Owned_Acc_Dep_D_CY", period, adim,
-                 c["movement"]["depreciation"], dep)
     return list(contexts.values()), facts
 
 
@@ -615,7 +803,20 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
     schedule mixing both (ShareCapital instant + ParValuePerShare duration)
     lands in the right contexts. Member QNames come from taxonomy.db. An entry
     may carry the prior year's figures under "py" and a balance a year
-    earlier still under "ppy" (instant only). Returns (contexts, facts)."""
+    earlier still under "ppy" (instant only).
+
+    Rollups: when EVERY entry of a schedule carries "rollup": true (the caller
+    has shown the note is complete) and the binding has a "rollup" block, the
+    fields it lists are also filed for each class above the entry's member in
+    the hierarchy of the schedule's own note role(s) ("parents") and for the
+    company total — the plain period context, no dimension ("total"). Each is
+    the sum of the ROUNDED figures filed beneath it, and is filed only when
+    every entry beneath it carries that figure for that period. A year's
+    values may list under "no_rollup" the fields the note does not vouch for
+    beyond the entry itself (another class has authorised capital; a count
+    whose par is not known): those stay with the entry. A member the role(s)
+    put under more than one parent has no class above it.
+    Returns (contexts, facts)."""
     from engine.contexts import base_periods
     periods = base_periods(rp)
     years = (("cy", {"instant": "I_CY", "duration": "D_CY"}),
@@ -624,11 +825,18 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
     contexts, facts = {}, []
     for s in load_explicit_schedules(fields_path, db):
         axis_q = db.element(s["axis"])["qname"]
-        for entry in profile.get(s["source"], []):
+        entries = profile.get(s["source"], [])
+        roll = s.get("rollup") if entries and all(e.get("rollup") for e in entries) else None
+        tree = domain_parents(db, s["axis"], s.get("roles")) if roll else ({}, set())
+        sums, under = {}, {}             # (level, base, field) -> [sum, entries]; level -> entries
+        for entry in entries:
             member = entry.get(s.get("member_field", "member"))
             me = db.element(member)
             if me is None:
                 raise LookupError(f"schedule member {member!r} not in taxonomy.db")
+            above = _levels(member, tree, bool(roll))[1:]
+            for lv in above:
+                under[lv] = under.get(lv, 0) + 1
             for year, base_for in years:
                 values = entry if year == "cy" else entry.get(year) or {}
                 for m in s["fields"]:
@@ -650,4 +858,20 @@ def explicit_schedule_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FI
                             period=periods[base],
                             dims=(ExplicitDim(axis=axis_q, member=me["qname"]),))
                     facts.append(f)
+                    for lv in above:
+                        if m["field"] in roll.get("parents" if lv else "total", ()) \
+                                and m["field"] not in values.get("no_rollup", ()):
+                            cell = sums.setdefault((lv, base, m["field"]), [Decimal(0), 0])
+                            cell[0] += Decimal(str(val))
+                            cell[1] += 1
+        by_field = {m["field"]: m for m in s["fields"]}
+        for (lv, base, field), (total, n) in sums.items():
+            if n != under[lv]:
+                continue                 # an entry beneath it lacks the figure
+            cid = f"{lv}_{base}" if lv else base
+            if lv and cid not in contexts:
+                contexts[cid] = Context(
+                    id=cid, entity_cin=profile.get("cin", ""), period=periods[base],
+                    dims=(ExplicitDim(axis=axis_q, member=db.element(lv)["qname"]),))
+            facts.append(_fact_for(by_field[field], total, db, cid))
     return list(contexts.values()), facts

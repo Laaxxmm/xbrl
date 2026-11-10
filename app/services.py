@@ -43,10 +43,74 @@ SECTION_ORDER = {"BS": 0, "PL": 1, "CFS": 2}
 SECTION_TITLE = {"BS": "Balance Sheet", "PL": "Statement of Profit & Loss",
                  "CFS": "Cash Flow Statement"}
 
+
+def _is_note(section) -> bool:
+    """A Review section that holds a note's lines, not a statement's — the
+    breakdown of one statement line (app/note_lines.py)."""
+    from app import note_lines
+    return note_lines.is_note(section)
+
+
+def section_title(section, db=None) -> str:
+    """The heading of a Review section: a statement's title, or — given the
+    taxonomy — "Note — breakdown of <the statement line>"."""
+    if db is not None and _is_note(section):
+        from app import note_lines
+        return note_lines.title(db, section)
+    return SECTION_TITLE.get(section, section)
+
 # Plain-English descriptions of validator codes for the generate screen. The
 # raw code stays visible in the UI (tests rely on it); this only adds a
 # one-line "what it means" + "how to fix it" for the non-technical CS.
 FRIENDLY_ERRORS = {
+    # notes that break a statement line into its parts (app/note_lines.py)
+    "NOTE_BREAKDOWN_OPEN": {
+        "what": "A note that breaks a statement line into its parts still has "
+                "lines you have not decided, so none of that note is filed.",
+        "fix": "On Review, confirm each line of the note or mark it not filed. "
+               "This does not hold up the filing."},
+    "NOTE_BREAKDOWN_NOT_TIED": {
+        "what": "A note in the workbook could not be matched to a statement "
+                "line, so its lines are not offered or filed.",
+        "fix": "Check the note's total against the statement line it explains, "
+               "and that the note's title is that line's caption."},
+    "NOTE_BREAKDOWN_DROPPED": {
+        "what": "You confirmed lines of a note earlier, but the statement line "
+                "it breaks down is no longer filed under an element with parts.",
+        "fix": "Re-confirm the statement line on Review, then run Process "
+               "again to refresh the note's lines."},
+    "NOTE_BREAKDOWN_FAILED": {
+        "what": "The notes that break statement lines down could not be read; "
+                "none is filed. The statements are unaffected.",
+        "fix": "Nothing to do for this filing — please report it."},
+    "NOTE_PART_MISFIT": {
+        "what": "A note line is confirmed as an element that is not a part of "
+                "its statement line.",
+        "fix": "Re-pick that line on Review from the note's own list."},
+    "NOTE_PART_ALREADY_FILED": {
+        "what": "A note's lines add up to a different figure from the one the "
+                "filing already carries for the same element.",
+        "fix": "The figure already filed stands. Check which is right: re-pick "
+               "the note line, or correct the line or schedule it clashes with."},
+    "NOTE_PART_OVER_PARTS": {
+        "what": "One line of a note is confirmed as a total, and other lines of "
+                "the same note as that total's parts.",
+        "fix": "Re-pick the line as a part beside the others (often an "
+               "“others” element)."},
+    "NOTE_SUBTOTAL_ADDED": {
+        "what": "A sub-total between a note's parts and the statement line was "
+                "filed as the sum of those parts, so every level adds up.",
+        "fix": "Nothing to do unless the sub-total looks wrong — then check "
+               "the note lines beneath it on Review."},
+    "NOTE_LINES_COMBINED": {
+        "what": "Several lines of a note are confirmed as the same element and "
+                "are filed as one figure, their sum.",
+        "fix": "Nothing to do if that is intended; otherwise re-pick one of "
+               "the lines on Review."},
+    "NOTE_PRIOR_YEAR_NOT_FILED": {
+        "what": "A note's previous-year figures do not add up to its statement "
+                "line's previous-year figure, so only this year's are filed.",
+        "fix": "Check the note's previous-year column in the workbook."},
     "MANDATORY_MISSING": {
         "what": "A fact the MCA taxonomy requires on every filing is missing.",
         "fix": "Company name, address and listed status come from Company "
@@ -149,6 +213,25 @@ FRIENDLY_ERRORS = {
                 "the year's movements — the workbook's note doesn't add up.",
         "fix": "Check the note in the workbook; the filing carries the "
                "figures as the workbook shows them."},
+    "NOTE_NOT_FILED": {
+        "what": "Part of a note schedule is left out because the workbook "
+                "doesn't prove it — a par value that isn't stated, a share "
+                "count the note doesn't bear out, or last year's figures "
+                "that don't tie to the statement.",
+        "fix": "Check the note in the workbook. If the figures are right, "
+               "state the missing detail in the note (for example the par "
+               "value per share) and process the workbook again."},
+    "NOTE_SUBCLASS_ASSUMED": {
+        "what": "The workbook doesn't say whether these assets were bought "
+                "or built in-house, so the tool filed them under its "
+                "default sub-class.",
+        "fix": "Check the sub-class named in the message is right for this "
+               "company before you sign off."},
+    "NOTE_CLASS_AMBIGUOUS": {
+        "what": "The taxonomy places this class under more than one parent "
+                "(or none) in this note, so only the class itself and the "
+                "total are filed — no parent class.",
+        "fix": "Nothing to do unless MCA's tool asks for the parent class."},
     "SIGN_NORMALISED": {
         "what": "The workbook shows this line with the sign of its effect (an "
                 "outflow in brackets); MCA files the amount in the taxonomy's "
@@ -249,6 +332,9 @@ class ReviewRow:
     # what each proposal source said: {"last_year": [elements], "ai": element,
     # "firm": {"element", "clients"}, "search": element} — absent when silent
     sources: dict = field(default_factory=dict)
+    # a line of a note (app/note_lines.py): {"title", "of" (the statement
+    # line it breaks down), "of_section", "parent", "unit", "reader", "py"}
+    note: Optional[dict] = None
 
 
 def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
@@ -442,6 +528,9 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
     A generic bucket ("(ii) Others") is matched on the heading above it and
     filed under that heading's element — never as the bare `Others` element,
     which is a debit asset bucket that silently misfiled trade payables."""
+    if _is_note(li.section):            # a note's line: one of its line's parts
+        from app import note_lines
+        return note_lines.propose(matcher, db, li, lab)
     if is_generic_bucket(li.label) and not li.heading:
         return (None, "red",
                 ["a generic 'Others' line with no heading above it — "
@@ -504,7 +593,8 @@ def _prior_for(li, prior_map):
     # either sign on the cash flow only: the accounts print an outflow as a
     # negative, the filing carries it as a positive "purchase of…" /
     # "repayment of…" element. Elsewhere a sign is part of the figure.
-    signs = (1, -1) if li.section == "CFS" else (1,)
+    # A note prints a deduction in brackets; the filing carries its amount.
+    signs = (1, -1) if li.section == "CFS" or _is_note(li.section) else (1,)
     at = lambda k: set().union(*(prior_map.get(s * k, set()) for s in signs)) if k else set()
     # the exact rupee figure first; the '000-rounded one only when that misses
     return (at(int(Decimal(v).quantize(Decimal(1), ROUND_HALF_UP)))
@@ -589,6 +679,9 @@ def _map_statements(db, items, mapper) -> tuple:
     place for a figure, a company name or a CIN. An element is kept only if
     it was in the candidate list we sent (rule 3)."""
     from matcher.statement_map import StatementRow
+    if items and _is_note(items[0].section):    # notes: one call per statement's notes
+        from app import note_lines
+        return note_lines.map_notes(db, items, mapper)
     picks, runs = {}, {}
     for section in SECTION_ORDER:
         rows = [StatementRow(i, li.label.strip(), li.heading, li.side)
@@ -761,7 +854,8 @@ def _say(reasons) -> str:
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                    overrides=None, fy: str = None,
                    last_year_xml: str = None, prior_map: dict = None,
-                   statement_mapper=None) -> List[ReviewRow]:
+                   statement_mapper=None, note_lines=None,
+                   note_report: dict = None, _lines=None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
     item. Returns review rows ordered by statement. overrides = the CS's
     sheet/scale picks (see extraction.excel.extract_statements).
@@ -773,10 +867,19 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     statement in one call (statement_mapper, default
     matcher.statement_map.map_statement when ANTHROPIC_API_KEY is set); what
     the firm's other clients confirmed for the caption; then search. A
-    statement the AI could not map falls back to the per-caption matcher."""
+    statement the AI could not map falls back to the per-caption matcher.
+
+    After the statements' rows come the lines of every note that breaks one
+    statement line into its parts (app/note_lines.py), each note its own
+    section, proposed by this same function (_lines = those lines).
+    note_lines: the layout read's proven lines per note title
+    (app.reading.note_lines), when there is one; else the rule reader.
+    note_report: a dict that receives what became of the notes — "untied"
+    (proven notes matched to no statement line) and, if reading the notes
+    failed, "error"; the statements' rows are then returned as without notes."""
     matcher = matcher or make_matcher(db, memory)
     rows = []
-    items = statement_items(xlsx_path, db, overrides)
+    items = _lines if _lines is not None else statement_items(xlsx_path, db, overrides)
     labels = review_labels(items)
     if prior_map is None:
         prior_map = {}
@@ -862,6 +965,19 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     # stable sort by statement only: within each statement the rows keep the
     # workbook's own order, so the CS can tick them off against the accounts
     rows.sort(key=lambda r: SECTION_ORDER.get(r.section, 99))
+    if _lines is None:
+        from app import note_lines as breakdowns
+        try:
+            rows += breakdowns.review_rows(
+                xlsx_path, db, items, labels, [ln[3] for ln in lines], memory, note_lines,
+                lambda found: process_filing(xlsx_path, db, memory, matcher,
+                                             prior_map=prior_map,
+                                             statement_mapper=statement_mapper, _lines=found),
+                note_report)
+        except Exception as exc:          # the notes are an extra: never lose the statements
+            logging.exception("note breakdowns could not be read: %s", xlsx_path)
+            if note_report is not None:
+                note_report["error"] = type(exc).__name__
     return rows
 
 
@@ -877,6 +993,9 @@ def load_classification_notes(db):
         for ax in n["axes"]:
             if db.element(ax["qname"].split(":")[-1]) is None:
                 raise LookupError(f"classification axis absent: {ax['qname']}")
+            if ax.get("rollup"):         # its hierarchy is the note's own role(s): must resolve
+                from engine.profile import domain_parents
+                domain_parents(db, ax["qname"].split(":")[-1], n.get("roles"))
     return notes
 
 
@@ -1069,6 +1188,9 @@ def element_fits_row(db, element: str, section: str = None, side: str = None):
     e = db.element(element) if element else None
     if e is None:
         return "That element isn't in the C&I taxonomy."
+    if _is_note(section):               # a note's line: a part of its statement line
+        from app import note_lines
+        return note_lines.fits(db, element, section)
     if not is_numeric(e["data_type"]):
         return (f"{element} holds text or a date, not an amount — "
                 "pick an amount element.")
@@ -1102,6 +1224,9 @@ def statement_family(db, section: str):
     balance-sheet balance on a cash-flow movement row."""
     from validators import DEFAULT_RULES
     from validators.util import load_rules
+    if _is_note(section):               # a note section's family is its candidate set
+        from app import note_lines
+        return note_lines.family(db, section)
     elrs = load_rules(DEFAULT_RULES, db).get("statement_elrs", {}).get(section)
     if not elrs:
         return None
@@ -1185,6 +1310,16 @@ def _statement_sheets(xlsx_path, overrides=None) -> set:
     return set(extract_statements(xlsx_path, overrides).meta["sections"].values())
 
 
+def _intangible_sub_class_note(db) -> str:
+    """What a CS must know when the intangible schedule is filed: the
+    sub-class every row goes under is the binding's, not the workbook's."""
+    member = _fields_cfg()["intangible_schedule"]["sub_member"]
+    label = re.sub(r"\s*\[[^\]]+\]$", "", _std_label(db, member))
+    return (f"Intangible assets are filed as “{label}” — the workbook "
+            f"does not say; change it if they were purchased (the sub-class is set in the "
+            f"note-schedule binding, data/profile_fields.json).")
+
+
 def note_schedule_summary(xlsx_path: str, db, overrides=None, memory=None) -> List[dict]:
     """Read-only view of the note schedules the generator picks up from the
     Note BS / Note PL sheets, so the CS can see what was captured (and how each
@@ -1193,9 +1328,11 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None, memory=None) -> Li
     unit the note was written in and whether it ties to its statement line.
     Robust to a workbook that lacks any given note."""
     from extraction.notes import (extract_share_capital, extract_reserves,
-                                   extract_inventories, extract_ppe_schedule)
+                                   extract_inventories, extract_ppe_schedule,
+                                   extract_intangible_schedule)
     from engine.profile import (share_class_member, reserve_component_member,
-                                 inventory_class_member, ppe_class_member)
+                                 inventory_class_member, ppe_class_member,
+                                 intangible_class_member)
 
     def _src(s):
         return f"{s.sheet}!{s.cell}" if s and s.cell else (s.sheet if s else "")
@@ -1221,7 +1358,8 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None, memory=None) -> Li
     found = {"share_capital_classes": _try(lambda: extract_share_capital(xlsx_path, stmts)),
              "reserves_components": _try(lambda: extract_reserves(xlsx_path, stmts)) or [],
              "inventory_classes": _try(lambda: extract_inventories(xlsx_path, stmts)),
-             "ppe": _try(lambda: extract_ppe_schedule(xlsx_path, stmts)) or []}
+             "ppe": _try(lambda: extract_ppe_schedule(xlsx_path, stmts)) or [],
+             "intangible": _try(lambda: extract_intangible_schedule(xlsx_path, stmts)) or []}
     scales = _try(lambda: scale_notes(found, xlsx_path, db, memory, overrides)) or {}
 
     def _unit(kind):
@@ -1265,15 +1403,19 @@ def note_schedule_summary(xlsx_path: str, db, overrides=None, memory=None) -> Li
             "unit": _unit("inventory_classes"),
             "rows": [{"label": n.component_label, "value": _num(n.value),
                       "source": _src(n.source), "member": m}]})
-    ppe = found["ppe"]
-    if ppe:
-        rows = []
-        for a in ppe:
-            rows.append({"label": a.label,
-                         "value": f"gross {_num(a.gross_closing)} · acc. dep. {_num(a.accumulated_closing)}",
-                         "source": _src(a.source), "member": ppe_class_member(a.label, db)})
-        sections.append({"title": "Property, plant & equipment (by class)",
-                         "member_axis": "asset class", "unit": _unit("ppe"), "rows": rows})
+    for kind, title, member_of in (
+            ("ppe", "Property, plant & equipment (by class)", ppe_class_member),
+            ("intangible", "Intangible assets (by class)", intangible_class_member)):
+        rows = [{"label": a.label,
+                 "value": f"gross {_num(a.gross_closing)} · acc. dep. {_num(a.accumulated_closing)}",
+                 "source": _src(a.source), "member": member_of(a.label, db)}
+                for a in found[kind] if kind == "ppe" or a.gross_closing or a.accumulated_closing]
+        if rows:
+            sections.append({"title": title, "member_axis": "asset class",
+                             "unit": _unit(kind), "rows": rows})
+            if kind == "intangible":         # the sub-class applied, said where it is seen
+                sections[-1]["sub_class"] = _intangible_sub_class_note(db)
+                sections[-1]["unit"]["text"] += ". " + sections[-1]["sub_class"]
     return sections
 
 
@@ -1750,7 +1892,8 @@ def _ties_to(db) -> dict:
     """{schedule kind: statement element its total must equal} from the
     DB-validated bindings (ties_to in profile_fields.json)."""
     cfg = _fields_cfg()
-    out = {"ppe": cfg["ppe_schedule"].get("ties_to")}
+    out = {"ppe": cfg["ppe_schedule"].get("ties_to"),
+           "intangible": cfg.get("intangible_schedule", {}).get("ties_to")}
     for sch in cfg["explicit_schedules"]:
         out[sch["id"]] = sch.get("ties_to")
     bad = sorted(e for e in out.values() if e and db.element(e) is None)
@@ -1985,20 +2128,51 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # share-capital schedule sourced from the workbook's note (overrides any
     # placeholder in profile.json) — real figures, with their source cell
     stmts = _statement_sheets(xlsx_path, overrides)
-    from extraction.notes import extract_ppe_schedule
+    from extraction.notes import extract_ppe_schedule, extract_intangible_schedule
     scn = extract_share_capital(xlsx_path, stmts)
     reserves = extract_reserves(xlsx_path, stmts)
     inv = extract_inventories(xlsx_path, stmts)
     ppe_rows = extract_ppe_schedule(xlsx_path, stmts)
+    ia_rows = extract_intangible_schedule(xlsx_path, stmts)
     # every note in rupees, by evidence: the statement's confirmed scale and
     # the tie to the statement line it breaks down (Skynet's lakhs notes
     # filed as 0 before this)
-    scales = scale_notes({"share_capital_classes": scn, "reserves_components": reserves,
-                          "inventory_classes": inv, "ppe": ppe_rows},
-                         xlsx_path, db, memory, overrides)
+    found = {"share_capital_classes": scn, "reserves_components": reserves,
+             "inventory_classes": inv, "ppe": ppe_rows, "intangible": ia_rows}
+    scales = scale_notes(found, xlsx_path, db, memory, overrides)
+    stmt_lines = (confirmed_line_values(xlsx_path, db, memory, overrides, rounded=False)
+                  if memory is not None else {})
+
+    def tied(kind, year, element=None):
+        """Is the note's total for a year the statement's line? True / False,
+        or None when the statement has no such line (not there, or not
+        confirmed). To the rupee, or a hundredth of the unit the note is
+        written in."""
+        stmt = stmt_lines.get((element or _ties_to(db).get(kind), "I_CY" if year == "cy" else "I_PY"))
+        if stmt is None:
+            return None
+        total = _note_totals(kind, found[kind])[year == "py"]
+        return total is not None and \
+            abs(total - stmt) <= max(Decimal(1), Decimal(scales[kind]["scale"]) / 100)
+
+    def proven(kind, element=None):
+        # this year's total IS the line, and so is last year's wherever the
+        # statement shows last year (a class closed out in the year still
+        # ties at closing: only the opening shows a row is missing)
+        return tied(kind, "cy", element) is True and tied(kind, "py", element) is not False
+
+    # a note whose totals ARE its statement line is complete: only then are
+    # the classes above its rows and the company totals filed (sums of rows)
+    complete = {kind: proven(kind) for kind in scales}
+    # ...or, when a statement shows fixed assets as one line, the schedule's
+    # total is the whole of that line (nothing else is in it)
+    whole_of = _fields_cfg()["ppe_schedule"].get("whole_of")
+    if whole_of and "ppe" in scales and tied("ppe", "cy") is None:
+        complete["ppe"] = proven("ppe", whole_of)
     note_issues = []
     _TITLES = {"share_capital_classes": "Share capital", "reserves_components": "Reserves",
-               "inventory_classes": "Inventories", "ppe": "Fixed assets"}
+               "inventory_classes": "Inventories", "ppe": "Fixed assets",
+               "intangible": "Intangible assets"}
     for kind, info in scales.items():
         if info["ok"] is False:
             note_issues.append(("NOTE_DIFFERS" if info["filed"] else "NOTE_NOT_TIED",
@@ -2010,7 +2184,21 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     if scn is not None and "share_capital_classes" not in skip:
         member = share_class_member(scn.class_label, db)
         if member:
-            profile["share_capital_classes"] = [scn.as_schedule_entry(member)]
+            entry = dict(scn.as_schedule_entry(member),
+                         rollup=complete.get("share_capital_classes", False))
+            # these figures outrank last year's accepted filing when it is
+            # carried forward, so last year's column is filed only when it IS
+            # the statement's previous-year line
+            py_tied = tied("share_capital_classes", "py") is True
+            if "py" in entry and not py_tied:
+                del entry["py"]
+                note_issues.append(("NOTE_NOT_FILED", "Share capital note: its previous-year "
+                                    "figures are not filed — the previous-year share capital "
+                                    "in the note is not the statement's previous-year line "
+                                    "(or that line is not confirmed)."))
+            note_issues += [("NOTE_NOT_FILED", f"Share capital note: {p}.")
+                            for p in scn.problems(prior_year=py_tied)]
+            profile["share_capital_classes"] = [entry]
 
     # reserves-and-surplus schedule: every component of the note, both years
     rsv_entries = []
@@ -2032,7 +2220,8 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                                     f"'{n.component_label}' ({year}): the closing balance "
                                     f"is {gap:,.0f} off opening + the year's movements."))
     if rsv_entries:
-        profile["reserves_components"] = rsv_entries
+        whole = complete.get("reserves_components", False) and len(rsv_entries) == len(reserves)
+        profile["reserves_components"] = [dict(e, rollup=whole) for e in rsv_entries]
 
     # inventories schedule from the note (stock-in-trade class)
     if inv is not None and "inventory_classes" not in skip:
@@ -2040,35 +2229,70 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         if member:
             profile["inventories_classes"] = [inv.as_schedule_entry(member)]
 
-    # PPE-by-class breakdown + movement from the fixed-assets schedule
-    from engine.profile import ppe_class_member, ppe_facts, ppe_movement_facts
-    ppe_classes, ppe_moves = [], []
-    for a in ([] if "ppe" in skip else ppe_rows):
-        member = ppe_class_member(a.label, db)
-        if member:
-            ppe_classes.append({"member": member, "gross": a.gross_closing,
-                                "accumulated": a.accumulated_closing})
-            ppe_moves.append({"member": member, "gross_opening": a.gross_opening,
-                              "additions": a.additions, "disposals": a.disposals,
-                              "accumulated_opening": a.accumulated_opening,
-                              "depreciation": a.depreciation})
-        elif a.gross_closing or a.accumulated_closing:
-            note_issues.append(("NOTE_CLASS_UNMAPPED", f"Fixed-assets schedule: "
-                                f"'{a.label}' matches no asset class in the taxonomy "
-                                f"binding, so it isn't filed."))
-    if ppe_classes:
-        for gen, arg in ((ppe_facts, ppe_classes), (ppe_movement_facts, ppe_moves)):
-            gctx, gfacts = gen(arg, db, rp, cin)
+    # fixed-assets schedule by class: balances, the year's movements, and —
+    # when the schedule is complete — the classes above and the company totals.
+    # Its intangible section is filed only when it ties to its own line.
+    from engine.profile import ppe_class_member, intangible_class_member, asset_schedule_facts
+    for kind, rows, member_of, schedule, what in (
+            ("ppe", ppe_rows, ppe_class_member, "ppe_schedule", "Fixed-assets schedule"),
+            ("intangible", ia_rows if complete.get("intangible") else [],
+             intangible_class_member, "intangible_schedule",
+             "Fixed-assets schedule, intangible assets")):
+        classes, no_member = [], []
+        for a in ([] if kind in skip else rows):
+            member = member_of(a.label, db)
+            if member:
+                classes.append({"member": member, "label": a.label, "gross": a.gross_closing,
+                                "accumulated": a.accumulated_closing,
+                                "gross_opening": a.gross_opening,
+                                "additions": a.additions, "disposals": a.disposals,
+                                "accumulated_opening": a.accumulated_opening,
+                                "depreciation": a.depreciation,
+                                "accumulated_disposals": a.accumulated_disposals})
+            elif any(getattr(a, f) for f in a.FIGURES):    # any figure: an opening, a disposal
+                no_member.append(a.label)
+        for label in no_member:
+            note_issues.append(("NOTE_CLASS_UNMAPPED", f"{what}: "
+                                f"'{label}' matches no asset class in the taxonomy "
+                                f"binding, so it isn't filed."
+                                + (" The classes above the other rows and the schedule's "
+                                   "totals are left out too: without this row they would "
+                                   "not add up." if classes and complete.get(kind) else "")))
+        if kind == "intangible":             # a class with no figure is not one the company has
+            classes = [c for c in classes
+                       if any(v for k, v in c.items() if k not in ("member", "label"))]
+        if classes:
+            gctx, gfacts = asset_schedule_facts(
+                classes, db, rp, cin, schedule=schedule,
+                rollup=complete.get(kind, False) and not no_member, issues=note_issues)
             contexts.extend(gctx)
             facts.extend(gfacts)
+            if kind == "intangible":
+                note_issues.append(("NOTE_SUBCLASS_ASSUMED", _intangible_sub_class_note(db)))
 
     # multi-axis classifications the CS confirmed (borrowings etc.)
-    from engine.profile import classified_facts
+    from engine.profile import classified_facts, _round_thousands
     from extraction.notes import extract_note_lines
     classifications, classified_notes = [], []
     for note in load_classification_notes(db):
         lines, reader = note_lines_with_reader(xlsx_path, note["note_title"], note_lines)
-        mine = [{"element": rec["element"], "value": line.value, "members": rec["members"]}
+        # previous-year column too; the members above each line's own and the
+        # note's totals only once every figured line of the note is classified
+        # — and they add up to the statement line the note breaks down, this
+        # year and (where the statement shows it) last year: the same tie
+        # CLASSIFIED_NOT_TIED warns about
+        whole = all(memory.classification_lookup(l.label) for l in lines if l.value or l.py_value)
+        line_el = next((b["element"] for b in load_footnote_notes(db)
+                        if normalize_label(b["note_title"]) == normalize_label(note["note_title"])), None)
+        for ctx, total in (("I_CY", sum((l.value or 0 for l in lines), Decimal(0))),
+                           ("I_PY", sum((l.py_value or 0 for l in lines), Decimal(0)))):
+            stmt = stmt_lines.get((line_el, ctx))
+            if (stmt is None and ctx == "I_CY") or (
+                    stmt is not None and _round_thousands(total) != _round_thousands(stmt)):
+                whole = False
+        up = next((ax["qname"] for ax in note["axes"] if ax.get("rollup") and whole), None)
+        mine = [{"element": rec["element"], "value": line.value, "members": rec["members"],
+                 "py_value": line.py_value, "rollup_axis": up, "rollup_roles": note.get("roles")}
                 for line in lines
                 for rec in [memory.classification_lookup(line.label)] if rec]
         classifications += mine
@@ -2091,7 +2315,7 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                         f"shows it is not a line of the note, so it is no longer "
                         f"filed there. Check it on Classify."))
     if classifications:
-        cctx, cfacts = classified_facts(classifications, db, rp, cin)
+        cctx, cfacts = classified_facts(classifications, db, rp, cin, issues=note_issues)
         contexts.extend(cctx)
         facts.extend(cfacts)
 
@@ -2248,6 +2472,17 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                                   value=format(Decimal(val).normalize(), "f"),
                                   unit_id=unit_id, decimals=decimals))
 
+    # the parts of each statement line that its note breaks it into, as the
+    # CS confirmed them on Review (app/note_lines.py)
+    from app import note_lines as breakdowns
+    try:
+        breakdown_facts, breakdown_issues = breakdowns.confirmed_facts(
+            xlsx_path, db, memory, items, labels, confirmed, signs, facts, note_lines)
+    except Exception as exc:              # the filing is then exactly as without notes
+        logging.exception("note breakdowns could not be filed: %s", xlsx_path)
+        breakdown_facts, breakdown_issues = [], [breakdowns.failed(exc)]
+    facts.extend(breakdown_facts)
+
     # nil-able disclosures (investments note, aged receivables): filed only
     # when the statements or the CS make them known — after the primaries
     filed = {(f.element, f.context_id): f.value for f in facts}
@@ -2312,6 +2547,8 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     report.extend(fidelity_findings(xml, facts))
     for code, msg in note_issues + skel["findings"]:
         report.add(code, Severity.WARNING, msg)
+    for code, msg, severity in breakdown_issues:
+        report.add(code, severity, msg)
     if last_year_xml:
         try:
             report.extend(prior_year_findings(facts, contexts, rp, last_year_xml))
@@ -2507,7 +2744,9 @@ def preview_html(rows) -> str:
 
     for section in sorted(by_section, key=lambda s: SECTION_ORDER.get(s, 99)):
         rows_here = by_section[section]
-        title = esc(SECTION_TITLE.get(section, section))
+        title = esc((g(rows_here[0], "note") or {}).get("title") and
+                    f"Note — {g(rows_here[0], 'note')['title']}"
+                    or SECTION_TITLE.get(section, section))
         parts.append(
             f"<h2>{title} <span class='count'>· {len(rows_here)} line"
             f"{'' if len(rows_here) == 1 else 's'}</span></h2>"

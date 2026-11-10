@@ -596,8 +596,10 @@ def test_layout_note_lines_are_used_only_when_proven(tmp_path, monkeypatch):
 
 
 def _classified_values(out, db):
+    """The distinct figures filed under the note's element (a fully classified
+    note also files the members above its lines and its totals: same figure)."""
     element = services.load_classification_notes(db)[0]["element"]
-    return [int(str(f.value)) for f in out["facts"] if f.element == element]
+    return sorted({int(str(f.value)) for f in out["facts"] if f.element == element})
 
 
 def test_probe_500_is_filed_not_620(tmp_path, db):

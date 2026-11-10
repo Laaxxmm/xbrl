@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "taxonomy": "C&I Taxonomy 2016",
-  "description": "Binding of client profile fields to taxonomy elements for the company-master facts that come from profile.json (not the financials). Every element is validated against taxonomy.db at load (fail closed). Values live in data/clients/<CIN>/profile.json; reporting-period dates are injected from the filing's reporting period. Carry-forward (app/carry_forward.py) reads these bindings in reverse from last year's filing. A binding may carry a \"carry\" marker: \"standing\" (true until someone changes it - quoted beside the empty input and offered as a tick on the Questions page) or \"this_year\" (true only for the year it was filed - quoted beside the empty input, never offered as a tick). Neither is ever put into an input or saved without the CS acting on it. Unmarked bindings are classed from taxonomy.db: a date or numeric type, or an instant element, is this year's; anything else is standing. The marker is only for what the taxonomy cannot tell: a date that never changes (registration, birth) or a yes/no or narrative about the year itself (the auditor's CARO remarks, 'during the year' questions, whether a rule applies to the company or it has subsidiaries / associates / joint ventures this year, share-allotment status, notes that quote the year's figures).",
+  "description": "Binding of client profile fields to taxonomy elements for the company-master facts that come from profile.json (not the financials). Every element is validated against taxonomy.db at load (fail closed). Values live in data/clients/<CIN>/profile.json; reporting-period dates are injected from the filing's reporting period. Carry-forward (app/carry_forward.py) reads these bindings in reverse from last year's filing. A binding may carry a \"carry\" marker: \"standing\" (true until someone changes it - quoted beside the empty input and offered as a tick on the Questions page) or \"this_year\" (true only for the year it was filed - quoted beside the empty input, never offered as a tick). Neither is ever put into an input or saved without the CS acting on it. Unmarked bindings are classed from taxonomy.db: a date or numeric type, or an instant element, is this year's; anything else is standing. The marker is only for what the taxonomy cannot tell: a date that never changes (registration, birth) or a yes/no or narrative about the year itself (the auditor's CARO remarks, 'during the year' questions, whether a rule applies to the company or it has subsidiaries / associates / joint ventures this year, share-allotment status, notes that quote the year's figures). Note schedules (explicit_schedules, ppe_schedule, intangible_schedule): the *_members lists bind a workbook class label to the LOWEST taxonomy member it names; the classes above it are never bound here - the generator files them from taxonomy.db's domain hierarchy. An explicit schedule's \"rollup\" block lists the fields that are also filed for each class above an entry's member (\"parents\") and for the company total without the dimension (\"total\"), as the sum of the rounded figures filed beneath; a field left out is one the statement itself files at that level (share capital, the year's profit) or one that does not add up (par value). A schedule's rows are filed on their own; the classes above them and the company totals are filed only when the schedule is shown complete - its total is its \"ties_to\" statement line at this year end and, wherever the statement shows it, at the previous year end (or, when that line is not on the statement, the whole of the \"whole_of\" line: fixed assets with nothing else in them) - and no row with a figure is left unbound. ppe_schedule / intangible_schedule name the class, sub-class and gross / accumulated axes and members (\"sub_member\" is the sub-class every row is filed under), the balance element, and \"movement_elements\": additions, disposals, disposals_others (the same figure - a disposal not by demerger), depreciation, and changes (the class's total movement); a key left out is not filed, which is why intangible_schedule files balances only. classification_notes: the axis marked \"rollup\": true is the one whose members form a hierarchy - once every line of the note is classified, each line is also filed under the members above its own on that axis and once without the axis (the total of the other members). Every schedule names its own note role(s) under \"roles\" (the taxonomy draws the same member under different parents in different notes, so the classes above a row are taken from these roles only - a member they put under more than one parent gets no class above it) and, under \"class_members\", the list that binds workbook labels to its members. At load each role must be a role of the taxonomy that gives the axis one domain head (its default member), every bound member - a class, the sub-class, gross, accumulated - must be a member of its axis in those roles, and a \"rollup\" block may name only the schedule's own fields; anything else fails closed.",
   "company_identity": [
     {
       "field": "cin",
@@ -373,11 +373,11 @@
   "ppe_class_members": [
     {
       "label": "plant and machinery",
-      "member": "PlantAndEquipmentMember"
+      "member": "FactoryEquipmentsMember"
     },
     {
       "label": "plant machinery",
-      "member": "PlantAndEquipmentMember"
+      "member": "FactoryEquipmentsMember"
     },
     {
       "label": "computer",
@@ -405,11 +405,11 @@
     },
     {
       "label": "electrical equipment",
-      "member": "OtherTangibleAssetsMember"
+      "member": "OtherTangibleAssetsOthersMember"
     },
     {
       "label": "electrical equipments",
-      "member": "OtherTangibleAssetsMember"
+      "member": "OtherTangibleAssetsOthersMember"
     },
     {
       "label": "vehicle",
@@ -432,6 +432,20 @@
       "member": "LandMember"
     }
   ],
+  "intangible_class_members": [
+    {
+      "label": "computer software",
+      "member": "ComputerSoftwareMember"
+    },
+    {
+      "label": "software",
+      "member": "ComputerSoftwareMember"
+    },
+    {
+      "label": "goodwill",
+      "member": "GoodwillMember"
+    }
+  ],
   "classification_notes": [
     {
       "id": "borrowings",
@@ -444,12 +458,16 @@
         },
         {
           "qname": "in-gaap:ClassificationOfBorrowingsAxis",
-          "label": "Type of borrowing"
+          "label": "Type of borrowing",
+          "rollup": true
         },
         {
           "qname": "in-gaap:SubclassificationOfBorrowingsAxis",
           "label": "Security"
         }
+      ],
+      "roles": [
+        "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesBorrowings"
       ]
     }
   ],
@@ -471,7 +489,11 @@
           "field": "inventories",
           "element": "Inventories"
         }
-      ]
+      ],
+      "roles": [
+        "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesSubclassificationAndNotesOnLiabilitiesAndAssets5"
+      ],
+      "class_members": "inventory_class_members"
     },
     {
       "id": "reserves_components",
@@ -520,7 +542,23 @@
           "field": "dividend",
           "element": "DividendAppropriation"
         }
-      ]
+      ],
+      "rollup": {
+        "total": [
+          "reserves_closing",
+          "additions",
+          "changes",
+          "other_additions",
+          "other_appropriations",
+          "transfer_general_reserve",
+          "appropriations_dividend",
+          "appropriation_bonus"
+        ]
+      },
+      "roles": [
+        "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesReservesAndSurplus"
+      ],
+      "class_members": "reserve_component_members"
     },
     {
       "id": "share_capital_classes",
@@ -560,8 +598,73 @@
         {
           "field": "par_value_per_share",
           "element": "ParValuePerShare"
+        },
+        {
+          "field": "shares_subscribed",
+          "element": "NumberOfSharesSubscribed"
+        },
+        {
+          "field": "value_shares_subscribed",
+          "element": "ValueOfSharesSubscribed"
+        },
+        {
+          "field": "shares_paid_up",
+          "element": "NumberOfSharesPaidUp"
+        },
+        {
+          "field": "value_shares_paid_up",
+          "element": "ValueOfSharesPaidUp"
+        },
+        {
+          "field": "value_shares_called",
+          "element": "ValueOfSharesCalled"
+        },
+        {
+          "field": "calls_unpaid",
+          "element": "CallsUnpaid"
+        },
+        {
+          "field": "shares_outstanding",
+          "element": "NumberOfSharesOutstanding"
         }
-      ]
+      ],
+      "rollup": {
+        "parents": [
+          "share_capital",
+          "shares_authorised",
+          "value_shares_authorised",
+          "shares_issued",
+          "value_shares_issued",
+          "shares_subscribed_fully_paid",
+          "value_shares_subscribed_fully_paid",
+          "shares_subscribed",
+          "value_shares_subscribed",
+          "shares_paid_up",
+          "value_shares_paid_up",
+          "value_shares_called",
+          "calls_unpaid",
+          "shares_outstanding"
+        ],
+        "total": [
+          "shares_authorised",
+          "value_shares_authorised",
+          "shares_issued",
+          "value_shares_issued",
+          "shares_subscribed_fully_paid",
+          "value_shares_subscribed_fully_paid",
+          "shares_subscribed",
+          "value_shares_subscribed",
+          "shares_paid_up",
+          "value_shares_paid_up",
+          "value_shares_called",
+          "calls_unpaid",
+          "shares_outstanding"
+        ]
+      },
+      "roles": [
+        "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesShareCapital"
+      ],
+      "class_members": "share_class_members"
     }
   ],
   "disclosures": [
@@ -963,9 +1066,10 @@
   },
   "ppe_schedule": {
     "ties_to": "TangibleAssets",
+    "whole_of": "FixedAssets",
     "class_axis": "ClassesOfTangibleAssetsAxis",
     "sub_axis": "SubClassesOfTangibleAssetsAxis",
-    "owned_member": "OwnedAssetsMember",
+    "sub_member": "OwnedAssetsMember",
     "carry_axis": "CarryingAmountAccumulatedDepreciationAndGrossCarryingAmountAxis",
     "gross_member": "GrossCarryingAmountMember",
     "accumulated_member": "AccumulatedDepreciationAndImpairmentMember",
@@ -973,8 +1077,29 @@
     "movement_elements": {
       "additions": "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
       "disposals": "DisposalsTangibleAssets",
-      "depreciation": "DepreciationTangibleAssets"
-    }
+      "depreciation": "DepreciationTangibleAssets",
+      "disposals_others": "DisposalsTangibleAssetsOthers",
+      "changes": "ChangesInTangibleAssets"
+    },
+    "roles": [
+      "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesTangibleAssets"
+    ],
+    "class_members": "ppe_class_members"
+  },
+  "intangible_schedule": {
+    "ties_to": "IntangibleAssets",
+    "class_axis": "ClassesOfIntangibleAssetsAxis",
+    "sub_axis": "SubClassesOfIntangibleAssetsAxis",
+    "sub_member": "InternallyGeneratedIntangibleAssetsMember",
+    "carry_axis": "CarryingAmountAccumulatedAmortizationAndImpairmentAndGrossCarryingAmountAxis",
+    "gross_member": "GrossCarryingAmountMember",
+    "accumulated_member": "AccumulatedAmortizationAndImpairmentMember",
+    "element": "IntangibleAssets",
+    "movement_elements": {},
+    "roles": [
+      "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesIntangibleAssets"
+    ],
+    "class_members": "intangible_class_members"
   },
   "company_identity_note": "Company-details screen: 'from: filing' fields are injected from the filing (CIN, period dates), not typed; 'fixed' fields are set by the engine (every amount is filed in INR rounded to '000) and shown read-only; 'prefill: client_name' seeds the Step-1 company name. 'format_as' borrows a taxonomy type's format facets for an element the taxonomy types as plain text (the entity PAN); 'label' replaces an awkward taxonomy label.",
   "company_entities": [

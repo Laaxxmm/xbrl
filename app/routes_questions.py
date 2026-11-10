@@ -115,7 +115,8 @@ def checks():
             cin, fy, memory=mem, db=current_app.taxonomy, xlsx=xlsx,
             overrides=wizard._sheet_config(cin, fy),
             last_year_xml=wizard._last_year_xml(cin, fy),
-            report_docx=wizard._report_docx(cin, fy)) if xlsx else False
+            report_docx=wizard._report_docx(cin, fy),
+            note_lines=wizard._note_lines(cin, fy)) if xlsx else False
         qs = _open(cin, fy, rows, mem, generated)
     except Exception:
         current_app.logger.exception("questions: checks failed for %s %s", cin, fy)
@@ -173,7 +174,7 @@ def answer_agreed():
     con.close()
     done = [(r["label"], mem.element_for(r["label"], section)) for r in greens
             if mem.element_for(r["label"], section)]
-    title = services.SECTION_TITLE.get(section, section)
+    title = services.section_title(section, current_app.taxonomy)
     return _saved(f"{n} line{'s' if n != 1 else ''} confirmed in the {title}",
                   undo={"section": section, "lines": done} if done else None)
 

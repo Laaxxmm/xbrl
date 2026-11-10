@@ -674,10 +674,13 @@ def process():
     if request.method == "POST":
         if not xlsx:
             return redirect(url_for("wizard.upload"))
+        notes_read = {}                  # notes matched to no statement line / unreadable
         try:
             rows = services.process_filing(xlsx, current_app.taxonomy,
                                            _memory(cin), overrides=overrides,
-                                           fy=fy, last_year_xml=_last_year_xml(cin, fy))
+                                           fy=fy, last_year_xml=_last_year_xml(cin, fy),
+                                           note_lines=_note_lines(cin, fy),
+                                           note_report=notes_read)
         except Exception as exc:                     # malformed/unreadable workbook
             current_app.logger.exception("process_filing failed for %s", xlsx)
             return render_template(
@@ -694,6 +697,8 @@ def process():
                        "and figure columns — or use our template."))
         with open(os.path.join(_filing_dir(cin, fy), "review.json"), "w") as fh:
             json.dump(services.rows_to_dicts(rows), fh)
+        with open(os.path.join(_filing_dir(cin, fy), "review_notes.json"), "w") as fh:
+            json.dump(notes_read, fh)
         # extraction tie-out gate: prove every CY/PY figure was captured
         from extraction.tieout import tieout_report
         try:
@@ -785,7 +790,19 @@ def review():
         sections.setdefault(r["section"], []).append(r)
     ordered = sorted(sections.items(),
                      key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
-    titled = [(services.SECTION_TITLE.get(s, s), s, rs) for s, rs in ordered]
+    titled = [(services.section_title(s, current_app.taxonomy), s, rs) for s, rs in ordered]
+    # a note's section says which statement line it breaks down, and when
+    # that line has since been confirmed as another element (its parts then
+    # differ: Process again)
+    breakdowns = {s: dict(rs[0]["note"], lines=len(rs), stale=(
+        mem.element_for(rs[0]["note"]["of"], rs[0]["note"]["of_section"])
+        or rs[0]["note"]["parent"]) != rs[0]["note"]["parent"])
+        for s, rs in ordered if rs[0].get("note")}
+    notes_read = {}
+    npath = os.path.join(_filing_dir(cin, fy), "review_notes.json")
+    if os.path.exists(npath):
+        with open(npath) as fh:
+            notes_read = json.load(fh) or {}
     n_confirmed = sum(1 for r in rows if r["confirmed_element"])
     n_reused = sum(1 for r in rows if r.get("from_memory"))
     has_api = bool(os.environ.get("ANTHROPIC_API_KEY"))
@@ -819,6 +836,9 @@ def review():
               if c.get("sheet") is None}          # the CS marked "not present"
     asked = _reading_questions(cin, fy)
     return render_template("step4_review.html", step=4, sections=titled, absent=absent,
+                           breakdowns=breakdowns, section_titles=services.SECTION_TITLE,
+                           notes_untied=notes_read.get("untied") or [],
+                           notes_error=notes_read.get("error"),
                            reading_open=len(asked),
                            reading_blocking=sum(1 for q in asked if q["blocking"]),
                            total=len(rows), confirmed=n_confirmed,

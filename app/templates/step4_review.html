@@ -301,7 +301,22 @@
 </div>
 {% endif %}
 
+{% macro notes_line() %}
+{% if notes_untied or notes_error %}
+<div class="card" id="notes-unmatched">
+  {% if notes_error %}<p class="hint" style="margin:0">The notes that break statement lines
+    down could not be read ({{ notes_error }}), so none is offered below. The statements are
+    unaffected.</p>{% endif %}
+  {% if notes_untied %}<p class="hint" style="margin:0"><strong>{{ notes_untied|length }}
+    note{{ 's' if notes_untied|length != 1 }} could not be matched to a statement line</strong>
+    and {{ 'are' if notes_untied|length != 1 else 'is' }} not offered:
+    {% for u in notes_untied %}“{{ u.title }}” ({{ u.why }}){% if not loop.last %}; {% endif %}{% endfor %}.</p>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+{% set shown = namespace(notes=false) %}
 {% for title, scode, rows in sections %}
+{% if not shown.notes and scode not in section_titles %}{{ notes_line() }}{% set shown.notes = true %}{% endif %}
 {% set greens = rows | selectattr('confidence', 'equalto', 'green') | rejectattr('confirmed_element') | list %}
 <div class="card" id="section-{{ scode }}">
   <div class="section-card-head">
@@ -316,6 +331,19 @@
         Confirm all green ({{ greens | length }})</button>
     </form>
   </div>
+  {% set bd = breakdowns.get(scode) %}
+  {% if bd %}
+  <p class="hint" style="margin:8px 0 10px">The note “{{ bd.title }}” breaks down
+    “{{ bd.of }}” ({{ section_titles.get(bd.of_section, bd.of_section) }}), filed as {{ bd.parent }}.
+    Each line can be filed under one of that line's parts{% if bd.unit != 1 %}; figures are shown
+    in rupees (the note is written in units of {{ "{:,}".format(bd.unit) }}){% endif %}.
+    Nothing of the note is filed until every line is confirmed or marked not filed; lines
+    confirmed under the same element are added together.
+    {% if bd.py == false %}Its previous-year figures do not add up to that line's, so only this
+    year's are offered.{% endif %}</p>
+  {% if bd.stale %}<p class="badge amber" style="margin:0 0 10px">“{{ bd.of }}” is now confirmed
+    as another element — run Process again to refresh this note's lines.</p>{% endif %}
+  {% endif %}
   <table>
     <caption class="sr-only">{{ title }} line items, proposed MCA element and status</caption>
     <thead>
@@ -401,6 +429,7 @@
   <p class="no-rows" hidden>No line items in {{ title }} match the current filter.</p>
 </div>
 {% endfor %}
+{% if not shown.notes %}{{ notes_line() }}{% endif %}
 
 <div class="card">
   <p class="actions" style="margin:0">

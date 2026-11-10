@@ -14,6 +14,9 @@ one failure this tool must never ship. Target: zero. Exit code 1 on any.
     python3 scripts/accuracy.py --prior simulated   # + last year's filing
     python3 scripts/accuracy.py --live              # real model, key from .env
     python3 scripts/accuracy.py --client NAME --json out.json --min-right 90
+    python3 scripts/accuracy.py --notes             # the note lines instead
+                                                    # (app/note_lines.py), read
+                                                    # by the rule reader only
 
 The client set is data/clients/_accuracy_set.json (gitignored: client names
 and paths never land in a tracked file). No element names live in this file
@@ -189,8 +192,11 @@ def _source_elements(db, value) -> set:
     return set()
 
 
-def score_client(db, cfg: dict, prior: str = "none") -> list:
-    """One record per labelled line with a non-zero current-year figure."""
+def score_client(db, cfg: dict, prior: str = "none", notes: bool = False) -> list:
+    """One record per labelled line with a non-zero current-year figure:
+    the statements' lines, or (notes) the lines of the notes that break a
+    statement line down — truth then is among that line's parts, and the
+    records are grouped as N-BS / N-PL."""
     from app.services import process_filing, reporting_period_from_fy
     from matcher.memory import ClientMemory
     rp = reporting_period_from_fy(cfg["fy"], cfg.get("year_end"))
@@ -204,12 +210,15 @@ def score_client(db, cfg: dict, prior: str = "none") -> list:
                               overrides=cfg.get("sheets"), fy=cfg["fy"], **kwargs)
     out = []
     for r in rows:
-        if r.is_unlabelled or not r.label.strip() or r.cy_value in (None, 0):
+        note = getattr(r, "note", None)
+        if (r.is_unlabelled or not r.label.strip() or r.cy_value in (None, 0)
+                or bool(note) != notes):
             continue
         truth = truth_elements(db, filed, r.section, r.cy_value, r.py_value, rp.cy_end, rp.py_end)
         sources = getattr(r, "sources", None) or {}
         out.append({
-            "client": cfg["name"], "section": r.section, "label": r.label,
+            "client": cfg["name"], "section": "N-" + note["of_section"] if note else r.section,
+            "label": r.label,
             "proposed": r.proposed_element, "confidence": r.confidence,
             "truth": sorted(truth), "scored": scorable(truth),
             "right": r.proposed_element in truth,
@@ -243,7 +252,7 @@ def tally(records: list) -> dict:
 
 
 def run(config: str = DEFAULT_CONFIG, live: bool = False, prior: str = "none",
-        client: str = None, db=None) -> dict:
+        client: str = None, db=None, notes: bool = False) -> dict:
     """Score the accuracy set. Offline removes the API key for the run (and
     puts it back after); live loads it from .env. Never prints the key."""
     clients = [c for c in load_config(config) if client in (None, c["name"])]
@@ -265,7 +274,7 @@ def run(config: str = DEFAULT_CONFIG, live: bool = False, prior: str = "none",
         accepted = pipeline_accepts_prior_map()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")              # openpyxl style chatter
-            records = [r for c in clients for r in score_client(db, c, prior)]
+            records = [r for c in clients for r in score_client(db, c, prior, notes)]
     finally:
         if had is None:
             os.environ.pop(KEY, None)
@@ -351,8 +360,10 @@ def main(argv=None) -> int:
     ap.add_argument("--json", metavar="PATH", help="write a machine-readable copy")
     ap.add_argument("--min-right", type=int, metavar="N",
                     help="fail when total first-proposal-right is below N")
+    ap.add_argument("--notes", action="store_true",
+                    help="score the lines of the note breakdowns instead of the statements'")
     a = ap.parse_args(argv)
-    res = run(a.config, live=a.live, prior=a.prior, client=a.client)
+    res = run(a.config, live=a.live, prior=a.prior, client=a.client, notes=a.notes)
     print(format_report(res))
     if a.json:
         with open(a.json, "w", encoding="utf-8") as f:

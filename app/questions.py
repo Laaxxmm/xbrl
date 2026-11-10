@@ -123,15 +123,20 @@ def _mapping_question(r, db) -> dict:
                          (("cy_value", "This year"), ("py_value", "Last year"))
                          if to_decimal(r.get(key)))
     why = r.get("hint") or "; ".join(r.get("reasons") or [])
-    title = services.SECTION_TITLE.get(r["section"], r["section"])
-    return _q(r["rid"], "mapping", title,
-              f"Which line of the MCA form should “{r['label']}” be filed under?",
-              " ".join(x for x in (f"{figures} — from {r['source']}." if r.get("source")
-                                   else figures, _in_words(why, labels)) if x),
-              "choice", options,
-              action="confirms the line under the chosen element, or marks it not filed",
-              label=r["label"], section=r["section"], confidence=r.get("confidence"),
-              proposed=proposal)
+    title = services.section_title(r["section"], db)
+    q = _q(r["rid"], "mapping", title,
+           f"Which line of the MCA form should “{r['label']}” be filed under?",
+           " ".join(x for x in (f"{figures} — from {r['source']}." if r.get("source")
+                                else figures, _in_words(why, labels)) if x),
+           "choice", options,
+           action="confirms the line under the chosen element, or marks it not filed",
+           label=r["label"], section=r["section"], confidence=r.get("confidence"),
+           proposed=proposal)
+    if r.get("note"):                # a note's line: Generate does not wait for it —
+        q["blocking"] = False        # an unsettled note is simply not broken down
+        q["question"] = (f"Which part of “{r['note']['of']}” is “{r['label']}” "
+                         f"(note “{r['note']['title']}”)?")
+    return q
 
 
 def mapping_questions(rows, db) -> list:
@@ -141,7 +146,7 @@ def mapping_questions(rows, db) -> list:
     out = []
     for section, grp in groupby(rows, key=lambda r: r["section"]):
         grp = list(grp)
-        title = services.SECTION_TITLE.get(section, section)
+        title = services.section_title(section, db)
         greens = green_pending(grp)
         if greens:
             n = len(greens)
@@ -204,13 +209,14 @@ def total_questions(rows, memory, db, xlsx, overrides) -> list:
 
 # ---- decisions the Generate screen offers ------------------------------
 def run_checks(cin, fy, *, memory, db, xlsx, overrides=None, last_year_xml=None,
-               report_docx=None) -> dict:
+               report_docx=None, note_lines=None) -> dict:
     """Build and validate the filing exactly as Generate does (nothing is
     written) — the only way to learn its one-click decisions. Deterministic,
-    no model call; a few seconds on a real workbook."""
+    no model call; a few seconds on a real workbook. note_lines: the layout
+    read's proven note lines, as Generate is given them."""
     return services.generate_from_confirmed(
         xlsx, fy, cin, memory, db, report_docx=report_docx, overrides=overrides,
-        last_year_xml=last_year_xml)
+        last_year_xml=last_year_xml, **({"note_lines": note_lines} if note_lines else {}))
 
 
 def decision_questions(generated, asked=()) -> list:

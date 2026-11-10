@@ -44,9 +44,10 @@ def test_process_filing_returns_review_rows(rows):
     assert len(rows) > 20
     sections = {r.section for r in rows}
     assert {"BS", "PL", "CFS"} <= sections
-    # statement ordering: all BS rows before PL before CFS
+    # statement ordering: all BS rows before PL before CFS, then the notes
+    # that break a statement line down (app/note_lines.py)
     order = [r.section for r in rows]
-    assert order == sorted(order, key=lambda s: {"BS": 0, "PL": 1, "CFS": 2}[s])
+    assert order == sorted(order, key=lambda s: {"BS": 0, "PL": 1, "CFS": 2}.get(s, 3))
 
 
 def test_review_rows_have_confidence_and_candidates(rows, db):
@@ -295,7 +296,7 @@ def test_note_schedule_summary_captures_notes(db):
         for r in s["rows"]:
             assert r["source"]
     ppe = next(s for s in secs if "Property" in s["title"])
-    assert any(r["member"] == "PlantAndEquipmentMember" for r in ppe["rows"])
+    assert any(r["member"] == "FactoryEquipmentsMember" for r in ppe["rows"])   # the lowest class it names
 
 
 def test_search_elements_constrained_to_taxonomy(db):
