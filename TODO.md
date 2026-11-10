@@ -779,6 +779,36 @@ Streams G / H (10 Nov 2026):
       three clients: tangible assets 147, share capital 116, income/expense
       sub-classification 106, liabilities/assets sub-classification 64.
 
+Layout reader wired in (10 Nov 2026) — app/reading.py; the rule reader stays
+the source of statement figures:
+- [x] Runs once per workbook in a background thread after upload (AI key
+      set), cached in the filing dir (layout.json keyed by the workbook's
+      sha256; reading.json = verify() findings; reading_ack.json = "Seen").
+      No key / failed / running / stale -> the wizard behaves as before.
+- [x] /sheets: the layout's sheets pre-selected ("chosen by reading the
+      workbook"), unit + the cell stating it; no scale pre-selected when the
+      two readers' suggestions differ; wrong-year refusal and CS-confirmed
+      scale unchanged; a late layout that disagrees sends the CS back to
+      Sheets and says why.
+- [x] verify() findings become questions ("How the workbook was read").
+      Blocking until "Seen": the readers disagree on a filed statement
+      figure, or the statement is filed from a sheet the layout did not
+      choose. /download, /signoff, /final are held back while one is open.
+- [x] Generic note lines come from the layout ONLY when proven: the title
+      cell is the note's title, lines stop at the note's total and add up to
+      it, and the proof holds nothing against that note; else the rule
+      reader. (Review blocker: an overrunning region filed 620 for 500.)
+      New warning CLASSIFIED_NOT_TIED when classified lines don't add up to
+      the statement figure, whichever reader supplied them.
+- [x] /reading.xlsx: "how we read your financials" in the template layout
+      with source cells (captions written as text).
+- [ ] Unmeasured: how many false-alarm reading questions real workbooks
+      raise (one live workbook: 1, a note range). Note-line switch and the
+      blocking path proven on synthetic workbooks only.
+- [ ] Scale form offers rupees / thousands / lakhs only: a workbook in
+      crores or millions is detected but cannot be converted.
+- [ ] Process still lands on Review, not /questions.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
