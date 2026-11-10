@@ -137,9 +137,13 @@
       <a class="btn" href="{{ url_for('wizard.download') }}">Download XML</a>
       <a class="btn secondary" href="{{ url_for('wizard.preview') }}" target="_blank"
          rel="noopener">Preview (print / PDF)<span class="sr-only"> — opens in a new tab</span></a>
+      <a class="btn secondary" href="{{ url_for('compare.compare') }}">Compare with a filed XML</a>
       <a class="btn secondary" href="{{ url_for('wizard.final') }}">Final gate →</a>
     </div>
   {% else %}
+    <p class="hint">Have this year's XML from another filing provider?
+      <a href="{{ url_for('compare.compare') }}">Compare this file with it, fact by fact</a>
+      before you sign off.</p>
     <form method="post" action="{{ url_for('wizard.signoff') }}" class="card" style="box-shadow:none;margin:8px 0;background:var(--surface-2)">
       <h3 style="margin-top:0">Sign off this exact file</h3>
       <label for="reviewer">Reviewing CS — your full name</label>

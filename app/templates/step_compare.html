@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Compare with a filed XML{% endblock %}
+{% block body %}
+<style>
+  details.cmp > summary {
+    cursor: pointer; display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap;
+    font-weight: 720; font-size: 15px; color: var(--ink);
+  }
+  details.cmp > summary .spacer { flex: 1 1 auto; }
+  details.cmp > summary { list-style: none; }
+  details.cmp > summary::-webkit-details-marker { display: none; }
+  details.cmp > summary::before { content: "▸"; color: var(--muted); }
+  details.cmp[open] > summary::before { content: "▾"; }
+  details.cmp[open] > summary { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .chip[aria-current="true"] {
+    border-color: var(--primary-line); background: var(--primary-soft); color: var(--primary-ink);
+  }
+  .cmp-val { max-width: 320px; overflow-wrap: anywhere; }
+</style>
+
+<div class="page-head">
+  <p class="eyebrow">Check · Compare</p>
+  <h1>Compare with a filed XML</h1>
+  <p class="lead">Upload the XML another filer produced for this same company and
+  year — or the one MCA accepted — and we set it beside ours, fact by fact.
+  You see what agrees, what differs and what one file carries that the other
+  does not. The reference is only read; nothing from it enters your filing.</p>
+</div>
+
+{% if not generated %}
+<div class="card">
+  <div class="callout warning" role="status">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <strong>No XML has been generated for this filing yet.</strong>
+      There is nothing of ours to compare. Generate the filing first, then come back.
+    </div>
+  </div>
+  <p class="actions" style="margin:0">
+    <a class="btn" href="{{ url_for('wizard.generate') }}">Go to Generate →</a>
+  </p>
+</div>
+{% else %}
+<div class="card">
+  {% if error %}
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">{{ error }}</div>
+  </div>
+  {% endif %}
+  <form method="post" action="{{ url_for('compare.compare') }}" enctype="multipart/form-data"
+        onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Comparing…';">
+    <label for="reference_xml">Reference XML <span class="muted">— same company, same financial year</span></label>
+    <input id="reference_xml" type="file" name="reference_xml" accept=".xml,application/xml,text/xml"
+           {% if not reference_name %}required{% endif %} aria-describedby="reference-hint">
+    <p class="hint" id="reference-hint">
+      {% if reference_name %}On file: <span class="src">{{ reference_name }}</span> —
+      choosing a new file replaces it.{% else %}The XBRL instance document (.xml), not the
+      AOC-4 form or a PDF.{% endif %}</p>
+    <p class="actions" style="margin:12px 0 0">
+      <button class="btn" type="submit">{{ 'Compare again' if reference_name else 'Compare' }} →</button>
+      <a class="btn secondary" href="{{ url_for('wizard.generate') }}">← Back to Generate</a>
+    </p>
+  </form>
+</div>
+
+{% if result %}
+{% set h = result.headline %}
+{% set wrong = h.differs + h.opposite_sign + h.moved %}
+{% set near = h.rounding + h.unit_differs %}
+{% set only_ours = h.extra_numbers + h.extra_text %}
+<div class="card">
+  <div class="section-card-head">
+    <h2 style="margin:0">How ours compares</h2>
+    <span class="spacer"></span>
+    {% if wrong %}<span class="badge red">{{ wrong }} to look at</span>
+    {% else %}<span class="badge green">No figure disagrees</span>{% endif %}
+  </div>
+  <p style="margin:12px 0 0"><strong>{{ h.sentence }}</strong></p>
+  <div class="stats" aria-label="Comparison summary">
+    <div class="stat primary">
+      <div class="k">Facts in the reference</div>
+      <div class="v">{{ h.reference_facts }}</div>
+    </div>
+    <div class="stat green">
+      <div class="k">Match exactly</div>
+      <div class="v">{{ h.same }}</div>
+    </div>
+    <div class="stat {% if near %}amber{% endif %}">
+      <div class="k">Same figure, other rounding or unit</div>
+      <div class="v">{{ near }}</div>
+    </div>
+    <div class="stat {% if wrong %}red{% else %}green{% endif %}">
+      <div class="k">Differ</div>
+      <div class="v">{{ wrong }}</div>
+    </div>
+    <div class="stat {% if h.missing_numbers %}amber{% endif %}">
+      <div class="k">Figures we do not file</div>
+      <div class="v">{{ h.missing_numbers }}</div>
+      <div class="k">{{ h.missing_numbers_statements }} in statements · {{ h.missing_numbers_notes }} in notes</div>
+    </div>
+    <div class="stat">
+      <div class="k">Zeros we do not file</div>
+      <div class="v">{{ h.missing_zeros }}</div>
+    </div>
+    <div class="stat {% if h.missing_text %}amber{% endif %}">
+      <div class="k">Text we do not file</div>
+      <div class="v">{{ h.missing_text }}</div>
+    </div>
+    <div class="stat">
+      <div class="k">Ours, not in the reference</div>
+      <div class="v">{{ only_ours }}</div>
+    </div>
+  </div>
+  <p class="hint" style="margin:0">
+    Rounding declared — ours: <strong>{{ result.rounding.ours or 'not declared' }}</strong>,
+    reference: <strong>{{ result.rounding.reference or 'not declared' }}</strong>.
+    Our file has {{ h.our_facts }} facts for {{ result.period }}.
+    Many filers put a 0 in every empty cell; those zeros are counted apart because
+    they are not figures missing from your accounts.</p>
+
+  <nav class="chips" aria-label="What to show">
+    <a class="chip" href="{{ url_for('compare.compare') }}"
+       {% if show == 'all' %}aria-current="true"{% endif %}>Everything</a>
+    <a class="chip" href="{{ url_for('compare.compare', show='differences') }}"
+       {% if show == 'differences' %}aria-current="true"{% endif %}>Only differences
+       <span class="count">{{ wrong + near + only_ours }}</span></a>
+    <a class="chip" href="{{ url_for('compare.compare', show='numbers') }}"
+       {% if show == 'numbers' %}aria-current="true"{% endif %}>Only missing figures
+       <span class="count">{{ h.missing_numbers }}</span></a>
+    <a class="chip" href="{{ url_for('compare.compare_download') }}">Download everything (JSON)</a>
+  </nav>
+</div>
+
+{% macro value(v, kind) %}{% if v is none %}<span class="muted">—</span>{% elif kind == 'number' %}{{ v|amount }}{% else %}{{ v }}{% endif %}{% endmacro %}
+
+{% macro rows_table(rows, caption) %}
+<div class="table-wrap">
+<table>
+  <caption class="sr-only">{{ caption }}</caption>
+  <thead><tr><th scope="col">Line</th><th scope="col" class="num">Ours</th>
+    <th scope="col" class="num">Reference</th><th scope="col">What differs</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr data-state="{{ buckets[r.bucket][1] if buckets[r.bucket][1] in ('red', 'amber', 'green') else '' }}">
+      <td><div class="row-line">{{ r.label }}</div>
+        <div class="sub hint" style="margin:2px 0 0">{% if r.detail %}{{ r.detail }} · {% endif %}{{ r.period }}
+          · <span class="src">{{ r.element }}</span></div></td>
+      <td class="{{ 'num' if r.kind == 'number' else 'cmp-val' }}">{{ value(r.ours, r.kind) }}</td>
+      <td class="{{ 'num' if r.kind == 'number' else 'cmp-val' }}">{{ value(r.reference, r.kind) }}</td>
+      <td><span class="badge {{ buckets[r.bucket][1] }}">{{ buckets[r.bucket][0] }}</span>
+        {% if r.note != buckets[r.bucket][0] %}<div class="hint" style="margin:4px 0 0">{{ r.note }}</div>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endmacro %}
+
+{% if not sections %}
+<div class="card"><p class="hint" style="margin:0">Nothing to show under this filter.</p></div>
+{% endif %}
+{% for s in sections %}
+<div class="card">
+  <details class="cmp">
+    <summary>
+      <span>{{ s.title }}</span>
+      <span class="spacer"></span>
+      {% for b in buckets if s.counts.get(b) %}
+        <span class="badge {{ buckets[b][1] }}">{{ s.counts[b] }} {{ buckets[b][2] }}</span>
+      {% endfor %}
+    </summary>
+    {% if s.rows %}{{ rows_table(s.rows, s.title ~ ': facts to read') }}{% endif %}
+    {% for b, name, quiet_rows in s.quiet %}
+      <details class="inline">
+        <summary>{{ quiet_rows|length }} {{ name }} — show</summary>
+        {{ rows_table(quiet_rows, s.title ~ ': ' ~ name) }}
+      </details>
+    {% endfor %}
+  </details>
+</div>
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endblock %}
