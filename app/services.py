@@ -26,7 +26,10 @@ from extraction.excel import (extract_statements, detect_scale_hint,  # noqa: F4
 from matcher.match import Matcher
 from matcher.classify import Classifier, OFFLINE_MODEL
 from matcher.memory import ClientMemory
-from matcher.normalize import normalize_label
+from matcher.normalize import normalize_label, tokens
+from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
+                                source_confidence)
+from matcher.firm_memory import FirmMemory
 from engine.load import parse_instance
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
@@ -221,6 +224,9 @@ class ReviewRow:
     is_unlabelled: bool = False      # subtotal/blank-label row
     from_memory: bool = False        # mapping carried from a prior filing
     side: Optional[str] = None       # BS: liabilities | assets (from headings)
+    # what each proposal source said: {"last_year": [elements], "ai": element,
+    # "firm": {"element", "clients"}, "search": element} — absent when silent
+    sources: dict = field(default_factory=dict)
 
 
 def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
@@ -255,11 +261,12 @@ def _hint(level, classify_status, reasons, has_label, from_memory=False) -> str:
     return "You must choose the correct element before generating."
 
 
-def make_matcher(db, memory=None) -> Matcher:
-    """Real LLM matcher when ANTHROPIC_API_KEY is set; otherwise a
-    deterministic retrieval-only matcher (propose retrieval #1) so the wizard
-    and Loop D run offline. Confidence is computed identically either way."""
-    if os.environ.get("ANTHROPIC_API_KEY"):
+def make_matcher(db, memory=None, offline=False) -> Matcher:
+    """Real LLM matcher when ANTHROPIC_API_KEY is set; otherwise (or with
+    offline=True) a deterministic retrieval-only matcher (propose retrieval
+    #1) so the wizard and Loop D run offline. Confidence is computed
+    identically either way."""
+    if os.environ.get("ANTHROPIC_API_KEY") and not offline:
         return Matcher(db, memory=memory)
     top1 = Classifier(decide_fn=lambda prompt: '{"choice": 0}',
                       model=OFFLINE_MODEL)
@@ -336,6 +343,9 @@ def is_opening_balance(label: str, section: str = None) -> bool:
     return (section == "CFS"
             and bool(_OPENING_BALANCE.search(normalize_label(label))))
 
+
+_OPENING_NOTE = ("opening balance — files at the previous year end "
+                 "(last 31 March), not this year's")
 
 _ENUM_NUM = re.compile(r"^\s*\(?\d{1,2}\)?[.)]?\s")
 _ENUM_ROMAN = re.compile(r"^\s*\((i{1,3}|iv|v|vi{0,3}|ix|x{1,3})\)\s", re.IGNORECASE)
@@ -421,9 +431,8 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
                       expected_balance=_SIDE_BALANCE.get(li.side),
                       prior_year_element=prior)
     level, reasons = m.confidence.level, list(m.confidence.reasons)
-    if li.section == "CFS" and is_opening_balance(li.label, li.section):
-        reasons.append("opening balance — files at the previous year end "
-                       "(last 31 March), not this year's")
+    if is_opening_balance(li.label, li.section):
+        reasons.append(_OPENING_NOTE)
     if query != li.label:
         if level == "green":
             level = "amber"
@@ -458,8 +467,9 @@ def last_year_elements(last_year_xml: str, rp) -> dict:
         c = nondim.get(f.context_id)
         v = to_decimal(f.value) if c and c.period[-1] == rp.py_end else None
         if v not in (None, 0):
-            out.setdefault(int(v), set()).add(f.element)
-            out.setdefault(_round_thousands(v), set()).add(f.element)
+            for key in (int(v), _round_thousands(v)):
+                if key:                   # under 500 rounds to 0: every small
+                    out.setdefault(key, set()).add(f.element)   # fact would share it
     return out
 
 
@@ -469,8 +479,14 @@ def _prior_for(li, prior_map):
     v = li.py_value
     if not prior_map or v in (None, 0):
         return None
-    return (prior_map.get(int(Decimal(v).quantize(Decimal(1), ROUND_HALF_UP)))
-            or prior_map.get(_round_thousands(v)))
+    # either sign on the cash flow only: the accounts print an outflow as a
+    # negative, the filing carries it as a positive "purchase of…" /
+    # "repayment of…" element. Elsewhere a sign is part of the figure.
+    signs = (1, -1) if li.section == "CFS" else (1,)
+    at = lambda k: set().union(*(prior_map.get(s * k, set()) for s in signs)) if k else set()
+    # the exact rupee figure first; the '000-rounded one only when that misses
+    return (at(int(Decimal(v).quantize(Decimal(1), ROUND_HALF_UP)))
+            or at(_round_thousands(v)) or None)
 
 
 def _descendants(db, element, _seen=None):
@@ -544,58 +560,283 @@ def _ancestors(db, element) -> set:
     return seen
 
 
+def _map_statements(db, items, mapper) -> tuple:
+    """({item index: element}, {section: result}) — the AI's whole-statement
+    choices: ONE call per statement over every labelled row. Captions,
+    headings and balance-sheet side only (rule 5): a StatementRow has no
+    place for a figure, a company name or a CIN. An element is kept only if
+    it was in the candidate list we sent (rule 3)."""
+    from matcher.statement_map import StatementRow
+    picks, runs = {}, {}
+    for section in SECTION_ORDER:
+        rows = [StatementRow(i, li.label.strip(), li.heading, li.side)
+                for i, li in enumerate(items)
+                if li.section == section and li.label and li.label.strip()]
+        if not rows:
+            continue
+        cands = sorted(e for e in statement_family(db, section) or ()
+                       if element_fits_row(db, e, section) is None
+                       and not db.element(e).get("abstract"))
+        runs[section] = res = mapper(db, section, SECTION_TITLE[section], rows, cands)
+        if res.status == "ok":
+            picks.update((i, e) for i, e in res.choices.items() if e in cands)
+    return picks, runs
+
+
+def _line_sources(db, li, lab, m, prior, ai, firm) -> dict:
+    """What each independent source says this line's element is (JSON-ready,
+    ReviewRow.sources): last year's accepted filing — the elements that
+    carried this line's prior-year figure and can sit on this row; the AI's
+    whole-statement choice; other clients' confirmations of the caption; and
+    the search proposal."""
+    out = {}
+    last = sorted(e for e in prior or ()
+                  if element_fits_row(db, e, li.section, li.side) is None)
+    if last:
+        out["last_year"] = last
+    if ai:
+        out["ai"] = ai
+    # a caption that names no concept ("Others") or repeats in the statement
+    # means different things in different accounts: nothing to learn from
+    hit = (firm.lookup(li.label, li.section, li.side)
+           if firm and not is_generic_bucket(li.label)
+           and lab == (li.label or "").strip() else None)
+    if hit:
+        out["firm"] = {"element": hit[0], "clients": hit[1]}
+    if m is not None and m.source != "memory" and m.element:
+        out["search"] = m.element
+    return out
+
+
+def _one_line(db, elements) -> bool:
+    """True when the elements are one statement line seen at several levels:
+    a single element, or one of them is a total the others all sum into
+    (calc linkbase, any depth) — a total equal to its only breakdown. Two
+    unrelated lines that merely share a figure are not."""
+    elements = set(elements)
+    return len(elements) == 1 or any(
+        elements - {root} <= _descendants(db, root) for root in elements)
+
+
+def _caption_match(db, element, caption) -> float:
+    """How alike a caption and an element's standard label read (0..1)."""
+    a, b = set(tokens(caption)), set(tokens(_std_label(db, element)))
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+def _choose(db, li, m, src) -> tuple:
+    """(element, origin, how) — the first proposal source that yields one:
+    the client's own confirmed memory; last year's accepted filing; the AI's
+    whole-statement choice; firm memory; today's search proposal. When last
+    year's filing carried the figure under several elements, the AI's pick
+    among them, else the firm's, else the one reading most like the caption
+    (ties: search rank, then name)."""
+    if m is not None and m.source == "memory":
+        return m.element, "memory", None
+    last = src.get("last_year", [])
+    ai = src.get("ai")
+    if ai and element_fits_row(db, ai, li.section, li.side):
+        ai = None                   # wrong side of the balance sheet: unfileable
+    firm = src.get("firm", {}).get("element")
+    if len(last) == 1:
+        return last[0], "last_year", None
+    if last:
+        if ai in last:
+            return ai, "last_year", "the AI's choice among them"
+        if firm in last:
+            return firm, "last_year", "what other clients filed"
+        rank = [c.element for c in m.candidates] if m is not None else []
+        caption = li.heading if is_generic_bucket(li.label) and li.heading else li.label
+        return (min(last, key=lambda e: (-_caption_match(db, e, caption),
+                                         rank.index(e) if e in rank else len(rank), e)),
+                "last_year", "the closest to this caption" if (caption or "").strip()
+                else "listed first, with no caption to tell them apart")
+    if ai:
+        return ai, "ai", None
+    if firm:
+        return firm, "firm", None
+    return (m.element if m is not None else None), "search", None
+
+
+def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
+    """(level, reasons) for a proposed line. Memory and "nothing proposed"
+    keep the level they came with. Otherwise green needs two independent
+    sources behind the SAME element and nothing against it (thresholds:
+    matcher.confidence.GREEN_SOURCES / GREEN_MIN_SOURCES); a proposal that is
+    only the search hit keeps every downgrade propose_for_line gave it and
+    can no longer be green on its score alone."""
+    level, reasons = base
+    if origin == "memory" or not element:
+        return level, reasons
+    ok, why = rollup or (None, None)
+    last, ai, firm = src.get("last_year", []), src.get("ai"), src.get("firm")
+    differs = None                      # the AI named another fileable element
+    # last year's filing backs the element only when its figure identifies
+    # ONE line (a single element, or one total with the breakdowns that sum
+    # into it) and is large enough not to collide at the filing's rounding —
+    # otherwise the AI's pick among unrelated elements would count twice
+    prior_ok = (element in last and _one_line(db, last)
+                and abs(li.py_value or 0) >= PRIOR_MIN_FIGURE)
+    backing = {name for name, yes in (
+        ("last_year", prior_ok), ("ai", ai == element),
+        ("firm", bool(firm) and firm["element"] == element
+         and firm["clients"] >= FIRM_MIN_CLIENTS),
+        ("rollup", ok is True)) if yes}
+    said = []
+    if len(last) == 1:
+        said.append(f"last year's filing used {element} for this figure")
+    elif last:
+        said.append(f"last year's filing used {' / '.join(last)} for this "
+                    f"figure — {element} is {how}")
+    if ai == element:
+        said.append("the AI chose it too" if last else f"the AI chose {element}")
+    elif ai and element_fits_row(db, ai, li.section, li.side):
+        said.append(f"the AI chose {ai}, which belongs on the other side of "
+                    "this statement")
+    elif ai:                            # only last year's filing outranks it
+        differs = (f"the AI chose {ai} instead — last year's filing was "
+                   f"accepted, so {element} is proposed")
+        said.append(differs)
+    elif ai_asked:
+        said.append("the AI found no element for this line in the "
+                    "statement's list")
+    if firm:
+        n = firm["clients"]
+        said.append(f"{n} other client{'s' if n != 1 else ''} filed this "
+                    f"caption as {firm['element']}")
+    if why:
+        said.append(why)
+    if origin == "search":
+        reasons = reasons + said
+        if level == "green":            # the search score alone is not enough
+            level = "amber"
+            reasons.append("only the search match backs this — confirm by eye")
+        return level, reasons
+    blockers = [b for b in (
+        element_fits_row(db, element, li.section, li.side),
+        why if ok is False else None,
+        differs,                        # two sources disagree: a human decides
+        ("a generic 'Others' sub-line — check the element by eye"
+         if is_generic_bucket(li.label) else None)) if b]
+    reasons = said + [b for b in blockers if b not in said]
+    level = source_confidence(backing, blockers)
+    if (level == "green" and li.section == "CFS"
+            and db.element(element)["period_type"] == "instant"):
+        level = "amber"
+        reasons.append("cash-flow line proposed as a balance (instant) element")
+    elif level != "green" and not blockers:
+        reasons.append("only one source backs this so far — check and confirm")
+    if is_opening_balance(li.label, li.section):
+        reasons.append(_OPENING_NOTE)
+    return level, reasons
+
+
+def _say(reasons) -> str:
+    s = "; ".join(reasons)
+    return s[:1].upper() + s[1:] + ("" if s.endswith(".") else ".")
+
+
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                    overrides=None, fy: str = None,
-                   last_year_xml: str = None) -> List[ReviewRow]:
+                   last_year_xml: str = None, prior_map: dict = None,
+                   statement_mapper=None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
     item. Returns review rows ordered by statement. overrides = the CS's
-    sheet/scale picks (see extraction.excel.extract_statements); fy +
-    last_year_xml enable the prior-year-agreement signal."""
+    sheet/scale picks (see extraction.excel.extract_statements).
+
+    A line's proposal is the first source that yields one (see _choose): the
+    client's confirmed memory; last year's accepted filing (fy +
+    last_year_xml, or prior_map — {figure: {elements}}, the shape
+    last_year_elements returns — to supply it directly); the AI mapping each
+    statement in one call (statement_mapper, default
+    matcher.statement_map.map_statement when ANTHROPIC_API_KEY is set); what
+    the firm's other clients confirmed for the caption; then search. A
+    statement the AI could not map falls back to the per-caption matcher."""
     matcher = matcher or make_matcher(db, memory)
     rows = []
     items = statement_items(xlsx_path, db, overrides)
     labels = review_labels(items)
-    prior_map = {}
-    if fy and last_year_xml:
-        try:
-            prior_map = last_year_elements(last_year_xml, reporting_period_from_fy(fy))
-        except Exception:                 # unreadable upload: signal just absent
-            logging.exception("last-year XML unreadable: %s", last_year_xml)
-    proposals = [propose_for_line(matcher, db, li, lab, _prior_for(li, prior_map))
-                 if li.label and li.label.strip() else (None, "red", [])
-                 for li, lab in zip(items, labels)]
-    signals = _rollup_signals(items, [p[0].element if p[0] else None
-                                      for p in proposals], db)
+    if prior_map is None:
+        prior_map = {}
+        if fy and last_year_xml:
+            try:
+                prior_map = last_year_elements(last_year_xml, reporting_period_from_fy(fy))
+            except Exception:             # unreadable upload: signal just absent
+                logging.exception("last-year XML unreadable: %s", last_year_xml)
+    if statement_mapper is None and os.environ.get("ANTHROPIC_API_KEY"):
+        from matcher import statement_map       # lazy: only with the AI on
+        statement_mapper = statement_map.map_statement
+    ai, runs = (_map_statements(db, items, statement_mapper)
+                if statement_mapper else ({}, {}))
+    mapped = {sec for sec, res in runs.items() if res.status == "ok"}
+    # a statement the AI mapped needs no per-caption model call (~80 a
+    # filing): search alone supplies its dropdown candidates. One whose call
+    # FAILED gets search too — the API is down or out of credit, and ~80
+    # more calls each waiting on a timeout would hang the request; its rows
+    # carry OFFLINE_MODEL, so Review says the AI could not be reached
+    asked = {sec for sec, res in runs.items() if res.status in ("ok", "failed")}
+    search = make_matcher(db, memory, offline=True) if asked else matcher
+    firm = (FirmMemory(memory.clients_root, db, skip_cin=memory.cin)
+            if memory is not None else None)
+    lines = []
+    for i, (li, lab) in enumerate(zip(items, labels)):
+        prior = _prior_for(li, prior_map)
+        m, level, reasons = (
+            propose_for_line(search if li.section in asked else matcher,
+                             db, li, lab, prior)
+            if li.label and li.label.strip() else (None, "red", []))
+        src = _line_sources(db, li, lab, m, prior, ai.get(i), firm)
+        lines.append((m, (level, reasons), src) + _choose(db, li, m, src))
+    # an unnamed total's proposal (from last year's filing) is a suggestion
+    # for the CS, not evidence about its neighbours: keep it out of the runs
+    signals = _rollup_signals(items, [ln[3] if li.label and li.label.strip() else None
+                                      for ln, li in zip(lines, items)], db)
     for i, (li, lab) in enumerate(zip(items, labels)):
         has_label = bool(li.label and li.label.strip())
-        m, level, reasons = proposals[i]
-        if i in signals and m is not None and m.source != "memory":
-            ok, why = signals[i]
-            reasons = reasons + [why]
-            if ok is False and level == "green":
-                level = "amber"
+        m, base, src, element, origin, how = lines[i]
+        run = runs.get(li.section) if li.section in mapped else None
+        level, reasons = _grade(db, li, base, src, element, origin, how,
+                                signals.get(i), run is not None and has_label)
         status = m.classify.status if (m and m.classify) else "no_candidates"
-        from_memory = bool(m and m.source == "memory")
+        from_memory = origin == "memory"
         cands = m.candidates[:8] if m else []
         # a memory hit short-circuits retrieval (candidates=[]); still populate
         # the dropdown so the CS can re-pick this year if the accounts changed
         if from_memory and not cands and has_label:
             cands = matcher.retriever.retrieve(li.label, limit=8)
+        cands = [{"element": c.element, "label": c.standard_label} for c in cands]
+        # every element a source named is offered, whichever one is proposed
+        ai_el = src.get("ai")
+        if ai_el and element_fits_row(db, ai_el, li.section, li.side):
+            ai_el = None                # can't be confirmed on this row
+        named = [element, *src.get("last_year", []), ai_el,
+                 src.get("firm", {}).get("element")]
+        have = {c["element"] for c in cands}
+        cands = [{"element": e, "label": _std_label(db, e)}
+                 for e in dict.fromkeys(named) if e and e not in have] + cands
+        # provenance: the AI call that covered this row, else the per-caption
+        # matcher's (OFFLINE_MODEL when no model decided — never credit the AI)
+        # In a statement the AI mapped, the model is credited only for the
+        # rows whose proposal IS its pick; the rest name no model.
+        in_run = run is not None and has_label and not from_memory
+        by_ai = in_run and src.get("ai") == element
+        prov = {} if in_run else (m.provenance if m else {})
         rows.append(ReviewRow(
             label=lab,
             section=li.section,
             cy_value=li.cy_value, py_value=li.py_value,
             source=_src(li.cy_source or li.py_source),
-            proposed_element=m.element if m else None,
+            proposed_element=element,
             confidence=level, reasons=reasons,
-            candidates=[{"element": c.element, "label": c.standard_label}
-                        for c in cands],
+            candidates=cands,
             note_ref=li.note_ref,
-            prompt_hash=m.provenance.get("prompt_hash") if m else None,
-            model=m.provenance.get("model") if m else None,
-            hint=_hint(level, status, reasons, has_label, from_memory),
+            prompt_hash=run.prompt_hash if by_ai else prov.get("prompt_hash"),
+            model=run.model if by_ai else prov.get("model"),
+            hint=(_say(reasons) if origin in ("last_year", "ai", "firm")
+                  and level == "amber"
+                  else _hint(level, status, reasons, has_label, from_memory)),
             is_unlabelled=not has_label, from_memory=from_memory,
-            side=li.side))
+            side=li.side, sources=src))
     # stable sort by statement only: within each statement the rows keep the
     # workbook's own order, so the CS can tick them off against the accounts
     rows.sort(key=lambda r: SECTION_ORDER.get(r.section, 99))

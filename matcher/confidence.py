@@ -15,6 +15,10 @@ LLM. Green (auto-fold) requires ALL of:
 Anything short of all-green degrades to amber ("look at this") or, for a
 structural impossibility or no decision at all, red ("you must decide").
 There is no path by which the LLM's own stated confidence raises the level.
+
+A primary-statement line needs more than its own search score: it is green
+only when independent sources agree on the element (source_confidence below;
+app.services._grade applies it).
 """
 
 from dataclasses import dataclass, field
@@ -23,6 +27,33 @@ from dataclasses import dataclass, field
 DEFAULT_GAP_THRESHOLD = 0.15
 
 GREEN, AMBER, RED = "green", "amber", "red"
+
+# --- statement lines: the green rule (app.services.process_filing) ---------
+# A proposal is green only when at least GREEN_MIN_SOURCES of GREEN_SOURCES
+# independently back the SAME element and nothing contradicts it:
+#   last_year  last year's accepted filing carried this line's prior-year
+#              figure under the element
+#   ai         the AI's whole-statement choice (matcher.statement_map)
+#   firm       other clients of the firm confirmed this caption as the element
+#   rollup     the line ties with the rows it totals (calc linkbase)
+# Tune here after measuring against accepted filings.
+GREEN_SOURCES = ("last_year", "ai", "firm", "rollup")
+GREEN_MIN_SOURCES = 2
+# "firm" counts only when this many OTHER clients each confirmed the caption
+# by hand (a bulk "confirm all green" is the model's own pick, not a second
+# opinion)
+FIRM_MIN_CLIENTS = 2
+# "last_year" backs a green only for a figure of at least this many rupees:
+# last year's filing is matched at its rounding, and small figures collide
+# (every amount under 1,500 files as 1,000)
+PRIOR_MIN_FIGURE = 10000
+
+
+def source_confidence(backing, blockers=()) -> str:
+    """GREEN when enough independent sources back the proposed element and
+    nothing contradicts it; otherwise AMBER (a human confirms by eye)."""
+    n = len(set(backing) & set(GREEN_SOURCES))
+    return GREEN if n >= GREEN_MIN_SOURCES and not blockers else AMBER
 
 
 @dataclass
