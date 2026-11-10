@@ -704,6 +704,40 @@ CS; H format converter (AI reads the layout with figures masked, code reads
 the cells, arithmetic proves it; notes first); then G completeness (zeros,
 note breakdowns) driven by E's missing-facts list.
 
+Streams D / E / F (10 Nov 2026):
+- [x] E — /compare: the generated XML against a filed XML of the same year,
+      fact by fact (app/compare.py, scripts/compare_xml.py). 24 Oct Syeds
+      output vs its accepted filing: 313 same, 16 differ; the filing has 800
+      zeros, 158 text items, 281 figures (72 statement, 209 note) we don't file.
+- [x] D — carry-forward from last year's filing (app/carry_forward.py): the
+      bindings in profile_fields.json run in reverse. Offers 117 / 102 / 106
+      of the 126 inputs on Company + Disclosures for the three accepted
+      filings; round trip exact except directors where a filing lists
+      different people per axis (generator numbers one list on all three).
+      RULE (review blocker, fixed): a carried value is never in an input and
+      never saved by a page Save — only "Use last year's" / "Add" (the CS
+      copies it in) or a tick on /questions (accept_carried); "Not this year"
+      dismisses (dismiss_carried). Offered only when the uploaded XML is
+      exactly the previous year's and the same CIN. Dates, amounts and
+      year-dependent yes/no answers are quoted, never tickable ("carry"
+      marker in profile_fields.json).
+- [x] F — /questions: every open doubt on one page (uncertain mappings as
+      dropdowns naming who suggested what; agreed greens per statement;
+      calculated totals; Generate's decisions; carried-forward ticks; missing
+      mandatory details). Answers go through the Review handlers; undo only
+      reverts what the page itself did. Linked from Review.
+- [x] "Confirm all green" no longer overwrites a row the CS re-picked or
+      marked Not filed.
+- [ ] Not done: carry-forward of note classifications (Classify screen);
+      reading this year's directors'/auditor's report .docx; unmapped note
+      classes as questions; workbook_prefill still renders this year's
+      shareholders as real form rows (same pattern as the fixed blocker —
+      move to explicit Add/tick); Process still lands on Review (its tie-out
+      / scale / AI-down banners are not on /questions yet).
+Next: G completeness from last year's skeleton (prior-year column fact for
+fact, zeros where last year's filing carried the cell and the section is
+fully confirmed, note breakdowns), scored on /compare; H format converter.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
