@@ -106,4 +106,11 @@ def create_app(config=None):
 
     from app.routes import bp
     app.register_blueprint(bp)
+    # screens that live in their own module (compare with a filed XML, the
+    # CS's questions page): registered when present
+    import importlib
+    import importlib.util
+    for name in ("routes_compare", "routes_questions"):
+        if importlib.util.find_spec(f"app.{name}") is not None:
+            app.register_blueprint(importlib.import_module(f"app.{name}").bp)
     return app
