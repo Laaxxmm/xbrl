@@ -738,6 +738,47 @@ Next: G completeness from last year's skeleton (prior-year column fact for
 fact, zeros where last year's filing carried the cell and the section is
 fully confirmed, note breakdowns), scored on /compare; H format converter.
 
+Streams G / H (10 Nov 2026):
+- [x] H — extraction/layout*.py (component, NOT wired yet): one AI call sees
+      the workbook with every figure masked and returns coordinates only;
+      code reads the cells into the existing types; verify() proves the
+      reading; to_standard_workbook exports it. Five workbooks: same figures
+      as the rule readers on the three reference clients (450 statement
+      figures, four note schedules, 0 differences), right sheets picked
+      unaided where the rule reader takes an older-year copy; 46-131 s and
+      26k-168k tokens a workbook. Owner decision 10 Nov: send text as built
+      (figures, CIN, PAN, e-mail masked; names and addresses are sent).
+      To wire: sheet/column choice, verify() findings as questions, generic
+      note lines; cache per workbook; run off the request thread.
+- [x] G — app/skeleton.py: last year's accepted filing as the template.
+      Prior-year figures carried fact for fact where this year's generation
+      has none (same CIN, exactly the previous year, same rounding level);
+      zeros only for dimension-less year-end balances where the total equals
+      its filed lines EXACTLY, the sibling has weight +1 and the cell was 0
+      in last year's filing, or (standing) 0 at both of last year's year
+      ends on a statement every figured line of which is filed. Each set
+      needs one yes from the CS (decision bound to the exact list; a changed
+      list after a yes blocks until re-answered). Review fixes: nothing
+      carried beneath a line this year's accounts restate; at the earlier
+      year end only the taxonomy's opening-balance elements; a carried fact
+      that raises any new validator finding is dropped; "Not filed" with a
+      figure breaks completeness.
+      Measured (accept-all offline, last year simulated incl. a full
+      earlier-year column): carried 467 / 590 / 625, absent from the
+      accepted filing 2 / 2 / 1, disagreeing 0; zeros offered 6 / 10 / 1,
+      wrong 0. Same facts 375->835, 138->725, 209->823.
+- [ ] Left by design: ~390-530 zeros a client (note tables, current-year
+      plain cells) — "zero last year so zero now" was wrong 5-7 times a
+      client on plain cells, 22-50 on note tables. Decide after MCA V5.1.
+- [ ] 33 carried "number of..." facts differ from accepted filings in unit
+      only (engine: Pure; filings: INR) — check derive_unit.
+- [ ] Skynet's stored profile says Lakhs; its accepted filing is Thousands
+      (the carry is refused across rounding levels).
+- [ ] Typed-dimension rows (directors etc.) are not carried by the skeleton.
+- [ ] Next build: note breakdowns — missing current-year figures across the
+      three clients: tangible assets 147, share capital 116, income/expense
+      sub-classification 106, liabilities/assets sub-classification 64.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
