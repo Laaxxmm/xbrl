@@ -1,0 +1,82 @@
+{# one open question (app.questions); answering swaps it for a "Saved" line #}
+<div class="question" id="q-{{ q.id }}" data-q="{{ q.kind }}"
+     style="padding:14px 0;border-top:1px solid var(--line)">
+  <p style="margin:0 0 4px"><strong>{{ q.question }}</strong>
+    {% if q.kind == 'mapping' %}<span class="badge {{ q.confidence }}">{{ 'Needs your decision' if q.confidence == 'red' else 'Please check' }}</span>{% endif %}</p>
+  {% if q.detail %}<p class="hint" style="margin:0 0 8px">{{ q.detail }}</p>{% endif %}
+
+  {% if q.kind == 'mapping' %}
+  {% set chosen = q.answer.options | selectattr('selected') | list %}
+  <form hx-post="{{ url_for('questions.answer_mapping') }}" hx-target="#q-{{ q.id }}"
+        hx-swap="outerHTML" hx-disabled-elt="find button" style="margin:0">
+    <input type="hidden" name="label" value="{{ q.label }}">
+    <input type="hidden" name="section" value="{{ q.section }}">
+    <label for="el-{{ q.id }}">File “{{ q.label }}” under</label>
+    <select id="el-{{ q.id }}" name="element" required>
+      {% if not chosen %}<option value="">— Choose —</option>{% endif %}
+      {% for o in q.answer.options %}
+      <option value="{{ o.value }}" {% if o.selected %}selected{% endif %}
+              {% if o.element %}title="{{ o.element }}"{% endif %}>{{ o.label }}{% if o.said_by %} — {{ o.said_by | join(', ') }}{% endif %}</option>
+      {% endfor %}
+    </select>
+    {% if q.proposed %}<div class="src">Proposed: {{ q.proposed }}</div>{% endif %}
+    <button class="btn small" type="submit" style="margin-top:6px">Save</button>
+  </form>
+  <details class="inline">
+    <summary>Not in the list? Search every MCA line</summary>
+    <label class="sr-only" for="s-{{ q.id }}">Search all MCA elements for {{ q.label }}</label>
+    <input id="s-{{ q.id }}" type="search" placeholder="e.g. trade payables"
+           hx-get="{{ url_for('wizard.search') }}"
+           hx-trigger="keyup changed delay:400ms, search"
+           hx-target="#sr-{{ q.id }}" hx-swap="innerHTML" hx-include="closest details"
+           name="q" autocomplete="off" style="margin-top:4px">
+    <input type="hidden" name="label" value="{{ q.label }}">
+    <input type="hidden" name="rid" value="{{ q.id }}">
+    <input type="hidden" name="confidence" value="{{ q.confidence }}">
+    <div id="sr-{{ q.id }}" aria-live="polite"></div>
+  </details>
+  {# Review's own replies land here (why it refused; "already used — add this
+     line to it?"; a searched element confirmed) — then ask if the line is settled #}
+  <div id="{{ q.id }}" aria-live="polite" style="margin-top:6px"
+       hx-get="{{ url_for('questions.saved') }}" hx-trigger="htmx:afterSwap"
+       hx-vals='{{ {"label": q.label, "section": q.section} | tojson }}'
+       hx-target="#q-{{ q.id }}" hx-swap="outerHTML"></div>
+
+  {% elif q.kind == 'agreed' %}
+  <form hx-post="{{ url_for('questions.answer_agreed') }}" hx-target="#q-{{ q.id }}"
+        hx-swap="outerHTML" hx-disabled-elt="find button" class="actions" style="margin:0">
+    <input type="hidden" name="section" value="{{ q.section }}">
+    <button class="btn small" type="submit">Confirm all {{ q.count }}</button>
+    <a class="link" href="{{ url_for('wizard.review') }}#section-{{ q.section }}">See them on Review</a>
+  </form>
+
+  {% elif q.kind in ('total', 'decision') %}
+  <form hx-post="{{ url_for('questions.answer_total' if q.kind == 'total' else 'questions.answer_decision') }}"
+        hx-target="#q-{{ q.id }}" hx-swap="outerHTML" hx-disabled-elt="find button"
+        class="actions" style="margin:0">
+    {% if q.kind == 'total' %}<input type="hidden" name="element" value="{{ q.element }}">
+    {% else %}{% for k, v in q.form.items() %}{% if k == 'exclude' %}{% for z in v %}<input type="hidden" name="exclude" value="{{ z }}">{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}{% endif %}
+    <button class="btn small" type="submit" id="yes-{{ q.id }}">{{ q.answer.options[0].label }}</button>
+    <a class="btn secondary small" href="{{ url_for('wizard.review') }}{{ '#derived' if q.kind == 'total' }}">{{ q.answer.options[1].label }}</a>
+  </form>
+
+  {% elif q.kind == 'missing' %}
+  <p class="actions" style="margin:0">
+    <a class="btn secondary small" href="{{ url_for(q.endpoint) }}#{{ q.anchor }}">Fill it in <span aria-hidden="true">→</span><span class="sr-only"> — {{ q.label }}, on Company details</span></a>
+  </p>
+
+  {% elif q.kind == 'carried' %}
+  <form hx-post="{{ url_for('questions.answer_carried') }}" hx-trigger="change"
+        hx-target="#q-{{ q.id }}" hx-swap="outerHTML" style="margin:0">
+    {% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}
+    <label style="font-weight:400;display:flex;gap:8px;align-items:center">
+      <input type="checkbox" name="ok" value="1" style="width:auto"> Yes, still correct</label>
+  </form>
+  {# the way to say no: stops the offer, saves nothing #}
+  <form hx-post="{{ url_for('questions.dismiss_carried') }}" hx-target="#q-{{ q.id }}"
+        hx-swap="outerHTML" hx-disabled-elt="find button" style="margin:6px 0 0">
+    {% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}
+    <button class="btn ghost small" type="submit">Not this year<span class="sr-only"> — {{ q.row or q.question }}</span></button>
+  </form>
+  {% endif %}
+</div>

@@ -1,0 +1,31 @@
+{% if failed %}
+<div class="callout warning" role="status">
+  <span class="ico" aria-hidden="true">!</span>
+  <div class="body">The totals couldn't be checked just now. Generate runs the
+  same checks and shows what it finds.</div>
+</div>
+{% else %}
+{% for title, qs in groups %}
+<div class="card tone-info">
+  <div class="section-card-head">
+    <h2>{{ title }}</h2>
+    <span class="badge neutral">{{ qs|length }} to answer</span>
+  </div>
+  {% include "partials/question_list.html" %}
+</div>
+{% endfor %}
+{% if not left %}
+<div class="card" id="q-done">
+  <div class="callout success" role="status">
+    <span class="ico" aria-hidden="true">✓</span>
+    <div class="body"><strong>Nothing left to answer.</strong>
+    {% if errors %}Generate still has {{ errors }} check{{ '' if errors == 1 else 's' }}
+    to take you through — it explains each one.{% else %}The filing is ready to be
+    validated and generated.{% endif %}</div>
+  </div>
+  <p class="actions" style="margin:0">
+    <a class="btn" href="{{ url_for('wizard.generate') }}">Validate &amp; generate →</a>
+  </p>
+</div>
+{% endif %}
+{% endif %}

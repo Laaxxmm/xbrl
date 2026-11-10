@@ -1,0 +1,2 @@
+{% for label in changed or [] %}<p class="hint" role="status">“{{ label }}” was changed since — nothing was undone for it. See it on Review.</p>{% endfor %}
+{% for q in qs %}{% include "partials/question.html" %}{% endfor %}

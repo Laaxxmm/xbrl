@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Questions{% endblock %}
+{% block body %}
+<div class="page-head">
+  <p class="eyebrow">Step 4 of 6 · Questions</p>
+  <h1>Questions for you</h1>
+  <p class="lead">The tool has done everything it is sure of. What it still doubts
+  is on this one page — answer with a choice, a yes or a tick. Each answer is saved
+  the moment you give it, under your name.</p>
+  <p class="lead" id="q-progress" role="status" aria-live="polite" style="margin-top:10px">
+    <strong><span id="q-count">{{ summary.total }}</span>
+    question<span id="q-plural">{{ '' if summary.total == 1 else 's' }}</span> left</strong>{% if quiet %}
+    — {{ quiet }} line{{ '' if quiet == 1 else 's' }} need{{ 's' if quiet == 1 else '' }}
+    nothing from you.{% endif %}</p>
+  <nav class="chips" aria-label="Related pages">
+    <a class="chip" href="{{ url_for('wizard.review') }}">Every line on Review <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.company') }}">Company details <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.disclosures') }}">Disclosures <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.generate') }}">Validate &amp; generate <span aria-hidden="true">→</span></a>
+  </nav>
+</div>
+
+{# totals and generate-time decisions need the filing built (a few seconds):
+   fetched once the page shows, and again when an answer can change them #}
+<div id="q-checks" aria-live="polite"
+     hx-get="{{ url_for('questions.checks') }}"
+     hx-trigger="load, q-refresh from:body" hx-sync="this:replace">
+  <p class="hint">Checking the totals against the lines confirmed so far…</p>
+</div>
+
+{% set seen = namespace(carried=false) %}
+{% for title, qs in groups %}
+<div class="card"{% if qs[0].kind == 'carried' and not seen.carried %} id="carried"{% set seen.carried = true %}{% endif %}>
+  <div class="section-card-head">
+    <h2>{{ title }}</h2>
+    <span class="badge neutral">{{ qs|length }} to answer</span>
+    {% if qs[0].kind == 'carried' and qs|length > 1 %}
+    <span class="spacer"></span>
+    <form hx-post="{{ url_for('questions.answer_carried') }}" hx-target="closest .card"
+          hx-swap="outerHTML" hx-disabled-elt="find button" style="margin:0">
+      {% for q in qs %}{% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}{% endfor %}
+      <button class="btn secondary small" type="submit">Tick all in this group</button>
+    </form>
+    {% endif %}
+  </div>
+  {% include "partials/question_list.html" %}
+</div>
+{% endfor %}
+
+<script>
+  // the count is what is on the page: answered questions leave it
+  document.body.addEventListener('htmx:afterSettle', function () {
+    var n = document.querySelectorAll('[data-q]').length;
+    document.getElementById('q-count').textContent = n;
+    document.getElementById('q-plural').textContent = n === 1 ? '' : 's';
+  });
+</script>
+{% endblock %}

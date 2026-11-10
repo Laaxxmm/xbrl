@@ -1,0 +1,15 @@
+<div class="callout success q-saved" role="status" style="margin:10px 0">
+  <span class="ico" aria-hidden="true">✓</span>
+  <div class="body">
+    <strong>Saved:</strong> {{ text }}.
+    {% if undo %}
+    <form hx-post="{{ url_for('questions.undo') }}" hx-target="closest .q-saved"
+          hx-swap="outerHTML" style="display:inline;margin:0 0 0 8px">
+      <input type="hidden" name="section" value="{{ undo.section }}">
+      {# what this page did for each line: undo takes back exactly that, nothing else #}
+      {% for label, did in undo.lines %}<input type="hidden" name="label" value="{{ label }}"><input type="hidden" name="did" value="{{ did }}">{% endfor %}
+      <button class="btn ghost small" type="submit">Undo</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
