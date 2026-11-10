@@ -809,6 +809,52 @@ the source of statement figures:
       crores or millions is detected but cannot be converted.
 - [ ] Process still lands on Review, not /questions.
 
+Note breakdowns (10 Nov 2026):
+- [x] N2 — dimensional schedules (engine/profile.py asset_schedule_facts,
+      extraction/notes.py, profile_fields.json roles/rollups). Fixed assets:
+      class movement totals, net-level movements, parent classes from the
+      note's OWN role hierarchy, company totals; intangibles (balances);
+      share capital (previous year, subscribed/paid-up/called, shares
+      outstanding from the reconciliation, parent + company totals);
+      reserves company total; borrowings previous year + members above +
+      term x security totals once every line is classified.
+      Three clients vs accepted filings: every figure filed in these notes
+      equals the filing (0 differ, 0 extra). Missing non-zero figures
+      154 / 208 / 202 -> 34 / 153 / 41.
+      Withheld unless proven (review fixes): net movements need BOTH the
+      gross and accumulated roll-forwards to the rupee (depreciation written
+      back on disposals is read); parents/totals need this year's AND last
+      year's totals to tie to the statement and no unmapped figured row; a
+      member with two parents in the note's role gets no parent; share
+      counts need a stated or borne-out par; previous-year share capital
+      must tie; company totals need the note's own total to agree;
+      borrowings totals need the lines to add up to the statement line.
+      Intangible sub-class is a config default (warned every time).
+- [x] N1 — plain note lines (app/note_lines.py): a note that ties to a
+      statement line gets its own Review section NOTE_<element>; candidates
+      are that element's calc descendants; same sources / green rule as
+      statements (two extra AI calls a filing); nothing of a note files
+      until every figured line is confirmed or Not filed. Live: 41/41
+      scorable lines right, 34 green, 0 wrong greens; greens-only adds 24
+      cells, 23 equal to the accepted filing (1 = Rs 1,000 rounding).
+      Accept-all adds 157 cells, 98 equal — the rest mostly itemise what the
+      provider lumped into an "others" element (amber; the CS decides).
+      Review fixes: a rule-reader note ties only to the line it is named
+      after; an unnamed layout note only on an exact tie + a line that reads
+      like a part; named matches first.
+- [ ] HPL: 'Sanitary & Plumbing' has no class binding -> fixed-asset
+      parents/totals withheld (28); no par value in its note -> 28
+      share-capital counts withheld; intangibles note title has a typo;
+      borrowings lines indented (rule reader misses them).
+- [ ] The balance a year before last (85 figures in the three filings) is
+      not filed: the filings repeat the prior-year figure there.
+- [ ] Layout reader does not read the depreciation-on-disposals column or a
+      row with no closing balance (shows as a reader disagreement).
+- [ ] Partly-paid / non-Rs-10 par: issued count still value / 10 as before
+      (warned). Unit for an unnamed layout note comes from named notes on
+      the same sheet, not the layout itself.
+- [ ] Without a layout the rule reader ties notes only on Syeds.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
