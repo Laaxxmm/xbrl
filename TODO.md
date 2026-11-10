@@ -660,6 +660,50 @@ confirm TaxExpense (4,200,000), map "Depreciation" → DepreciationExpense,
 mark "Adjusted depreciation for earlier years" Not filed. Then 0 errors,
 245 facts, 28 warnings. Suite 402 passed, 1 skipped; four regression tests.
 
+Mapping rebuild (10 Nov 2026) — why proposals were ~75% right and rarely green,
+and what replaced it. Scoreboard: `python3 scripts/accuracy.py [--live]
+[--prior simulated]` (121 scorable lines: Syeds 42, HPL 44, Skynet 35; truth =
+the accepted filing of the same year; config data/clients/_accuracy_set.json,
+gitignored). Gate: tests/test_accuracy_gate.py (zero wrong greens; floors).
+- [x] A — matcher/statement_map.py: ONE AI call per statement (rows with
+      heading + side, index-only choice from the statement's own family;
+      captions only, figures inside a caption masked). Default model
+      claude-fable-5-2 (XBRL_MATCHER_MODEL overrides). 9 calls a filing
+      instead of ~80.
+- [x] B — proposal sources in process_filing: own memory > last year's
+      filing (elements that carried the line's prior-year figure) > AI >
+      firm memory (other clients' hand-confirmed captions) > search.
+      Green = two independent sources behind the same element and no
+      blocker (matcher/confidence.py: GREEN_MIN_SOURCES, FIRM_MIN_CLIENTS=2,
+      PRIOR_MIN_FIGURE). ReviewRow.sources feeds the UI.
+- [x] C — scripts/accuracy.py + the gate.
+- [x] Opus review fixes before commit: last year's filing backs a green only
+      when its figure names ONE line (single element or a total with its
+      breakdowns) and is >= Rs 10,000; either-sign match on the cash flow
+      only; exact rupee before '000; no zero bucket; an AI pick that
+      disagrees blocks green; firm memory = manual confirmations from >= 2
+      clients; a failed AI call falls back to search (no ~80-call retry);
+      model credited only for rows it decided; unnamed totals kept out of
+      rollup runs.
+Measured (live, Fable 5.2):           right   green  wrong-green  red
+  before (search only)                 91/121     0       0         3
+  after, no last-year filing          118/121     2       0         0
+  after, with last-year (simulated)   119/121   101       0         0
+Limits, stated plainly: (1) the last-year filing is SIMULATED from each
+accepted filing's prior-year column — a real previous-year XML has
+un-regrouped figures and may collide more; no real pair exists for these
+three clients. (2) 52 of 173 labelled lines can't be scored (the filing
+carries the figure under no element of that statement) — cash flow is scored
+on about half its lines. (3) firm memory is not exercised by the scoreboard
+(empty temp root). (4) a line counts right if the proposal is any of up to 3
+truth elements.
+Next (agreed 10 Nov): D carry-forward of company / directors / auditor /
+CARO / disclosures / classifications from last year's XML + this year's
+reports; E compare-with-a-filed-XML screen; F one page of questions for the
+CS; H format converter (AI reads the layout with figures masked, code reads
+the cells, arithmetic proves it; notes first); then G completeness (zeros,
+note breakdowns) driven by E's missing-facts list.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
