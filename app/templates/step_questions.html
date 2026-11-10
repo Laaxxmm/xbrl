@@ -20,6 +20,17 @@
   </nav>
 </div>
 
+{% if held %}
+<div class="callout danger" role="alert">
+  <span class="ico" aria-hidden="true">!</span>
+  <div class="body"><strong>The XML is held back.</strong> A question below about how
+  the workbook was read concerns what is filed, and it has not been seen — it came up
+  after the XML was generated (the second reading of the workbook finished later).
+  Until it is answered the XML cannot be signed off or downloaded. Answer it under
+  “How the workbook was read”, then go back to Generate.</div>
+</div>
+{% endif %}
+
 {# totals and generate-time decisions need the filing built (a few seconds):
    fetched once the page shows, and again when an answer can change them #}
 <div id="q-checks" aria-live="polite"

@@ -40,11 +40,29 @@
   </div>
   {% endif %}
 
+  {% set page = 'sheets' %}{% include "partials/layout_status.html" %}
+
+  {% if layout_why %}
+  <div class="callout warning" role="status">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <p><strong>Why you are on this page:</strong> the workbook was read a second
+      time, by its layout, and that reading does not confirm the sheets read as-is.</p>
+      <ul class="check-list">{% for w in layout_why %}<li>{{ w }}</li>{% endfor %}</ul>
+      <p>Check the choice below and continue{% if processed %} — this reading finished
+      after the workbook was processed, so the lines on Review were read before it:
+      process the workbook again after you continue{% endif %}.</p>
+    </div>
+  </div>
+  {% endif %}
+
   <form method="post" action="{{ url_for('wizard.sheets') }}">
     {% set scale_labels = dict(scales) %}
     {% for sec in sections %}
       {% set cands = candidates[sec] %}
       {% set picked = config[sec] %}
+      {% set rd = (reading or {}).get(sec) %}
+      {% set by_layout = rd.sheet if rd and rd.preselect else None %}
       <fieldset class="sheet-block">
         <legend>
           {{ titles[sec] }}
@@ -62,19 +80,35 @@
             <option value="" selected>— Choose the FY {{ fy_end - 1 }}-{{ '%02d' % (fy_end % 100) }} sheet —</option>
           {% endif %}
           {% for c in cands %}
-            <option value="{{ c.sheet }}" data-suggested="{{ c.suggested }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
-              {{ c.sheet }}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}{% if c.detected == 'contents' %} · recognised from its headings{% endif %}
+            <option value="{{ c.sheet }}" data-suggested="{{ (rd.scale or '') if c.sheet == by_layout else c.suggested }}" {% if c.sheet == picked.sheet %}selected{% endif %}>
+              {{ c.sheet }}{% if c.sheet == by_layout %} · chosen by reading the workbook{% endif %}{% if c.years %} · {{ c.years|join('/') }}{% endif %}{% if c.years and fy_end not in c.years %} — not this year{% endif %}{% if c.factor %} · declares {{ scale_labels.get(c.factor, c.phrase|truncate(40, True)) }}{% endif %}{% if c.detected == 'contents' %} · recognised from its headings{% endif %}
             </option>
           {% endfor %}
           {% set listed = cands | map(attribute='sheet') | list %}
           {% set others = all_sheets | reject('in', listed) | list %}
           {% if others %}<optgroup label="Other sheets in this workbook">
-            {% for t in others %}<option value="{{ t }}" {% if t == picked.sheet %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            {% for t in others %}<option value="{{ t }}" {% if t == by_layout and rd.scale %}data-suggested="{{ rd.scale }}"{% endif %} {% if t == picked.sheet %}selected{% endif %}>{{ t }}{% if t == by_layout %} · chosen by reading the workbook{% endif %}</option>{% endfor %}
           </optgroup>{% endif %}
           {% if sec == 'CFS' %}
             <option value="" {% if not picked.sheet %}selected{% endif %}>Not present in this workbook</option>
           {% endif %}
         </select>
+
+        {% if rd %}
+          <p class="hint">
+          {% if rd.preselect %}<strong>Chosen by reading the workbook:</strong> “{{ rd.sheet }}”.
+          {% else %}Reading the workbook found the {{ titles[sec] }} on “{{ rd.sheet }}”, but that
+          sheet is dated {{ rd.dated }}, not this filing's year — it is not pre-selected.{% endif %}
+          {% if rd.unit %}It states its figures in <strong>{{ rd.unit }}</strong>{% if rd.unit_cell %}
+          (<span class="src">{{ rd.unit_cell }}</span>){% endif %}{% if rd.stored_full %}, but its cells
+          store full rupees — read it as Rupees (as-is){% endif %}{% if rd.not_offered %} — a unit
+          this form does not offer: the figures cannot be converted here{% endif %}.
+          {% else %}The workbook does not say what unit its figures are in — check the scale yourself.{% endif %}
+          {% if rd.conflict %}<strong>No scale is pre-selected for it:</strong> the unit it states
+          suggests {{ rd.conflict[0] }}, but its cells suggest {{ rd.conflict[1] }} — choose the one that is right.{% endif %}
+          {% for sheet, why in rd.others %}“{{ sheet }}” was not chosen: {{ why }}.{% endfor %}
+          The choice and the scale are yours — nothing is applied until you continue.</p>
+        {% endif %}
 
         {% for c in cands if c.display_divisor > 1 %}
           <p class="hint">“{{ c.sheet }}” says {{ scale_labels.get(c.factor, 'a scale') if c.factor else 'nothing' }}, but its cells
@@ -84,6 +118,7 @@
 
         <label for="scale_{{ sec }}">Figures on that sheet are in</label>
         <select id="scale_{{ sec }}" name="scale_{{ sec }}">
+          {% if picked.scale is none %}<option value="" selected>— Choose what the figures are in —</option>{% endif %}
           {% for value, label in scales %}
             <option value="{{ value }}" {% if value == picked.scale %}selected{% endif %}>{{ label }}</option>
           {% endfor %}

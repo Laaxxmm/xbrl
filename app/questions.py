@@ -6,7 +6,7 @@ names the existing service call that answering it makes (app/routes_questions).
 
 A question is a dict:
     id        unique on the page (a mapping question's is its Review row id)
-    kind      total | decision | missing | agreed | mapping | carried
+    kind      total | decision | missing | agreed | mapping | carried | reading
     group     the heading it is shown under
     question  one plain sentence — taxonomy labels, never element names
     detail    figures, source cell, why the tool is unsure
@@ -291,16 +291,115 @@ def carried_questions(memory, db, last_year_xml, fy) -> list:
     return out
 
 
+# ---- how the workbook was read (the layout read's proof) ---------------
+READING_GROUP = "How the workbook was read"
+_STATEMENTS = tuple(services.SECTION_ORDER)
+_READERS = ("RULE_READER_DIFFERS", "RULE_READER_ONLY", "LAYOUT_READER_ONLY")
+# findings the CS can act on (extraction.layout.verify); the rest are for the record
+_READING_CODES = frozenset(_READERS) | {
+    "UNREAD_FIGURE", "FIGURE_OUTSIDE_RANGE", "UNNAMED_COLUMN", "TOTAL_NOT_PROVEN",
+    "NOTE_TOTAL_MISMATCH", "BS_SIDES_DIFFER", "NOTE_NOT_TIED", "RULE_READER_OTHER_SHEET",
+    "STATEMENT_YEAR_DIFFERS"}
+_READING_SHEETS = frozenset({"RULE_READER_OTHER_SHEET", "STATEMENT_YEAR_DIFFERS"})
+_READING_MANY = 3                    # more of one kind on one statement: one question
+_FILED = "The figure filed is the standard (rule-based) reader's."
+_SHEET_FILED = "The statement is filed from the sheet chosen on the Sheets step."
+_NOTE_FILED = ("Nothing of this note is filed from this second reading: wherever the "
+               "filing uses the note's lines, they are the standard reader's.")
+_SECOND = "“Here” is the second reading, of the workbook's layout."
+
+
+def reading_questions(findings, acknowledged=()) -> list:
+    """Questions from the proof of the layout read (app.reading.findings):
+    one per finding at warning level or above that the CS can act on, each
+    answered "seen — the workbook is right" or by uploading a corrected
+    workbook. A figure only the layout read finds on a statement is asked
+    too (it is not in the filing). Where the two readers took different
+    sheets for a statement, that one question stands for its figures.
+
+    Blocking (Generate, sign-off and download wait): the readers disagreeing
+    on a statement figure that is filed, and a statement filed from a sheet
+    other than the one the layout read takes — seeing that one is the CS
+    saying the sheet chosen is right. Each question says whose figure is
+    filed ("filed"); a doubted note is never filed from the layout read.
+    More than _READING_MANY disagreements of one kind on one statement are
+    one question that lists every one of them ("items").
+    `acknowledged` = finding ids the CS has seen; a finding that changes has
+    a new id and is asked again."""
+    findings = findings or []
+    other_sheet = {(f.get("detail") or {}).get("section") for f in findings
+                   if f["code"] == "RULE_READER_OTHER_SHEET"}
+    runs, order = {}, []
+    for f in findings:
+        code, group = f["code"], (f.get("detail") or {}).get("group")
+        on_statement = code in _READERS and group in _STATEMENTS
+        if code not in _READING_CODES or (code in _READERS and group in other_sheet):
+            continue
+        if f["severity"] == "info" and not (code == "LAYOUT_READER_ONLY" and on_statement):
+            continue
+        key = (code, group) if code in _READERS else f["id"]
+        if key not in runs:
+            order.append(key)
+        runs.setdefault(key, []).append(f)
+    out = []
+    for key in order:
+        fs = runs[key]
+        code, d = fs[0]["code"], fs[0].get("detail") or {}
+        on_statement = code in _READERS and d.get("group") in _STATEMENTS
+        other = code == "RULE_READER_OTHER_SHEET" and bool(
+            d.get("rule_sheet") and d.get("layout_sheet"))
+        blocking = other or (code in _READERS[:2] and on_statement)
+        about_note = bool(d.get("note")) or (code in _READERS and not on_statement)
+        filed = (_SHEET_FILED if other else _FILED if blocking
+                 else _NOTE_FILED if about_note else "")
+        for part in ([fs] if len(fs) > _READING_MANY else [[f] for f in fs]):
+            ids = [f["id"] for f in part if f["id"] not in acknowledged]
+            if not ids:
+                continue
+            first, cells = part[0], [c for f in part for c in f.get("cells") or []]
+            if len(part) > 1:
+                title = services.SECTION_TITLE.get(key[1], key[1])
+                text = (f"{title}: {len(part)} figures are read differently by the two "
+                        "readers — every one is listed below.")
+                detail = ""
+            else:
+                text = first["message"]
+                detail = ("Cells: " + ", ".join(cells[:8]) + ("…" if len(cells) > 8 else "")
+                          + ".") if cells else ""
+            if code == "LAYOUT_READER_ONLY":
+                detail += (" This figure is not in the filing: only the second reading "
+                           "(of the workbook's layout) finds it.")
+            elif code in _READERS or other:
+                detail += " " + _SECOND
+            if blocking:
+                detail += f" {filed} Generate, sign-off and download wait until you have seen this."
+            elif filed:
+                detail += " " + filed
+            q = _q("reading-" + ids[0] + (f"-{len(ids)}" if len(ids) > 1 else ""),
+                   "reading", READING_GROUP, text, detail.strip(), "tick",
+                   action="records, under your name, that you have seen it and the "
+                          "workbook is right",
+                   ids=ids, code=code, cells=cells, filed=filed,
+                   items=[f["message"] for f in part] if len(part) > 1 else [],
+                   button="Seen — the sheet chosen is right" if other
+                   else "Seen — the workbook is right",
+                   sheets=code in _READING_SHEETS)
+            q["blocking"] = blocking
+            out.append(q)
+    return out
+
+
 # ---- the list ----------------------------------------------------------
 def open_questions(cin, fy, *, rows, memory, db, xlsx, overrides, last_year_xml,
-                   profile, report_docx=None, generated=None) -> list:
+                   profile, report_docx=None, generated=None, reading=()) -> list:
     """Everything the CS still has to answer: blocking first (totals and
     decisions, missing company details, then statement lines by statement in
     workbook order), details carried from last year last.
 
     generated: what run_checks() returned, when the caller already has it;
     None runs it here (a few seconds); False leaves out the kinds that need
-    the workbook re-read (CHECKS) — the page loads those separately."""
+    the workbook re-read (CHECKS) — the page loads those separately.
+    reading: reading_questions(), when the workbook's layout was read."""
     rows = overlay(rows, memory)
     out = []
     if generated is not False and xlsx:
@@ -310,7 +409,8 @@ def open_questions(cin, fy, *, rows, memory, db, xlsx, overrides, last_year_xml,
                                    overrides=overrides, last_year_xml=last_year_xml,
                                    report_docx=report_docx)
         out += decision_questions(generated, {q["element"] for q in out})
-    return (out + missing_questions(db, profile) + mapping_questions(rows, db)
+    return (out + missing_questions(db, profile) + list(reading)
+            + mapping_questions(rows, db)
             + carried_questions(memory, db, last_year_xml, fy))
 
 

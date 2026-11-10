@@ -77,6 +77,26 @@
     <a class="btn secondary small" href="{{ url_for(q.endpoint) }}#{{ q.anchor }}">Fill it in <span aria-hidden="true">→</span><span class="sr-only"> — {{ q.label }}, on Company details</span></a>
   </p>
 
+  {% elif q.kind == 'reading' %}
+  {% if q['items'] %}
+  {# a grouped question: every finding is listed, and "Seen" works only once
+     the list has been opened — nothing is acknowledged unseen #}
+  <details class="inline" style="margin:0 0 8px"
+           ontoggle="if(this.open){var f=document.getElementById('f-{{ q.id }}');f.querySelector('[name=listed]').value='1';f.querySelector('button').disabled=false;}">
+    <summary>Show all {{ q['items']|length }}</summary>
+    <ol class="check-list">{% for m in q['items'] %}<li>{{ m }}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
+  <form id="f-{{ q.id }}" hx-post="{{ url_for('questions.answer_reading') }}" hx-target="#q-{{ q.id }}"
+        hx-swap="outerHTML" class="actions" style="margin:0">
+    <input type="hidden" name="id" value="{{ q.id }}">
+    <input type="hidden" name="listed" value="{{ '' if q['items'] else '1' }}">
+    <button class="btn small" type="submit" {% if q['items'] %}disabled title="Open the list first"{% endif %}>{{ q.button }}</button>
+    {% if q.sheets %}<a class="btn secondary small" href="{{ url_for('wizard.sheets') }}">Choose sheets</a>{% endif %}
+    <a class="link" href="{{ url_for('wizard.upload') }}">Upload a corrected workbook</a>
+    {% if q.blocking %}<span class="badge red">Generate waits for this</span>{% endif %}
+  </form>
+
   {% elif q.kind == 'carried' %}
   <form hx-post="{{ url_for('questions.answer_carried') }}" hx-trigger="change"
         hx-target="#q-{{ q.id }}" hx-swap="outerHTML" style="margin:0">

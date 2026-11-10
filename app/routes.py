@@ -14,7 +14,7 @@ from flask import (Blueprint, current_app, render_template, request, session,
 from werkzeug.utils import secure_filename
 
 from app import db as appdb
-from app import services, skeleton
+from app import reading, services, skeleton
 from engine.rounding import rounding_level
 from matcher.memory import ClientMemory
 
@@ -27,7 +27,8 @@ def _client_context():
     (app header context + gated step navigation)."""
     return {"cin": session.get("cin"), "fy": session.get("fy"),
             "name": session.get("name"), "cs_name": session.get("cs_name"),
-            "max_step": _max_step()}
+            "max_step": _max_step(), "layout_state": _layout_state,
+            "layout_enabled": _layout_enabled}
 
 
 def _max_step() -> int:
@@ -47,7 +48,7 @@ def _max_step() -> int:
 
 # per-filing artifacts computed from the uploaded workbook
 _DERIVED_FROM_WORKBOOK = ("sheet_config.json", "review.json", "tieout.json",
-                          "generated.xml", "signoff.json", "xls_converted.json")
+                          "generated.xml", "signoff.json", "xls_converted.json") + reading.FILES
 
 # an .xls carries no usable cell number formats after conversion, so the
 # "shown in thousands" display scale cannot be inferred — the CS must check it
@@ -96,6 +97,99 @@ def _require_filing():
     if not cin or not fy:
         return None, None
     return cin, fy
+
+
+# ---- the layout read (app/reading.py): a second, AI-located reading ----
+# One model call per workbook (figures masked), a minute or two: started on
+# upload in a background thread, kept in the filing folder, never waited for.
+# Without it — no key, still running, failed, another workbook — every helper
+# below answers "nothing" and each page does exactly what it did before.
+def _layout_enabled() -> bool:
+    return bool(os.environ.get("ANTHROPIC_API_KEY")
+                or current_app.config.get("LAYOUT_DECIDE_FN"))
+
+
+def _start_layout(cin, fy, by_hand=False) -> bool:
+    """Begin the layout pass for the uploaded workbook (no-op without a key).
+    Tests run it in the request, through read_layout's decide_fn seam.
+    by_hand: the CS asked (reading.start limits how often)."""
+    xlsx = _financials_path(cin, fy)
+    if not (xlsx and _layout_enabled()):
+        return False
+    cfg = current_app.config
+    run = cfg.get("LAYOUT_RUN") or ((lambda job: job()) if cfg.get("TESTING") else None)
+    try:
+        return reading.start(_filing_dir(cin, fy), xlsx, run=run,
+                             decide_fn=cfg.get("LAYOUT_DECIDE_FN"), by_hand=by_hand)
+    except Exception:                      # an extra: never fail an upload over it
+        current_app.logger.exception("layout pass could not start for %s", xlsx)
+        return False
+
+
+def _layout_state() -> dict:
+    """For the one-line status on Sheets and Process: the pass's state for
+    this filing's workbook, and whether it can be (re)started."""
+    cin, fy = session.get("cin"), session.get("fy")
+    xlsx = _financials_path(cin, fy) if cin and fy else None
+    none = {"state": "none", "restarts": 0, "retry_in": 0}
+    if not xlsx:
+        return {**none, "can_start": False}
+    try:
+        st = reading.status(_filing_dir(cin, fy), xlsx)
+    except OSError:
+        st = none
+    return {**st, "can_start": _layout_enabled(),
+            "spent": st["restarts"] >= reading.RESTART_MAX}
+
+
+def _layout_choice(cin, fy):
+    """What the layout read says about each statement's sheet and unit
+    (reading.sheet_choices), or None without a layout for this workbook."""
+    xlsx = _financials_path(cin, fy)
+    try:
+        layout = reading.load_layout(_filing_dir(cin, fy), xlsx)
+        return reading.sheet_choices(layout, xlsx) if layout else None
+    except Exception:
+        current_app.logger.exception("layout choice failed for %s", xlsx)
+        return None
+
+
+def _reading_questions(cin, fy) -> list:
+    """Open questions from the proof of the layout read ([] without one)."""
+    from app import questions
+    d, xlsx = _filing_dir(cin, fy), _financials_path(cin, fy)
+    found = reading.findings(d, xlsx, _sheet_config(cin, fy)) if xlsx else None
+    return questions.reading_questions(found, reading.acknowledged(d)) if found else []
+
+
+def _note_lines(cin, fy) -> dict:
+    """{note title: [NoteLine]} from the layout read, for the notes that
+    passed its gate (reading.note_lines); {} without one."""
+    return reading.note_lines(_filing_dir(cin, fy), _financials_path(cin, fy),
+                              _sheet_config(cin, fy))
+
+
+@bp.route("/layout/status", methods=["GET"])
+def layout_status():
+    """The status line, polled while the pass runs."""
+    if not _require_filing()[0]:
+        abort(403)
+    return render_template("partials/layout_status.html", polled=True,
+                           page=request.args.get("page", ""))
+
+
+@bp.route("/layout/restart", methods=["POST"])
+def layout_restart():
+    """Read the layout again after a failed or interrupted pass (or one
+    never made: a key added later). Each try is a model call, so it does
+    nothing while a pass is running or done, within a minute of a failure,
+    or after three tries for this workbook (the status line says which)."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    _start_layout(cin, fy, by_hand=True)
+    return render_template("partials/layout_status.html", polled=True,
+                           page=request.form.get("page", ""))
 
 
 # ---- Step 1: start -----------------------------------------------------
@@ -270,6 +364,7 @@ def upload():
                     p = os.path.join(_filing_dir(cin, fy), derived)
                     if os.path.exists(p):
                         os.remove(p)
+                _start_layout(cin, fy)       # background; nothing waits for it
         if errors:
             return render_template("step2_upload.html", step=2, errors=errors,
                                    uploaded=_uploaded(cin, fy))
@@ -277,7 +372,7 @@ def upload():
             return render_template("step2_upload.html", step=2,
                                    errors=["Audited financials (Excel) are required."],
                                    uploaded=_uploaded(cin, fy))
-        if _needs_sheet_picker(_financials_path(cin, fy), fy):
+        if _needs_sheet_picker(_financials_path(cin, fy), fy, _layout_choice(cin, fy)):
             return redirect(url_for("wizard.sheets"))
         return redirect(url_for("wizard.process"))
     return render_template("step2_upload.html", step=2, uploaded=_uploaded(cin, fy))
@@ -341,12 +436,109 @@ def _sheet_config(cin, fy):
         return json.load(fh)
 
 
-def _needs_sheet_picker(xlsx, fy) -> bool:
+def _layout_default(pick, cands, fy_end):
+    """The layout read's sheet for one statement as the form's default
+    {"sheet", "scale"} — or None when it has none, or its sheet is dated for
+    another year (by the rule reader's headings, else the layout's own): a
+    statement of another year is never pre-selected."""
+    if not pick:
+        return None
+    cand = next((c for c in cands if c["sheet"] == pick["sheet"]), None)
+    years = (cand or {}).get("years") or ([pick["year"]] if pick.get("year") else [])
+    if years and fy_end not in years:
+        return None
+    offered = {s for s, _ in _SCALE_CHOICES}
+    if _scale_conflict(pick, cand):          # two suggestions, two answers:
+        return {"sheet": pick["sheet"], "scale": None}      # the CS picks
+    return {"sheet": pick["sheet"],
+            "scale": pick["scale"] if pick.get("scale") in offered
+            else ((cand or {}).get("suggested") or 1)}
+
+
+def _scale_conflict(pick, cand):
+    """(layout's scale, rule reader's scale) when BOTH suggest a scale for
+    the layout's sheet and the two differ — then neither is a default. None
+    when they agree or only one has an opinion."""
+    lay, rule = (pick or {}).get("scale"), (cand or {}).get("suggested")
+    return (lay, rule) if lay is not None and rule is not None and lay != rule else None
+
+
+def _scale_name(factor) -> str:
+    return dict(_SCALE_CHOICES).get(factor, f"×{factor:,}")
+
+
+def _layout_differences(choice, cands, fy_end) -> list:
+    """Where the layout read does not confirm the as-is reading, one sentence
+    each: it takes another sheet for a statement (or finds one the rule
+    reader has none for), its figures are in a scaled unit, or its headings
+    name another year."""
+    out = []
+    for sec in _SECTIONS:
+        pick = (choice or {}).get(sec)
+        if not pick:
+            continue
+        title = services.SECTION_TITLE[sec]
+        rule = cands[sec][0]["sheet"] if cands[sec] else None
+        if pick["sheet"] != rule:
+            out.append(f"{title}: reading the workbook's layout finds it on “{pick['sheet']}”; "
+                       + (f"read as-is it is taken from “{rule}”." if rule
+                          else "read as-is no sheet is taken for it."))
+        if pick.get("scale") not in (1, None):
+            out.append(f"{title}: “{pick['sheet']}” states its figures in {pick['unit']}"
+                       + (f" ({pick['unit_cell']})" if pick.get("unit_cell") else "")
+                       + ", so they may need converting to rupees.")
+        if pick.get("year") and pick["year"] != fy_end:
+            out.append(f"{title}: “{pick['sheet']}” is headed {pick['year']}, not this "
+                       "filing's year.")
+    return out
+
+
+def _layout_disagrees(choice, cands, fy_end) -> bool:
+    return bool(_layout_differences(choice, cands, fy_end))
+
+
+def _sheet_reading(choice, cands, fy_end) -> dict:
+    """Per statement, what the Sheets step says about the layout read: its
+    sheet (pre-selected or why not), the unit and the cell stating it, and
+    one sentence for each other candidate sheet it did not take."""
+    out, offered = {}, {s for s, _ in _SCALE_CHOICES}
+    for sec in _SECTIONS:
+        pick = (choice or {}).get(sec)
+        if not pick:
+            continue
+        default = _layout_default(pick, cands[sec], fy_end)
+        cand = next((c for c in cands[sec] if c["sheet"] == pick["sheet"]), None)
+        factor = reading.UNITS.get(pick["unit"])
+        others = []
+        for c in cands[sec]:
+            if c["sheet"] == pick["sheet"]:
+                continue
+            why = choice["copies"].get(c["sheet"]) or (
+                f"it is dated {'/'.join(map(str, c['years']))}"
+                if c["years"] and fy_end not in c["years"] else
+                f"“{pick['sheet']}” was read as this year's statement")
+            others.append((c["sheet"], why))
+        out[sec] = {
+            "sheet": pick["sheet"], "preselect": default is not None,
+            "scale": (default or {}).get("scale"),
+            "dated": ((cand or {}).get("years") or [pick.get("year")])[0] if default is None else None,
+            "unit": None if pick["unit"] == "unknown" else pick["unit"],
+            "unit_cell": pick.get("unit_cell"),
+            "stored_full": bool(factor and factor != 1 and pick.get("scale") == 1),
+            "not_offered": pick.get("scale") is not None and pick["scale"] not in offered,
+            "conflict": [_scale_name(v) for v in _scale_conflict(pick, cand) or ()],
+            "others": others}
+    return out
+
+
+def _needs_sheet_picker(xlsx, fy, choice=None) -> bool:
     """Ask the CS only when reading the workbook as-is could be wrong: a
     statement with more than one candidate sheet, a sheet whose CELLS hold
     a scaled unit (thousands/lakhs that must be multiplied — a header alone
     proves nothing: '#,##0,' shows thousands while storing rupees), or a
-    sheet dated for another year. Otherwise straight to processing."""
+    sheet dated for another year. Otherwise straight to processing.
+    choice: the layout read's sheets (_layout_choice), when there is one —
+    it can only add a reason to ask (_layout_disagrees), never remove one."""
     if not xlsx:
         return False
     try:
@@ -359,7 +551,8 @@ def _needs_sheet_picker(xlsx, fy) -> bool:
     return (not cands["BS"] or not cands["PL"]        # can't tell: let the CS pick
             or any(len(v) > 1 for v in cands.values())
             or any(c["suggested"] != 1 for c in every)
-            or any(c["years"] and fy_end not in c["years"] for c in every))
+            or any(c["years"] and fy_end not in c["years"] for c in every)
+            or _layout_disagrees(choice, cands, fy_end))
 
 
 def _sheet_choice_missing(cin, fy) -> bool:
@@ -372,7 +565,7 @@ def _sheet_choice_missing(cin, fy) -> bool:
         return False
     config = _sheet_config(cin, fy)
     if config is None:
-        return _needs_sheet_picker(xlsx, fy)
+        return _needs_sheet_picker(xlsx, fy, _layout_choice(cin, fy))
     try:
         cands = services.section_sheet_candidates(xlsx)
     except Exception:                      # unreadable: /process reports it plainly
@@ -395,6 +588,9 @@ def sheets():
     from extraction.grid import open_book
     all_sheets = open_book(xlsx).sheetnames
     xls_note = _xls_conversion_note(cin, fy)
+    fy_end = int(fy[:4]) + 1                  # "2024-25" -> 2025
+    choice = _layout_choice(cin, fy)
+    read = _sheet_reading(choice, cands, fy_end)
     if request.method == "POST":
         config, errors = {}, []
         for sec in _SECTIONS:
@@ -410,10 +606,21 @@ def sheets():
                 errors.append(f"Choose which sheet is the "
                               f"{services.SECTION_TITLE[sec]}.")
             try:
-                scale = int(request.form.get("scale_" + sec, 1))
-            except ValueError:
-                scale = 1
+                scale = int(request.form.get("scale_" + sec) or "")
+            except ValueError:               # not posted, or left on "— Choose —"
+                scale = None
+            rd = read.get(sec) or {}
             if scale not in {s for s, _ in _SCALE_CHOICES}:
+                scale = None
+            if scale is None and sheet and rd.get("sheet") == sheet and rd.get("conflict"):
+                # nothing was pre-selected: the scale has to be the CS's own choice
+                errors.append(
+                    f"Choose what the figures on “{sheet}” ({services.SECTION_TITLE[sec]}) "
+                    f"are in: the sheet states {rd['unit'] or 'no unit'}"
+                    + (f" ({rd['unit_cell']})" if rd.get("unit_cell") else "")
+                    + f", which suggests {rd['conflict'][0]}, but its cells suggest "
+                      f"{rd['conflict'][1]}. The two disagree, so no scale was pre-selected.")
+            elif scale is None:
                 scale = 1
             config[sec] = {"sheet": sheet, "scale": scale}
         if errors:
@@ -421,14 +628,17 @@ def sheets():
                                    candidates=cands, scales=_SCALE_CHOICES,
                                    titles=services.SECTION_TITLE,
                                    sections=_SECTIONS, config=config,
-                                   fy_end=int(fy[:4]) + 1, all_sheets=all_sheets,
-                                   xls_note=xls_note)
+                                   fy_end=fy_end, all_sheets=all_sheets,
+                                   xls_note=xls_note, reading=read)
         with open(os.path.join(_filing_dir(cin, fy), "sheet_config.json"), "w") as fh:
             json.dump(config, fh)
         return redirect(url_for("wizard.process"))
     saved = _sheet_config(cin, fy) or {}
-    fy_end = int(fy[:4]) + 1                  # "2024-25" -> 2025
     config = {}
+    # sent here by the layout read alone (the rules would have read as-is)?
+    # Then say why — it may have finished after the workbook was processed.
+    why = [] if saved or _needs_sheet_picker(xlsx, fy) else \
+        _layout_differences(choice, cands, fy_end)
     for sec in _SECTIONS:
         # default: the sheet for THIS filing's year (an undated sheet only if
         # none is dated), at the scale its cells are in — never a statement
@@ -436,13 +646,19 @@ def sheets():
         this_year = [c for c in cands[sec] if fy_end in c["years"]]
         undated = [c for c in cands[sec] if not c["years"]]
         best = (this_year or undated or [None])[0]
-        config[sec] = saved.get(sec) or {
-            "sheet": best["sheet"] if best else None,
-            "scale": (best or {}).get("suggested") or 1}
+        # with a layout read: its sheet, at the scale its cells are in —
+        # under the same rule (never a sheet dated for another year)
+        config[sec] = (saved.get(sec)
+                       or _layout_default((choice or {}).get(sec), cands[sec], fy_end)
+                       or {"sheet": best["sheet"] if best else None,
+                           "scale": (best or {}).get("suggested") or 1})
     return render_template("step_sheets.html", step=3, candidates=cands,
                            scales=_SCALE_CHOICES, titles=services.SECTION_TITLE,
                            sections=_SECTIONS, config=config, fy_end=fy_end,
-                           all_sheets=all_sheets, xls_note=xls_note)
+                           all_sheets=all_sheets, xls_note=xls_note, reading=read,
+                           layout_why=why,
+                           processed=os.path.exists(os.path.join(_filing_dir(cin, fy),
+                                                                 "review.json")))
 
 
 # ---- Step 3: auto-process ---------------------------------------------
@@ -487,11 +703,59 @@ def process():
             tieout = None
         with open(os.path.join(_filing_dir(cin, fy), "tieout.json"), "w") as fh:
             json.dump(tieout, fh)
+        # with a layout read: its proof (arithmetic and cross-reading, no
+        # model) is stored beside the tie-out and asked on Questions
+        reading.findings(_filing_dir(cin, fy), xlsx, overrides)
         con = _con()
         appdb.set_filing_status(con, cin, fy, "processed")
         con.close()
         return redirect(url_for("wizard.review"))
     return render_template("step3_process.html", step=3, has_file=bool(xlsx))
+
+
+@bp.route("/reading.xlsx")
+def reading_workbook():
+    """"This is how we read your financials": the statements and notes as
+    read, in the tool's own template layout, each figure beside its source
+    cell — from the layout read when there is one, else from the standard
+    readers (same writer, same types). Figures are as written in the workbook."""
+    import io
+    import tempfile
+    from extraction import layout as L
+    cin, fy = _require_filing()
+    if not cin:
+        return redirect(url_for("wizard.index"))
+    xlsx = _financials_path(cin, fy)
+    if not xlsx:
+        return redirect(url_for("wizard.upload"))
+    def by_rules():
+        as_written = {s: {**o, "scale": 1} for s, o in (_sheet_config(cin, fy) or {}).items()
+                      if o} or None
+        statements = services.extract_statements(xlsx, as_written)
+        db = current_app.taxonomy
+        titles = {n["note_title"] for n in services.load_classification_notes(db)
+                  + services.load_footnote_notes(db)}
+        return statements, L.rule_notes(
+            xlsx, statements.meta.get("sections", {}).values(), sorted(titles))
+
+    def build(statements, notes):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(L.to_standard_workbook(statements, notes, os.path.join(tmp, "read.xlsx")),
+                      "rb") as fh:
+                return io.BytesIO(fh.read())
+
+    layout = reading.load_layout(_filing_dir(cin, fy), xlsx)
+    buf = None
+    if layout is not None:
+        try:
+            buf = build(L.read_statements(xlsx, layout), L.read_notes(xlsx, layout))
+        except Exception:                  # a cached layout that no longer reads:
+            current_app.logger.exception("layout read-back failed for %s", xlsx)
+    if buf is None:                        # the standard readers' output instead
+        buf = build(*by_rules())
+    return send_file(
+        buf, as_attachment=True, download_name=f"how-we-read-{cin}-{fy}.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 # ---- Step 4: review & confirm (the product) ---------------------------
@@ -553,7 +817,10 @@ def review():
             d["changed"] = not d["confirmed"] and mem.derived_confirmed(d["element"])
     absent = {sec for sec, c in (_sheet_config(cin, fy) or {}).items()
               if c.get("sheet") is None}          # the CS marked "not present"
+    asked = _reading_questions(cin, fy)
     return render_template("step4_review.html", step=4, sections=titled, absent=absent,
+                           reading_open=len(asked),
+                           reading_blocking=sum(1 for q in asked if q["blocking"]),
                            total=len(rows), confirmed=n_confirmed,
                            reused=n_reused, has_api=has_api, ai_down=ai_down,
                            scale_hint=scale_hint, applied_scales=applied,
@@ -780,7 +1047,8 @@ def classify():
     xlsx = _financials_path(cin, fy)
     if not xlsx:
         return redirect(url_for("wizard.upload"))
-    notes = services.classify_lines(xlsx, current_app.taxonomy, _memory(cin))
+    notes = services.classify_lines(xlsx, current_app.taxonomy, _memory(cin),
+                                    note_lines=_note_lines(cin, fy))
     return render_template("step_classify.html", step=4, notes=notes)
 
 
@@ -833,7 +1101,15 @@ def _run_generate(cin, fy):
         _financials_path(cin, fy), fy, cin, _memory(cin), db,
         report_docx=_report_docx(cin, fy),
         overrides=_sheet_config(cin, fy),
-        last_year_xml=_last_year_xml(cin, fy))
+        last_year_xml=_last_year_xml(cin, fy),
+        note_lines=_note_lines(cin, fy))
+    # the two readings of the workbook disagree on a figure that is filed:
+    # nothing is produced until the CS has seen it (Questions page)
+    from validators.model import Severity
+    for q in _reading_questions(cin, fy):
+        if q["blocking"]:
+            out["report"].add("READING_NOT_SEEN", Severity.ERROR,
+                              q["question"] + " " + q["filed"])
     mode = "forward from confirmed mappings"
     clean = out["report"].is_clean
     xml_path = os.path.join(_filing_dir(cin, fy), "generated.xml")
@@ -933,12 +1209,31 @@ def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _reading_blocks(cin, fy) -> int:
+    """Unacknowledged BLOCKING questions about how the workbook was read. The
+    layout read can finish after an XML was generated: while one is open,
+    that XML is neither signed off nor downloaded (_held_back)."""
+    return sum(1 for q in _reading_questions(cin, fy) if q["blocking"])
+
+
+def _held_back(cin, fy):
+    """The redirect to Questions (with the reason) while a blocking reading
+    question is open, else None — the shared guard of sign-off, download
+    and the final step."""
+    if _reading_blocks(cin, fy):
+        return redirect(url_for("questions.page", held=1))
+    return None
+
+
 def _signed_off(cin, fy):
     """The named CS sign-off recorded for EXACTLY the XML on disk (a
-    regenerated, different file needs a new sign-off), or None."""
+    regenerated, different file needs a new sign-off), or None. None too
+    while a blocking question about the reading is open (_reading_blocks)."""
     d = _filing_dir(cin, fy)
     xml, so = os.path.join(d, "generated.xml"), os.path.join(d, "signoff.json")
     if not (os.path.exists(xml) and os.path.exists(so)):
+        return None
+    if _reading_blocks(cin, fy):
         return None
     with open(so) as fh:
         rec = json.load(fh)
@@ -956,6 +1251,9 @@ def signoff():
     xml = os.path.join(_filing_dir(cin, fy), "generated.xml")
     if not os.path.exists(xml):
         return redirect(url_for("wizard.generate"))
+    held = _held_back(cin, fy)
+    if held is not None:
+        return held
     reviewer = " ".join((request.form.get("reviewer") or "").split())[:80]
     if len(reviewer) < 3 or request.form.get("attest") != "yes":
         return render_template("step5_generate.html", step=5, generated=False,
@@ -999,6 +1297,8 @@ def download():
     if not cin:
         return redirect(url_for("wizard.index"))
     path = os.path.join(_filing_dir(cin, fy), "generated.xml")
+    if os.path.exists(path) and _held_back(cin, fy) is not None:
+        return _held_back(cin, fy)                    # a question came up since
     if not os.path.exists(path) or not _signed_off(cin, fy):
         return redirect(url_for("wizard.generate"))   # clean AND signed off
     return send_file(path, as_attachment=True,
@@ -1011,6 +1311,9 @@ def final():
     cin, fy = _require_filing()
     if not cin:
         return redirect(url_for("wizard.index"))
+    if os.path.exists(os.path.join(_filing_dir(cin, fy), "generated.xml")) \
+            and _held_back(cin, fy) is not None:
+        return _held_back(cin, fy)
     if not _signed_off(cin, fy):
         return redirect(url_for("wizard.generate"))   # gate: generated + signed
     return render_template("step6_final.html", step=6, signoff=_signed_off(cin, fy))

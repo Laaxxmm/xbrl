@@ -31,7 +31,7 @@ _SECTION_ALIASES = {
 }
 _YEAR = re.compile(r"(?:19|20)\d{2}")
 # header labels a CS may use for the line-item column
-_HEADER_LABELS = {"particulars", "particular", "description", "descriptions",
+HEADER_LABELS = {"particulars", "particular", "description", "descriptions",
                   "line item", "line items", "details", "head", "heads",
                   "head of account", "particulars of assets and liabilities"}
 # words that mark a value column when no 4-digit year is present
@@ -125,7 +125,7 @@ def _find_header_row(ws, start=1):
     for r in range(start, stop + 1):
         for c in range(1, ws.max_column + 1):
             v = ws.cell(r, c).value
-            if isinstance(v, str) and normalize_label(v) in _HEADER_LABELS:
+            if isinstance(v, str) and normalize_label(v) in HEADER_LABELS:
                 return r, c
     for r in range(start, stop + 1):
         amt = [c for c in range(1, ws.max_column + 1)          # this row only
@@ -208,7 +208,7 @@ def _inner_column(ws, header_row, label_col, year_col, taken, side=-1):
     return None
 
 
-_OUTLINE = re.compile(r"^\(?(?:[A-Za-z]|[ivxlcdmIVXLCDM]{1,5}|\d{1,2})[).]?$")
+OUTLINE = re.compile(r"^\(?(?:[A-Za-z]|[ivxlcdmIVXLCDM]{1,5}|\d{1,2})[).]?$")
 
 
 def _statement_end(ws, header_row) -> int:
@@ -217,7 +217,7 @@ def _statement_end(ws, header_row) -> int:
     for r in range(header_row + 2, ws.max_row + 1):
         for c in range(1, min(ws.max_column, 10) + 1):
             v = ws.cell(r, c).value
-            if isinstance(v, str) and normalize_label(v) in _HEADER_LABELS:
+            if isinstance(v, str) and normalize_label(v) in HEADER_LABELS:
                 return r - 1
     return ws.max_row
 
@@ -240,7 +240,7 @@ def _second_block(ws, header_row, cy, py):
         head = ws.cell(header_row, lab).value
         texts = sum(1 for r in range(header_row + 1, end + 1)
                     if isinstance(ws.cell(r, lab).value, str) and ws.cell(r, lab).value.strip())
-        if (isinstance(head, str) and normalize_label(head) in _HEADER_LABELS) or texts >= 2:
+        if (isinstance(head, str) and normalize_label(head) in HEADER_LABELS) or texts >= 2:
             return {"label": lab, "cy": cy2, "py": py2}
     return None
 
@@ -320,13 +320,13 @@ def extract_sheet(ws, document: str, section: str, header=None) -> list:
 
     def _row_label(r):
         v = ws.cell(r, label_col).value
-        if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
+        if isinstance(v, str) and v.strip() and not OUTLINE.match(v.strip()):
             return " ".join(v.split())           # in-cell line breaks too
         for c in range(first_val_col - 1, 0, -1):
             if c in (label_col, note_col):
                 continue                     # note refs ("B", "3a") aren't labels
             v = ws.cell(r, c).value
-            if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
+            if isinstance(v, str) and v.strip() and not OUTLINE.match(v.strip()):
                 return " ".join(v.split())
         v = ws.cell(r, label_col).value          # only an outline marker here
         return v.strip() if isinstance(v, str) else ""
@@ -351,7 +351,7 @@ def extract_sheet(ws, document: str, section: str, header=None) -> list:
     for r in range(header_row + 1, cols["last_row"] + 1) if b2 else ():
         v = ws.cell(r, b2["label"]).value
         label = " ".join(v.split()) if isinstance(v, str) else ""
-        if _OUTLINE.match(label):
+        if OUTLINE.match(label):
             label = ""
         cy, cy_c = _figure(r, b2["cy"], None)
         py, py_c = _figure(r, b2["py"], None)

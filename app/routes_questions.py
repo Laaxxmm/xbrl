@@ -36,7 +36,8 @@ def _open(cin, fy, rows, mem, generated):
         cin, fy, rows=rows, memory=mem, db=current_app.taxonomy,
         xlsx=wizard._financials_path(cin, fy), overrides=wizard._sheet_config(cin, fy),
         last_year_xml=wizard._last_year_xml(cin, fy),
-        profile=services.load_profile(mem), generated=generated)
+        profile=services.load_profile(mem), generated=generated,
+        reading=wizard._reading_questions(cin, fy))
 
 
 def _saved(text, undo=None, refresh=True):
@@ -96,7 +97,9 @@ def page():
     return render_template("step_questions.html", step=4,
                            groups=questions.grouped(qs),
                            summary=questions.summary(qs),
-                           quiet=questions.lines_needing_nothing(rows))
+                           quiet=questions.lines_needing_nothing(rows),
+                           held=bool(request.args.get("held"))
+                           and any(q["kind"] == "reading" and q["blocking"] for q in qs))
 
 
 @bp.route("/questions/checks", methods=["GET"])
@@ -240,6 +243,33 @@ def answer_decision():
     if request.form.get("answer") == "no":
         return _saved("Left out — nothing was added to the filing")
     return _saved("Done — the filing was rebuilt with your decision")
+
+
+@bp.route("/questions/reading", methods=["POST"])
+def answer_reading():
+    """"Seen — the workbook is right" to a finding about how the workbook
+    was read: recorded for this filing against the finding's identity (a
+    finding that changes is asked again), with the CS's name, and audited."""
+    cin, fy = _filing()
+    q = next((q for q in wizard._reading_questions(cin, fy)
+              if q["id"] == request.form.get("id")), None)
+    if q is None:
+        abort(400, "not on the list any more — reload the page")
+    if q["items"] and request.form.get("listed") != "1":
+        abort(400, "open the list of findings first — each one is acknowledged")
+    from app import reading
+    by_id = {f["id"]: f for f in reading.findings(
+        wizard._filing_dir(cin, fy), wizard._financials_path(cin, fy),
+        wizard._sheet_config(cin, fy)) or []}
+    who = wizard._cs()
+    reading.acknowledge(wizard._filing_dir(cin, fy), q["ids"], who, by_id)
+    con = wizard._con()
+    appdb.log_audit(con, cin, fy, "reading_seen", label=q["question"][:500],
+                    element=q["code"], prompt_hash=",".join(q["ids"])[:500],
+                    source="manual", confirmed_by=who)
+    con.close()
+    return _saved(q["button"] + ("; " + q["filed"][0].lower() + q["filed"][1:].rstrip(".")
+                                 if q["blocking"] else ""), refresh=False)
 
 
 @bp.route("/questions/carried", methods=["POST"])

@@ -38,15 +38,15 @@ import hashlib
 import logging
 import datetime
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Optional
 
 from openpyxl.utils import get_column_letter, column_index_from_string
 
 from extraction.grid import open_book
 from extraction.model import parse_decimal
-from extraction.notes import _header_text as _heading_text
-from matcher.statement_map import _FIGURE
+from extraction.notes import header_text as _heading_text
+from matcher.statement_map import FIGURE
 
 LAYOUT_MODEL = "claude-fable-5-2"         # default; env XBRL_MATCHER_MODEL overrides
 _TIMEOUT = 300.0                          # one call per workbook, bounded
@@ -241,6 +241,21 @@ class Layout:
     def notes_of(self, kind) -> list:
         return [n for n in self.notes if n.kind == kind]
 
+    def to_dict(self) -> dict:
+        """Plain data for json.dump (the wizard caches a layout per workbook)."""
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Layout":
+        """The Layout to_dict() wrote, back from JSON (row triples return as
+        lists, so they are made tuples again). Unknown keys fail loudly: a
+        cache written by another version is re-read, never half-used."""
+        def region(d):
+            return Region(**{**d, "columns": [Column(**c) for c in d.get("columns", [])],
+                             "rows": [tuple(r) for r in d.get("rows", [])]})
+        return cls(**{**data, "statements": [region(d) for d in data.get("statements", [])],
+                      "notes": [region(d) for d in data.get("notes", [])]})
+
 
 # ---- the workbook as text, figures masked ---------------------------------
 # calendar labels a heading needs: a written date, or a 4-digit year standing
@@ -257,9 +272,9 @@ def mask_text(text) -> str:
     s = _IDENT.sub("<id>", " ".join(str(text).split()))
     out, pos = [], 0
     for m in _CALENDAR.finditer(s):
-        out += [_FIGURE.sub("#", s[pos:m.start()]), m.group()]
+        out += [FIGURE.sub("#", s[pos:m.start()]), m.group()]
         pos = m.end()
-    out.append(_FIGURE.sub("#", s[pos:]))
+    out.append(FIGURE.sub("#", s[pos:]))
     return "".join(out)
 
 
@@ -316,7 +331,7 @@ def _sheet_views(book, full=()) -> list:
     views = []
     for i, ws in enumerate(book.worksheets, 1):
         rows = {}
-        for (r, c), cell in ws._load().items():
+        for (r, c), cell in ws.load().items():
             rows.setdefault(r, {})[c] = _token(cell.value)
         lines = [_row_line(r, rows[r]) for r in sorted(rows)]
         head = (f'## S{i} "{mask_text(ws.title)}" — ' + (

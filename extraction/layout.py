@@ -18,4 +18,4 @@ from extraction.layout_ai import (                                   # noqa: F40
     describe_workbook, mask_text, read_layout)
 from extraction.layout_read import (                                 # noqa: F401
     SECTION_SHEETS, read_statements, read_notes, verify, compare_with_rules,
-    flatten_notes, rule_notes, to_standard_workbook)
+    flatten_notes, rule_notes, proven_note_lines, to_standard_workbook)

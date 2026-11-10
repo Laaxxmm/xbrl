@@ -32,7 +32,7 @@ class Sheet:
     def __init__(self, book, title):
         self._book, self.title, self._grid, self._dims = book, title, None, (0, 0)
 
-    def _load(self):
+    def load(self):
         if self._grid is None:
             grid = self._book._read(self.title)
             self._dims = (max((r for r, _ in grid), default=0),
@@ -42,16 +42,16 @@ class Sheet:
 
     @property
     def max_row(self):
-        self._load()
+        self.load()
         return self._dims[0]
 
     @property
     def max_column(self):
-        self._load()
+        self.load()
         return self._dims[1]
 
     def cell(self, row, column):
-        return self._load().get((row, column), _EMPTY)
+        return self.load().get((row, column), _EMPTY)
 
 
 class Book:
@@ -80,7 +80,7 @@ class Book:
         written by tools that don't calculate (some exports, scripts). Read
         with data_only they look empty, so their figures would vanish."""
         if title not in self._uncached:
-            grid = self[title]._load()
+            grid = self[title].load()
             wb = openpyxl.load_workbook(self._path, read_only=True, data_only=False)
             try:
                 self._uncached[title] = {

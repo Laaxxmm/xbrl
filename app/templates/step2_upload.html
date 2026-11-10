@@ -20,6 +20,12 @@
     </ol>
   </details>
 
+  {% if layout_enabled() %}
+  <p class="hint">With the AI on, the workbook's text — captions, names and
+  addresses, not its figures; CIN, PAN and e-mail masked — is sent to the AI to
+  read its layout (which sheet and which rows hold each statement and note).</p>
+  {% endif %}
+
   {% for e in errors or [] %}
   <div class="callout danger" role="alert">
     <span class="ico" aria-hidden="true">!</span>

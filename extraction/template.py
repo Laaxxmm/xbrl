@@ -14,7 +14,7 @@ from extraction.grid import open_book
 
 TEMPLATE_VERSION = "1.0"
 
-_HEADER = ["Particulars", "Note", "Current year", "Previous year"]
+HEADER = ["Particulars", "Note", "Current year", "Previous year"]
 
 _SHEETS = {
     "Balance Sheet": [
@@ -57,7 +57,7 @@ def build_template() -> Workbook:
         ws = wb.create_sheet(name)
         ws["A1"] = f"{name} — replace the example figures with your own"
         ws["A1"].font = note_font
-        for col, head in enumerate(_HEADER, start=1):
+        for col, head in enumerate(HEADER, start=1):
             c = ws.cell(row=2, column=col, value=head)
             c.font = head_font
             c.fill = head_fill

@@ -34,6 +34,11 @@
     <span class="spacer"></span>
     <span class="badge neutral">{{ note.rows|length }} line{{ 's' if note.rows|length != 1 }}</span>
   </div>
+  {% if layout_state().state == 'ok' %}
+  <p class="hint" style="margin:0 0 8px">These lines were read by {{ note.read_by }}{% if note.reader == 'layout' %}
+  — the note's own rows, ending at its total, which they add up to{% else %}
+  — the layout reading of this note was not used (it is not proven for this note){% endif %}.</p>
+  {% endif %}
   {% if not note.rows %}
     <div class="empty" style="padding:24px 12px">
       <span class="empty-icon" aria-hidden="true">≡</span>

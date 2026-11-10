@@ -27,16 +27,17 @@ from collections import Counter
 from decimal import Decimal
 
 from openpyxl import Workbook
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 
-from extraction.excel import _OUTLINE, _HEADER_LABELS, display_divisor, extract_statements
+from extraction.excel import OUTLINE, HEADER_LABELS, display_divisor, extract_statements
 from extraction.grid import open_book
 from extraction.layout_ai import UNITS, _heading_years, _year_like
 from extraction.model import ExtractionResult, LineItem, SourceRef, parse_decimal
 from extraction.notes import (InventoriesNote, NoteLine, PPEAssetClass, ReservesNote,
-                              ShareCapitalNote, Shareholder, _ENUM, _MOVES, _PAR)
-from extraction.template import TEMPLATE_VERSION, _HEADER
-from extraction.tieout import _is_amounts
+                              ShareCapitalNote, Shareholder, ENUM, MOVES, PAR, SCALES,
+                              note_totals)
+from extraction.template import TEMPLATE_VERSION, HEADER
+from extraction.tieout import is_amounts
 from matcher.normalize import normalize_label
 
 SECTION_SHEETS = {"BS": "Balance Sheet", "PL": "Profit and Loss", "CFS": "Cash Flow"}
@@ -91,13 +92,13 @@ def _label_fn(ws, reg, block=1, figure_roles=("cy", "py")):
 
     def label(r):
         v = ws.cell(r, cap).value
-        if isinstance(v, str) and v.strip() and not _OUTLINE.match(v.strip()):
+        if isinstance(v, str) and v.strip() and not OUTLINE.match(v.strip()):
             return " ".join(v.split())
         for c in range(first_val - 1, left - 1, -1):
             if c == cap or c in other:
                 continue
             t = ws.cell(r, c).value
-            if isinstance(t, str) and t.strip() and not _OUTLINE.match(t.strip()):
+            if isinstance(t, str) and t.strip() and not OUTLINE.match(t.strip()):
                 return " ".join(t.split())
         return v.strip() if isinstance(v, str) else ""
     return label
@@ -179,6 +180,7 @@ class _Trace:
         self.region, self.cells, self.key = reg, set(), None
         self.sum_cy = self.total_cy = self.total_cell = None
         self.totals, self.values, self.sums = [], [], {}   # line notes; fixed assets
+        self.total_named = False     # line notes: the lines end at the note's own total row
 
     def read(self, ws, r, cols):
         v, c = _fig(ws, r, cols)
@@ -205,7 +207,7 @@ def _share_capital(ws, reg, tr):
     for r in range(reg.first_row, reg.last_row + 1):
         for c in range(1, ws.max_column + 1):
             v = ws.cell(r, c).value
-            m = (_PAR.search(v) or _PAR_EACH.search(v)) if isinstance(v, str) else None
+            m = (PAR.search(v) or _PAR_EACH.search(v)) if isinstance(v, str) else None
             if m and par is None:
                 par = parse_decimal(m.group(1))
     par = par or Decimal(10)             # equity par defaults to Rs.10 if unstated
@@ -238,13 +240,13 @@ def _reserves(ws, reg, tr):
             comps.append(cur)
         kind = "closing" if role == "component" else _RESERVE_KIND[role]
         for y, v in vals.items():
-            if v is None or (v == 0 and kind in _MOVES):
+            if v is None or (v == 0 and kind in MOVES):
                 continue                 # a movement of nil is no movement: a
             if role == "deduction":      # balances-only note stays balances-only
                 v = -abs(v)              # transferred out / less: reduces it
             elif kind in ("dividend", "transfer_gr", "bonus"):
                 v = abs(v)               # appropriated amounts
-            cur[y][kind] = cur[y].get(kind, 0) + v if kind in _MOVES else v
+            cur[y][kind] = cur[y].get(kind, 0) + v if kind in MOVES else v
         if kind == "closing" and src is not None:
             cur["src"] = src
         cur["first"] = cur.get("first") or src
@@ -310,7 +312,7 @@ def _ppe(ws, reg, tr):
             if got[_PPE_FIELDS[role]] is not None:
                 sums[role] = sums.get(role, 0) + got[_PPE_FIELDS[role]]
         got["accumulated_closing"] = got["accumulated_closing"] or Decimal(0)
-        rows.append(PPEAssetClass(label=_ENUM.sub("", raw).strip(), scale=1, **got,
+        rows.append(PPEAssetClass(label=ENUM.sub("", raw).strip(), scale=1, **got,
                                   source=SourceRef(None, ws.title, _ref(cols["gross_closing"][0], r))))
     tr.sums = sums
     return rows
@@ -336,24 +338,36 @@ def _holders(ws, reg, tr):
 
 def _note_lines(ws, reg, tr):
     """A note's captioned lines. A row captioned 'Total' (or given that role)
-    is the note's total; figures with no caption are sub-totals (the last one
-    stands for the total when none is captioned). A line with only a
-    previous-year figure is nil this year."""
+    is the note's total, and the note ENDS there: whatever the layout's range
+    holds beneath it belongs to another table and is not read (verify()
+    reports those figures as unread). Figures with no caption are sub-totals
+    (the last one stands for the total when none is captioned). A line with
+    only a previous-year figure is nil this year."""
     label, cy, py = _label_fn(ws, reg), reg.cols("cy"), reg.cols("py")
     lines, named, last = [], None, None
     for r in range(reg.first_row, reg.last_row + 1):
         role, text = reg.row_role(r), label(r)
         if role == "ignore":
             continue
+        # 'Total' is often written in a figure column beside its figure
+        words = [normalize_label(ws.cell(r, c).value) for c in cy + py
+                 if isinstance(ws.cell(r, c).value, str)]
+        own_total = role == "total" or normalize_label(text) == "total" or (
+            not text and "total" in words)
         (v, s), (pv, _) = tr.read(ws, r, cy), tr.read(ws, r, py)
-        if role == "total" or normalize_label(text) == "total" or not text:
-            # 'Total' is often written in a figure column beside its figure
-            word = any(isinstance(ws.cell(r, c).value, str) and _TOTAL_CAPTION.match(
-                normalize_label(ws.cell(r, c).value)) for c in cy + py)
+        if own_total and v is None:
+            continue                     # a 'Total' heading with no figure on its row
+        if own_total:                    # the note's own total: its lines end here
+            named = last = (v, s.cell)
+            tr.totals.append(last)
+            tr.total_named = True
+            break
+        if not text:
+            word = any(_TOTAL_CAPTION.match(w) for w in words)
             if v is not None:
                 last = (v, s.cell)
                 tr.totals.append(last)
-                named = named or (last if text or word or role == "total" else None)
+                named = named or (last if word else None)
         elif v is not None or pv is not None:
             lines.append(NoteLine(
                 label=text, value=v if v is not None else Decimal(0), py_value=pv,
@@ -565,7 +579,7 @@ def _unread(ws, reg, captured, read_roles, other_regions) -> list:
                 continue
             nums = [(r, v) for r in range(reg.first_row, reg.last_row + 1)
                     for v in [parse_decimal(ws.cell(r, c).value)] if v is not None]
-            if nums and _is_amounts(nums) and any(v for _, v in nums):
+            if nums and is_amounts(nums) and any(v for _, v in nums):
                 out.append(_finding(
                     "UNNAMED_COLUMN", "warning",
                     f"{what}: column {get_column_letter(c)} holds {len(nums)} figure(s) beside "
@@ -675,14 +689,12 @@ def _note_total(tr, notes):
         return tr.total_cy if tr.total_cy is not None else tr.sum_cy
     if tr.region.kind == "shareholders" or not notes.get(tr.key):
         return None
-    from app.services import _note_totals        # the pipeline's own definition
-    return _note_totals(tr.key, notes[tr.key])[0]
+    return note_totals(tr.key, notes[tr.key])[0]     # the pipeline's own definition
 
 
 def _tie(tr, notes, statements) -> list:
     """A note's total against the statement line it breaks down, at whichever
     unit makes them agree (the unit choice of app.services.scale_notes)."""
-    from app.services import _SCALES
     reg, total = tr.region, _note_total(tr, notes)
     name = reg.title or reg.kind.replace("_", " ")
     if total in (None, 0):
@@ -693,13 +705,13 @@ def _tie(tr, notes, statements) -> list:
     if others and reg.statement_row:     # a sub-total may be the statement's figure
         gap = lambda t: min((abs(abs(t * k) - abs(li.cy_value)) / abs(li.cy_value)
                              for li in lines if li.row == reg.statement_row
-                             for k in (Decimal(a) / Decimal(b) for a in _SCALES for b in _SCALES)),
+                             for k in (Decimal(a) / Decimal(b) for a in SCALES for b in SCALES)),
                             default=Decimal(1))
         best = min([(total, tr.total_cell)] + others, key=lambda tc: gap(tc[0]))
         if gap(best[0]) < Decimal("0.001") <= gap(total):
             total, tr.total_cell = best
     # the note and the statement may each be in any unit: every ratio of two
-    factors = sorted({Decimal(a) / Decimal(b) for a in _SCALES for b in _SCALES})
+    factors = sorted({Decimal(a) / Decimal(b) for a in SCALES for b in SCALES})
 
     def fit(li):                         # (relative gap, factor) at the best unit;
         return min((abs(abs(total * k) - abs(li.cy_value)) / abs(li.cy_value), k)
@@ -820,23 +832,26 @@ def verify(xlsx_path: str, layout, statements, notes, overrides=None) -> list:
         out += _totals(statements, reg.kind)
     out += _sides(layout, statements)
     for tr in (notes or {}).get("_trace", []):
-        reg, ws = tr.region, wb[tr.region.sheet]
+        reg, ws, mine = tr.region, wb[tr.region.sheet], []
         if reg.kind != "share_capital":  # by design it takes two figures of the note
             roles = tuple(_PPE_FIELDS) if reg.kind == "fixed_assets" else \
                 ("percent",) if reg.kind == "shareholders" else \
                 ("cy",) if reg.kind == "inventories" else ("cy", "py")
-            out += _unread(ws, reg, {(reg.sheet, c) for c in tr.cells}, roles, regions)
-        out += _note_arithmetic(ws, tr)
-        out += _tie(tr, notes, statements)
+            mine += _unread(ws, reg, {(reg.sheet, c) for c in tr.cells}, roles, regions)
+        mine += _note_arithmetic(ws, tr) + _tie(tr, notes, statements)
+        for f in mine:                   # which note region the finding is about
+            f["detail"].update(note=tr.key, at=f"{reg.sheet}!{reg.first_row}")
+        out += mine
     cmp = compare_with_rules(xlsx_path, statements, notes, overrides)
     for group, name_of in (("statements", lambda k: SECTION_SHEETS[k]), ("notes", str)):
         for key, d in cmp[group].items():
             where = name_of(key)
             if group == "statements" and d["rule_sheet"] != d["layout_sheet"]:
+                took = lambda sheet: f"'{sheet}'" if sheet else "no sheet"
                 out.append(_finding(
                     "RULE_READER_OTHER_SHEET", "warning",
-                    f"{where}: read from '{d['layout_sheet']}'; the rule-based reader takes "
-                    f"'{d['rule_sheet']}'. Which sheet is this year's statement?", section=key,
+                    f"{where}: read from {took(d['layout_sheet'])} here; the rule-based reader "
+                    f"takes {took(d['rule_sheet'])}. Which sheet is this year's statement?", section=key,
                     rule_sheet=d["rule_sheet"], layout_sheet=d["layout_sheet"]))
             out += [_finding("RULE_READER_DIFFERS", "error",
                              f"{where}: '{k}' reads {new} here but {old} by the rule-based reader.",
@@ -853,6 +868,61 @@ def verify(xlsx_path: str, layout, statements, notes, overrides=None) -> list:
                      f"{SECTION_SHEETS[s]}: the figure at {cell} is captioned '{new}' here but "
                      f"'{old}' by the rule-based reader.", [cell], section=s, rule=old, layout=new)
             for s, cell, old, new in cmp["captions"]]
+    return out
+
+
+# findings that say a note region was not read soundly
+_NOTE_DOUBTS = frozenset({"NOTE_TOTAL_MISMATCH", "UNREAD_FIGURE", "NOTE_NOT_TIED",
+                          "FIGURE_OUTSIDE_RANGE", "RULE_READER_DIFFERS"})
+
+
+def proven_note_lines(xlsx_path: str, layout, notes: dict, findings) -> dict:
+    """{note title: [NoteLine]} — the generic notes of read_notes() whose
+    lines may stand in for the rule reader's in a filing. A note qualifies
+    only when ALL of this holds (else it is left out, and the caller falls
+    back to the rule reader):
+    - the cell the layout names as the note's title (title_cell) reads, as a
+      normalised caption, the same as the title the note is filed under —
+      the model's own `title` text is never trusted — and sits directly
+      above the note's rows (no figure between the title and the first row);
+    - its lines end at the note's own total row, and add up to that printed
+      total (to the workbook's own precision);
+    - the proof ran: `findings` is verify()'s list for this workbook and
+      layout (None = it did not run or failed), and holds no doubt about
+      this note region (_NOTE_DOUBTS: unread figures, a total that does not
+      add or tie, the two readers disagreeing on one of its figures)."""
+    if findings is None:
+        return {}
+    wb, out = open_book(xlsx_path), {}
+    doubted = {(f["detail"].get("note"), f["detail"].get("at")) for f in findings
+               if f["code"] in _NOTE_DOUBTS and f.get("detail", {}).get("note")}
+    differs = {f["detail"].get("group") for f in findings if f["code"] == "RULE_READER_DIFFERS"}
+    for tr in notes.get("_trace", []):
+        reg = tr.region
+        lines = (notes.get("note_lines") or {}).get(tr.key)
+        if reg.kind not in _LINE_KINDS or not lines or not reg.title_cell:
+            continue
+        m = re.fullmatch(r"([A-Z]+)(\d+)", reg.title_cell)
+        printed = wb[reg.sheet].cell(int(m.group(2)), column_index_from_string(m.group(1))).value
+        if not isinstance(printed, str) or normalize_label(printed) != normalize_label(tr.key) \
+                or not normalize_label(tr.key):
+            continue
+        # … and that title heads THESE rows: it sits above them with no figure
+        # of another table in between (a title cell borrowed from the note above)
+        figures = reg.cols("cy") + reg.cols("py")
+        if not int(m.group(2)) < reg.first_row or any(
+                _nonzero(wb[reg.sheet], r, c) is not None
+                for r in range(int(m.group(2)) + 1, reg.first_row) for c in figures):
+            continue
+        if not tr.total_named or tr.total_cy is None or tr.sum_cy is None \
+                or not _close(tr.sum_cy, tr.total_cy):
+            continue
+        if (tr.key, f"{reg.sheet}!{reg.first_row}") in doubted \
+                or f"note: {normalize_label(tr.key)}" in differs:
+            continue
+        if any(t.key == tr.key and t is not tr for t in notes["_trace"]):
+            continue                     # two regions under one title: which is the note?
+        out[tr.key] = lines
     return out
 
 
@@ -890,6 +960,19 @@ def _cell_value(v):
     return float(v) if Decimal(repr(float(v))) == v else str(v)
 
 
+def _put(ws, r, c, v):
+    """Write one cell. Text is written AS text: a caption or source that
+    starts with '=' (or '+', '-', '@') must never become a formula in the
+    file the CS opens."""
+    cell = ws.cell(r, c)
+    cell.value = v
+    if isinstance(v, str):
+        cell.data_type = "s"
+        if v[:1] in "=+-@":
+            cell.quotePrefix = True      # Excel shows it as typed text, never evaluates it
+    return cell
+
+
 def to_standard_workbook(statements, notes, path: str) -> str:
     """Write what was read as a workbook in the tool's own template layout
     (extraction.template): one sheet per statement — Particulars, Note,
@@ -902,13 +985,13 @@ def to_standard_workbook(statements, notes, path: str) -> str:
     for section, name in SECTION_SHEETS.items():
         lines = [li for li in statements.line_items if li.section == section
                  # a repeated column heading inside the range is not a line
-                 and (li.has_value() or normalize_label(li.label) not in _HEADER_LABELS)]
+                 and (li.has_value() or normalize_label(li.label) not in HEADER_LABELS)]
         if not lines:
             continue
         ws = wb.create_sheet(name)
-        ws["A1"] = f"{name} — as read from {statements.document}"
-        for c, head in enumerate(_HEADER + ["Source", "Source (prior)"], 1):
-            ws.cell(2, c, head)
+        _put(ws, 1, 1, f"{name} — as read from {statements.document}")
+        for c, head in enumerate(HEADER + ["Source", "Source (prior)"], 1):
+            _put(ws, 2, c, head)
         # row 3 stays empty: the rule reader takes the row under the headings
         # as a second heading row, and a year in the first caption or source
         # cell there would pass for a dated column
@@ -916,7 +999,7 @@ def to_standard_workbook(statements, notes, path: str) -> str:
             for c, v in enumerate((li.label or None, li.note_ref, _cell_value(li.cy_value),
                                    _cell_value(li.py_value), src(li.cy_source), src(li.py_source)), 1):
                 if v is not None:
-                    ws.cell(r, c, v)
+                    _put(ws, r, c, v)
         for c, width in zip("ABCDEF", (52, 8, 18, 18, 22, 22)):
             ws.column_dimensions[c].width = width
     flat = flatten_notes(notes or {})
@@ -927,9 +1010,9 @@ def to_standard_workbook(statements, notes, path: str) -> str:
         r = 2
         for schedule, figures in flat.items():
             for item, v in figures.items():
-                ws.cell(r, 1, schedule)
-                ws.cell(r, 2, item)
-                ws.cell(r, 3, _cell_value(v))
+                _put(ws, r, 1, schedule)
+                _put(ws, r, 2, item)
+                _put(ws, r, 3, _cell_value(v))
                 r += 1
         ws.column_dimensions["A"].width, ws.column_dimensions["B"].width = 28, 60
     meta = wb.create_sheet("_meta")
@@ -937,8 +1020,8 @@ def to_standard_workbook(statements, notes, path: str) -> str:
                                 ("source_document", statements.document)]
                                + [(f"unit_{s}", u.get("unit")) for s, u in
                                   (statements.meta.get("units") or {}).items()], 1):
-        meta.cell(r, 1, k)
-        meta.cell(r, 2, v)
+        _put(meta, r, 1, k)
+        _put(meta, r, 2, v)
     meta.sheet_state = "hidden"
     with _exact_floats():
         wb.save(path)

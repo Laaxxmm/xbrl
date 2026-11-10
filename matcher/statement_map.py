@@ -32,7 +32,7 @@ _TIMEOUT = 90.0                           # one call per statement, bounded;
                                           # no SDK retry: three statements run
                                           # in one web request
 # a figure inside a caption: 3+ digits, or digits joined by , or .
-_FIGURE = re.compile(r"\d[\d,.]*\d{2,}|\d{3,}|\d+[,.]\d+")
+FIGURE = re.compile(r"\d[\d,.]*\d{2,}|\d{3,}|\d+[,.]\d+")
 # ponytail: one call per statement, no chunking. An answer costs ~15 output
 # tokens a row, so 8000 covers ~500 rows; a longer statement comes back
 # truncated -> status "failed" (fail closed). Split rows into chunks then.
@@ -83,7 +83,7 @@ def _is_index(v, n) -> bool:
 def _render(db, title: str, rows: list, cands: list) -> str:
     # captions and headings only (rule 5): a figure written inside one
     # ("10,000 equity shares of Rs. 10 each") is masked before it leaves
-    one_line = lambda s: _FIGURE.sub("#", " ".join(str(s).split()))
+    one_line = lambda s: FIGURE.sub("#", " ".join(str(s).split()))
     lines = [f"Statement: {one_line(title)}", "", "Candidates:"]
     for i, name in enumerate(cands):
         label = next((l["label"] for l in db.labels(name)

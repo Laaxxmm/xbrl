@@ -727,7 +727,9 @@ def test_proof_flags_notes_that_do_not_add_or_tie(tmp_path):
     assert set(sums) == {("inventories", None), ("long_term_borrowings", None),
                          ("fixed_assets", "gross_closing")}
     assert sums[("fixed_assets", "gross_closing")]["cells"] == ["FA!E11"]
-    assert sums[("inventories", None)]["detail"] == {"region": "inventories", "sum": "226700", "total": "236700"}
+    assert sums[("inventories", None)]["detail"] == {      # incl. which note region it is about
+        "region": "inventories", "sum": "226700", "total": "236700",
+        "note": "inventory_classes", "at": "Notes!23"}
     # a line the layout left without a role inside the reserves rows is a figure nobody read
     a = answer(reserves_and_surplus={"rows": [r for r in ANSWER["notes"][1]["rows"] if r["row"] != 12]})
     lay, st, notes, found = read_all(build(tmp_path, "gap.xlsx"), a)
@@ -1018,3 +1020,23 @@ def test_a_table_of_records_is_shown_as_its_head_a_statement_in_full(tmp_path):
     assert views["Trial Bal"].partial and not views["Notes"].partial
     text = describe_workbook(p)
     assert "Ledger account number 300" not in text and "Note 79 heading" in text
+
+
+# ---------------------------------------------------------------- JSON round trip
+def test_layout_round_trips_through_json(tmp_path):
+    """The wizard caches a layout as JSON: what comes back reads the same
+    figures, notes and findings as the layout that was stored."""
+    from extraction.layout import Layout
+    p = build(tmp_path)
+    lay = laid(p, ANSWER)
+    back = Layout.from_dict(json.loads(json.dumps(lay.to_dict())))
+    assert back == lay
+    assert back.statement("BS").rows_with("total_assets") == [(14, 1)]
+    assert lines(read_statements(p, back)) == lines(read_statements(p, lay))
+    assert flatten_notes(read_notes(p, back)) == flatten_notes(read_notes(p, lay))
+    st, notes = read_statements(p, back), read_notes(p, back)
+    assert codes(verify(p, back, st, notes)) == codes(read_all(p, ANSWER)[3])
+    failed = laid(p, "not json")
+    assert Layout.from_dict(json.loads(json.dumps(failed.to_dict()))) == failed
+    with pytest.raises(TypeError):
+        Layout.from_dict({**lay.to_dict(), "from_another_version": 1})

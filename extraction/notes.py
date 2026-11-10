@@ -24,7 +24,7 @@ from matcher.normalize import normalize_label
 from extraction.grid import open_book
 
 _YEAR = re.compile(r"(?:19|20)\d{2}")
-_PAR = re.compile(r"(?:face value|par value)\s*of\s*rs\.?\s*([\d,]+)", re.I)
+PAR = re.compile(r"(?:face value|par value)\s*of\s*rs\.?\s*([\d,]+)", re.I)
 
 
 def _mul(v, k):
@@ -105,7 +105,7 @@ def _note_value_columns(ws, start, span=4):
             # header TEXT only: a figure like 19525.64 in the body must never
             # read as the year 1952 (Skynet's inventories note took last
             # year's column that way)
-            text = " ".join(t for t in (_header_text(ws.cell(r, c).value)
+            text = " ".join(t for t in (header_text(ws.cell(r, c).value)
                                         for r in range(max(r0, 1), r1)) if t)
             years = _YEAR.findall(text)
             if not years:
@@ -155,7 +155,7 @@ def _extract_from_sheet(ws, start=1) -> Optional[ShareCapitalNote]:
     for r in range(note_row, min(note_row + 30, ws.max_row) + 1):
         raw, text = _row_text(ws, r, note_col)
         if isinstance(raw, str) and par is None:
-            m = _PAR.search(raw)
+            m = PAR.search(raw)
             if m:
                 par = Decimal(m.group(1).replace(",", ""))
         if authorised is None and "authorised" in text:
@@ -180,7 +180,7 @@ def extract_share_capital(xlsx_path: str, statement_sheets=()) -> Optional[Share
 
 
 # ---------------------------------------------------------------- reserves
-_MOVES = ("profit", "other", "dividend", "transfer_gr", "bonus")
+MOVES = ("profit", "other", "dividend", "transfer_gr", "bonus")
 
 
 @dataclass
@@ -208,8 +208,8 @@ class ReservesNote:
     @staticmethod
     def _year(y: dict) -> dict:
         out = {"reserves_closing": y.get("closing")}
-        if any(k in y for k in _MOVES):
-            p, oa, d, t, b = (y.get(k, 0) for k in _MOVES)
+        if any(k in y for k in MOVES):
+            p, oa, d, t, b = (y.get(k, 0) for k in MOVES)
             out.update(profit=y.get("profit"), additions=p + oa, other_additions=oa,
                        other_appropriations=0, transfer_general_reserve=t,
                        dividend=d or None, appropriations_dividend=d + t,
@@ -307,7 +307,7 @@ def _extract_reserves_from_sheet(ws, start=1) -> Optional[list]:
                 v = -abs(v)                  # transferred out / less: reduces it
             elif kind in ("dividend", "transfer_gr", "bonus"):
                 v = abs(v)                   # appropriated amounts
-            cur[y][kind] = cur[y].get(kind, 0) + v if kind in _MOVES else v
+            cur[y][kind] = cur[y].get(kind, 0) + v if kind in MOVES else v
         if kind == "closing" and any(v is not None for v in vals.values()):
             cur["src"] = src
             transfer_ctx = False
@@ -405,10 +405,10 @@ class PPEAssetClass:
 _YEAR_WORD = re.compile(r"\b((?:19|20)\d{2})\b")
 _LABEL_HEADS = ("particulars", "description", "assets", "asset", "name of asset",
                 "name of the asset", "class of assets", "nature of assets")
-_ENUM = re.compile(r"^\s*\(?(?:[ivxlc]+|\d+|[a-z])\s*[).]\s*", re.I)
+ENUM = re.compile(r"^\s*\(?(?:[ivxlc]+|\d+|[a-z])\s*[).]\s*", re.I)
 
 
-def _header_text(v) -> str:
+def header_text(v) -> str:
     """Header cell as text; a year typed as a number (2024) counts."""
     if isinstance(v, str):
         return normalize_label(v)
@@ -465,7 +465,7 @@ def _extract_ppe_from_sheet(ws, start=1) -> Optional[list]:
     2024' under COST (Skynet), 'Depreciation till 31/03/2023' (HPL). Classes
     run to the Total (intangible assets and CWIP are other schedules)."""
     ncol = min(ws.max_column, 30)
-    texts = lambda r: [(c, _header_text(ws.cell(r, c).value)) for c in range(1, ncol + 1)]
+    texts = lambda r: [(c, header_text(ws.cell(r, c).value)) for c in range(1, ncol + 1)]
     for add_row in range(start, min(start + 200, ws.max_row) + 1):
         if any("addition" in t for _, t in texts(add_row)):
             rows = _ppe_grid(ws, start, add_row, ncol, texts)
@@ -498,14 +498,14 @@ def _ppe_grid(ws, start, add_row, ncol, texts):
         return None
     cols, balances = {}, {"gross": [], "acc": []}
     for c in range(label_col + 1, ncol + 1):
-        own = " ".join(t for t in (_header_text(ws.cell(r, c).value)
+        own = " ".join(t for t in (header_text(ws.cell(r, c).value)
                                    for r in range(hr, first)) if t)
         if not own:
             continue
         band = []
         for r in range(hr, first):                # the band cell over this column
             for cc in range(c, label_col, -1):
-                t = _header_text(ws.cell(r, cc).value)
+                t = header_text(ws.cell(r, cc).value)
                 if t:
                     band.append(t)
                     break
@@ -538,7 +538,7 @@ def _ppe_grid(ws, start, add_row, ncol, texts):
         if gross is None:
             continue
         rows.append(PPEAssetClass(
-            label=_ENUM.sub("", raw).strip(), gross_closing=gross,
+            label=ENUM.sub("", raw).strip(), gross_closing=gross,
             accumulated_closing=get("acc_close") or Decimal(0),
             gross_opening=get("gross_open"), additions=get("additions"),
             disposals=get("disposals"), accumulated_opening=get("acc_open"),
@@ -691,6 +691,30 @@ def extract_note_lines(xlsx_path: str, note_title: str) -> list:
     finally:
         wb.close()
     return []
+
+
+# ---------------------------------------------------------------- totals and units
+SCALES = (1, 1000, 100000, 10000000)     # rupees, '000, lakhs, crores
+
+
+def note_totals(kind, notes):
+    """(current-year total, prior-year total) a note schedule carries, in
+    the note's own unit — what must equal the statement line."""
+    D0 = Decimal(0)
+    if kind == "share_capital_classes":
+        return notes.issued_value, None
+    if kind == "reserves_components":
+        cy = [n.cy.get("closing") for n in notes]; py = [n.py.get("closing") for n in notes]
+        return (sum(v for v in cy if v is not None) if any(v is not None for v in cy) else None,
+                sum(v for v in py if v is not None) if any(v is not None for v in py) else None)
+    if kind == "inventory_classes":
+        return notes.total if notes.total is not None else notes.value, None
+    if kind == "ppe":
+        cy = sum((a.gross_closing or D0) - (a.accumulated_closing or D0) for a in notes)
+        py = [(a.gross_opening or D0) - (a.accumulated_opening or D0)
+              for a in notes if a.gross_opening is not None]
+        return cy, (sum(py) if py else None)
+    return None, None
 
 
 # ---------------------------------------------------------------- shared

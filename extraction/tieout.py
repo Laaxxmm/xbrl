@@ -44,7 +44,7 @@ def _numbers(ws, header_row, c, last_row):
             for v in [parse_decimal(ws.cell(r, c).value)] if v is not None]
 
 
-def _is_amounts(nums) -> bool:
+def is_amounts(nums) -> bool:
     return any(abs(v) > _AMOUNT_MIN or v != v.to_integral_value() for _, v in nums)
 
 
@@ -91,7 +91,7 @@ def _scan_sheet(ws, section, captured, header_row, label_col):
         if c in older or c == cols["note"]:
             continue
         nums = _numbers(ws, header_row, c, cols["last_row"])
-        if not nums or not _is_amounts(nums):
+        if not nums or not is_amounts(nums):
             continue
         if c > last and c not in same_year:
             rep.extra_cols.append({"col": get_column_letter(c), "count": len(nums),

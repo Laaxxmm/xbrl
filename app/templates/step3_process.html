@@ -76,7 +76,11 @@
   </form>
   <p class="hint" style="margin-top:12px">Reading the wrong sheet, or figures in
   lakhs/thousands?
-  <a class="link" href="{{ url_for('wizard.sheets') }}">Choose sheets and scale</a>.</p>
+  <a class="link" href="{{ url_for('wizard.sheets') }}">Choose sheets and scale</a>.
+  Want to see what we read?
+  <a class="link" href="{{ url_for('wizard.reading_workbook') }}">Download “this is how we read your financials”</a>
+  — every figure beside its source cell.</p>
+  {% set page = 'process' %}{% include "partials/layout_status.html" %}
   {% endif %}
 </div>
 {% endblock %}

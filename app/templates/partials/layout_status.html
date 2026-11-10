@@ -1,0 +1,34 @@
+{# one honest line about the layout read (app/reading.py). Nothing waits for
+   it: while it runs, fails or is absent the wizard reads the workbook as it
+   always did. `page` = the page showing it; `polled` = fetched after the page. #}
+{% set ls = layout_state() %}
+{% if ls.state == 'running' %}
+<p class="hint" id="layout-status" role="status"
+   hx-get="{{ url_for('wizard.layout_status', page=page) }}" hx-trigger="every 5s"
+   hx-swap="outerHTML">Reading the workbook's layout… about a minute. You can carry
+   on — nothing waits for it.</p>
+{% elif ls.state == 'ok' %}
+<p class="hint" id="layout-status" role="status">Layout read.{% if polled and page == 'sheets' %}
+  <a class="link" href="{{ url_for('wizard.sheets') }}">Show what it chose</a>{% endif %}</p>
+{% elif ls.state == 'failed' or ls.can_start %}
+{% set said = 'Layout could not be read — using the standard reader.' if ls.state == 'failed'
+              else "The workbook's layout has not been read — using the standard reader." %}
+{% if not ls.can_start %}
+<p class="hint" id="layout-status" role="status">{{ said }}</p>
+{% elif ls.spent %}
+<p class="hint" id="layout-status" role="status">{{ said }} It has been tried
+  {{ ls.restarts }} times for this workbook — upload the workbook again to try once more.</p>
+{% elif ls.state == 'failed' and ls.retry_in %}
+<p class="hint" id="layout-status" role="status"
+   hx-get="{{ url_for('wizard.layout_status', page=page) }}" hx-trigger="every 15s"
+   hx-swap="outerHTML">{{ said }} It can be tried again in a minute.</p>
+{% else %}
+<form id="layout-status" class="hint" role="status" style="margin:0 0 12px"
+      hx-post="{{ url_for('wizard.layout_restart') }}" hx-target="this" hx-swap="outerHTML"
+      hx-disabled-elt="find button">
+  <input type="hidden" name="page" value="{{ page }}">
+  {{ said }}
+  <button class="btn ghost small" type="submit">{{ 'Try again' if ls.state == 'failed' else 'Read it' }}</button>
+</form>
+{% endif %}
+{% endif %}

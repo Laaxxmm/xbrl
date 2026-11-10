@@ -32,9 +32,24 @@
     <a class="chip" href="{{ url_for('wizard.notes') }}">Notes captured <span aria-hidden="true">→</span></a>
     <a class="chip" href="{{ url_for('wizard.classify') }}">Classify note schedules <span aria-hidden="true">→</span></a>
     <a class="chip" href="{{ url_for('wizard.disclosures') }}">Disclosures <span aria-hidden="true">→</span></a>
+    <a class="chip" href="{{ url_for('wizard.reading_workbook') }}" title="The statements and notes as read, each figure beside its source cell">How we read your financials (.xlsx) <span aria-hidden="true">↓</span></a>
     <a class="chip" href="{{ url_for('wizard.generate') }}">Validate &amp; generate <span aria-hidden="true">→</span></a>
   </nav>
 </div>
+
+{% if reading_open %}
+<div class="callout {{ 'danger' if reading_blocking else 'warning' }}" role="{{ 'alert' if reading_blocking else 'status' }}">
+  <span class="ico" aria-hidden="true">!</span>
+  <div class="body">
+    <p><strong>{{ reading_open }} question{{ '' if reading_open == 1 else 's' }} about how the workbook was read.</strong>
+    The workbook was read a second time by its layout and the two readings were
+    checked against each other and against the workbook's own totals.
+    {% if reading_blocking %}{{ reading_blocking }} of them {{ 'is' if reading_blocking == 1 else 'are' }}
+    about a figure that is filed — Generate waits until you have seen {{ 'it' if reading_blocking == 1 else 'them' }}.{% endif %}
+    <a class="link" href="{{ url_for('questions.page') }}">Answer on the Questions page →</a></p>
+  </div>
+</div>
+{% endif %}
 
 {% if tieout %}
   {% if tieout.complete %}

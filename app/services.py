@@ -27,6 +27,8 @@ from matcher.match import Matcher
 from matcher.classify import Classifier, OFFLINE_MODEL
 from matcher.memory import ClientMemory
 from matcher.normalize import normalize_label, tokens
+from extraction.notes import (SCALES as _SCALES,                     # noqa: F401
+                              note_totals as _note_totals)
 from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
                                 source_confidence)
 from matcher.firm_memory import FirmMemory
@@ -158,6 +160,26 @@ FRIENDLY_ERRORS = {
                 "can be computed from the lines you confirmed.",
         "fix": "On Review, check the parts under “Totals the workbook doesn't "
                "print” and confirm the total."},
+    "READING_NOT_SEEN": {
+        "what": "The workbook was read twice — by the standard reader, whose "
+                "statement figures are filed, and by reading its layout — and "
+                "the two disagree on a statement figure, or on which sheet "
+                "holds the statement.",
+        "fix": "Look at the cell or sheet named, then on the Questions page "
+               "either say you have seen it and the workbook (or the sheet "
+               "you chose) is right, or upload a corrected workbook."},
+    "CLASSIFIED_NOT_TIED": {
+        "what": "The classified lines of a note do not add up to the statement "
+                "line the note breaks down, so the classified figures filed "
+                "would not agree with the statement.",
+        "fix": "On Classify, confirm every line of the note (and only its "
+               "lines); if the note itself does not add up to the statement, "
+               "correct the workbook and upload it again."},
+    "NOTE_LINE_NOT_IN_NOTE": {
+        "what": "A line classified earlier turns out to lie outside its note "
+                "(below the note's total), so it is no longer filed there.",
+        "fix": "Nothing to do if the line was never part of that note; "
+               "otherwise check the note's layout in the workbook."},
     "TIEOUT_INCOMPLETE": {
         "what": "Figures in the statements were not read (an unusual layout, "
                 "e.g. a side-by-side balance sheet, or formulas saved without "
@@ -899,17 +921,79 @@ def _footnote_html(note_title, end_date, rows, total) -> str:
     return "".join(out)
 
 
-def _attach_footnote_notes(facts, xlsx_path, rp, db):
+READER_NAME = {"layout": "the reading of the workbook's layout",
+               "standard": "the standard reader"}
+
+
+def note_lines_with_reader(xlsx_path: str, title: str, layout_lines=None) -> tuple:
+    """(lines, reader) for a named note: its value lines ([NoteLine]) and
+    who read them — "layout" when app.reading.note_lines() holds a note of
+    that title, else "standard" (the rule reader's extract_note_lines,
+    exactly as before the layout read existed).
+
+    layout_lines must be app.reading.note_lines(): only notes that passed
+    its gate (extraction.layout.proven_note_lines — the title cell says this
+    title, the lines end at and add up to the note's own total, the proof
+    ran and holds no doubt about the note). Never the raw read_notes()
+    output. Titles are compared as normalised captions."""
+    from extraction.notes import extract_note_lines
+    want = normalize_label(title)
+    for found, lines in (layout_lines or {}).items():
+        if lines and normalize_label(found) == want:
+            return lines, "layout"
+    return extract_note_lines(xlsx_path, title), "standard"
+
+
+def note_lines_for(xlsx_path: str, title: str, layout_lines=None) -> list:
+    """The lines of note_lines_with_reader()."""
+    return note_lines_with_reader(xlsx_path, title, layout_lines)[0]
+
+
+def classified_tie_issues(classified_notes, facts, db) -> list:
+    """The gate the classified note facts never had: the lines classified
+    under a note must add up to the statement figure the note breaks down —
+    the same tie that decides a footnote breakup (the footnote_notes binding
+    of that note title; the filing's rounding). Where they do not, a warning
+    naming the note, who read its lines and both sums ([(code, message)]).
+    classified_notes = [(note title, reader, sum of classified lines, lines
+    in the note)]. No statement figure filed -> nothing to compare."""
+    from engine.profile import _round_thousands
+    ties = {normalize_label(b["note_title"]): b["element"] for b in load_footnote_notes(db)}
+    out = []
+    for title, reader, total, n_lines in classified_notes:
+        element = ties.get(normalize_label(title))
+        stmt = next((f for f in facts if f.element == element
+                     and f.context_id in ("I_CY", "D_CY")), None) if element else None
+        if stmt is None:
+            continue
+        try:
+            filed, rounded = Decimal(str(stmt.value)), Decimal(str(_round_thousands(total)))
+        except ArithmeticError:
+            continue
+        if rounded != filed:
+            logging.warning("classified note not tied: %s (%s) %s vs %s",
+                            title, reader, rounded, filed)
+            out.append((
+                "CLASSIFIED_NOT_TIED",
+                f"The lines classified under “{title}” (the note has {n_lines}, read by "
+                f"{READER_NAME[reader]}) add up to {rounded:,}, but the "
+                f"statement line the note breaks down, {_std_label(db, element)}, is filed "
+                f"as {filed:,}. Classify every line of the note on Classify, "
+                f"or check the note against the statement."))
+    return out
+
+
+def _attach_footnote_notes(facts, xlsx_path, rp, db, note_lines=None):
     """Attach each footnote_notes note's sub-ledger breakup as an XHTML footnote
     to the primary fact whose emitted value equals the '000-rounded sum of the
     note lines. The value match IS the tie-out gate — if nothing ties, no
     footnote is attached (a wrong breakup is never emitted). CY always; PY only
-    when the note carries a PY column that ties to a PY primary fact."""
-    from extraction.notes import extract_note_lines
+    when the note carries a PY column that ties to a PY primary fact.
+    note_lines: the layout read's lines per note title (see note_lines_for)."""
     from engine.profile import _round_thousands
     for binding in load_footnote_notes(db):
         element, title = binding["element"], binding["note_title"]
-        lines = extract_note_lines(xlsx_path, title)
+        lines = note_lines_for(xlsx_path, title, note_lines)
         if not lines:
             continue                       # no detail -> no footnote (status quo)
         periods = [("_CY", rp.cy_end, lambda l: l.value)]
@@ -930,17 +1014,19 @@ def _attach_footnote_notes(facts, xlsx_path, rp, db):
             target.footnote = _footnote_html(title, end_date, rows, total)
 
 
-def classify_lines(xlsx_path: str, db, memory) -> list:
+def classify_lines(xlsx_path: str, db, memory, note_lines=None) -> list:
     """For the classify screen: each note's value lines with, per axis, a
     proposed member (matcher-assisted) + the full constrained option list and
-    the current confirmation."""
-    from extraction.notes import extract_note_lines
+    the current confirmation. note_lines: the layout read's lines per note
+    title (see note_lines_for)."""
     from matcher.members import propose_members, axis_member_options
     out = []
     for note in load_classification_notes(db):
         rows = []
-        for line in extract_note_lines(xlsx_path, note["note_title"]):
-            rec = memory.classification_lookup(line.label) if memory else None
+        lines, reader = note_lines_with_reader(xlsx_path, note["note_title"], note_lines)
+        for line in lines:
+            # "is not None": a memory with no statement mapping yet is falsy
+            rec = memory.classification_lookup(line.label) if memory is not None else None
             axes = []
             for ax in note["axes"]:
                 proposed = propose_members(db, ax["qname"], line.label, limit=1)
@@ -953,7 +1039,8 @@ def classify_lines(xlsx_path: str, db, memory) -> list:
                          "source": f"{line.source.sheet}!{line.source.cell}",
                          "element": note["element"],
                          "confirmed": rec is not None, "axes": axes})
-        out.append({"id": note["id"], "title": note["note_title"], "rows": rows})
+        out.append({"id": note["id"], "title": note["note_title"], "rows": rows,
+                    "reader": reader, "read_by": READER_NAME[reader]})
     return out
 
 
@@ -1657,7 +1744,6 @@ def presentation_signs(items, elements, db) -> dict:
     return out
 
 
-_SCALES = (1, 1000, 100000, 10000000)
 
 
 def _ties_to(db) -> dict:
@@ -1672,26 +1758,6 @@ def _ties_to(db) -> dict:
         raise LookupError(f"profile_fields.json ties_to names elements absent "
                           f"from taxonomy.db: {bad}")
     return out
-
-
-def _note_totals(kind, notes):
-    """(current-year total, prior-year total) a note schedule carries, in
-    the note's own unit — what must equal the statement line."""
-    D0 = Decimal(0)
-    if kind == "share_capital_classes":
-        return notes.issued_value, None
-    if kind == "reserves_components":
-        cy = [n.cy.get("closing") for n in notes]; py = [n.py.get("closing") for n in notes]
-        return (sum(v for v in cy if v is not None) if any(v is not None for v in cy) else None,
-                sum(v for v in py if v is not None) if any(v is not None for v in py) else None)
-    if kind == "inventory_classes":
-        return notes.total if notes.total is not None else notes.value, None
-    if kind == "ppe":
-        cy = sum((a.gross_closing or D0) - (a.accumulated_closing or D0) for a in notes)
-        py = [(a.gross_opening or D0) - (a.accumulated_opening or D0)
-              for a in notes if a.gross_opening is not None]
-        return cy, (sum(py) if py else None)
-    return None, None
 
 
 def scale_notes(found: dict, xlsx_path, db, memory, overrides=None) -> dict:
@@ -1746,7 +1812,7 @@ def _profit_from_statement(reserves, xlsx_path, db, memory, overrides=None):
     exactly one component's change for the year equals the confirmed P&L
     profit (within Rs 1), that change IS the year's profit: file it so —
     evidence from the workbook's own figures, never a default."""
-    from extraction.notes import _MOVES
+    from extraction.notes import MOVES as _MOVES
     cfg = _fields_cfg()
     profit_el = next((m["element"] for sch in cfg["explicit_schedules"]
                       if sch["source"] == "reserves_components"
@@ -1871,19 +1937,21 @@ def filing_rounding_level(memory) -> str:
 
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                             report_docx: dict = None, overrides=None,
-                            last_year_xml: str = None) -> dict:
+                            last_year_xml: str = None, note_lines=None) -> dict:
     """Forward path — see _generate_from_confirmed. The filing's rounding
     level (profile['level_of_rounding'], default Thousands) is applied to the
-    whole build: values, decimals and calc tolerance all follow it."""
+    whole build: values, decimals and calc tolerance all follow it.
+    note_lines: the layout read's lines per generic note title, when the
+    workbook's layout was read (see note_lines_for); None = the rule reader."""
     from engine.rounding import rounding_level
     with rounding_level(filing_rounding_level(memory)):
         return _generate_from_confirmed(xlsx_path, fy, cin, memory, db,
-                                        report_docx, overrides, last_year_xml)
+                                        report_docx, overrides, last_year_xml, note_lines)
 
 
 def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                              report_docx: dict = None, overrides=None,
-                             last_year_xml: str = None) -> dict:
+                             last_year_xml: str = None, note_lines=None) -> dict:
     """Forward path: build an instance from the CONFIRMED (label -> element)
     mappings + extracted values, then validate. Only confirmed primary line
     items become facts (fail closed — Guardrail 7: unmapped items are not
@@ -1997,14 +2065,31 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # multi-axis classifications the CS confirmed (borrowings etc.)
     from engine.profile import classified_facts
     from extraction.notes import extract_note_lines
-    classifications = []
+    classifications, classified_notes = [], []
     for note in load_classification_notes(db):
-        for line in extract_note_lines(xlsx_path, note["note_title"]):
-            rec = memory.classification_lookup(line.label)
-            if rec:
-                classifications.append({"element": rec["element"],
-                                        "value": line.value,
-                                        "members": rec["members"]})
+        lines, reader = note_lines_with_reader(xlsx_path, note["note_title"], note_lines)
+        mine = [{"element": rec["element"], "value": line.value, "members": rec["members"]}
+                for line in lines
+                for rec in [memory.classification_lookup(line.label)] if rec]
+        classifications += mine
+        if mine:
+            classified_notes.append((note["note_title"], reader,
+                                     sum((c["value"] for c in mine), Decimal(0)), len(lines)))
+        if reader == "layout":
+            # the layout read ends a note at its own total; a line classified
+            # earlier from the rule reader's longer list is no longer filed —
+            # said, never dropped silently
+            kept = {normalize_label(l.label) for l in lines}
+            for old in extract_note_lines(xlsx_path, note["note_title"]):
+                if normalize_label(old.label) not in kept and \
+                        memory.classification_lookup(old.label):
+                    note_issues.append((
+                        "NOTE_LINE_NOT_IN_NOTE",
+                        f"“{old.label}” ({old.source.sheet}!{old.source.cell}) was "
+                        f"classified under “{note['note_title']}” earlier, but that "
+                        f"note's lines are now read by {READER_NAME[reader]}, which "
+                        f"shows it is not a line of the note, so it is no longer "
+                        f"filed there. Check it on Classify."))
     if classifications:
         cctx, cfacts = classified_facts(classifications, db, rp, cin)
         contexts.extend(cctx)
@@ -2203,7 +2288,8 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
 
     # sub-ledger breakup footnotes (tie-out gated) — attach to the primary fact
     # whose emitted value ties to the '000-rounded note sum
-    _attach_footnote_notes(facts, xlsx_path, rp, db)
+    _attach_footnote_notes(facts, xlsx_path, rp, db, note_lines)
+    note_issues += classified_tie_issues(classified_notes, facts, db)
 
     builder = InstanceBuilder(db)
     xml = builder.to_bytes(cin, contexts, units, facts)
