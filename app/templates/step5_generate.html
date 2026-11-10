@@ -188,22 +188,28 @@
 {% if decisions %}
 <div class="card" id="decisions" style="border-left:4px solid var(--accent)">
   <h2 style="margin-top:0">{{ decisions|length }} decision{{ 's' if decisions|length != 1 }} to settle
-    <span class="muted" style="font-weight:400">— they resolve {{ absorbed|length }} of the
-    {{ report.errors|length }} errors; one click each, then the filing is rebuilt</span></h2>
+    <span class="muted" style="font-weight:400">— {% if absorbed %}they resolve {{ absorbed|length }} of the
+    {{ report.errors|length }} errors; {% endif %}one click each, then the filing is rebuilt</span></h2>
   {% for d in decisions %}
     <div class="card" style="box-shadow:none;border-left:4px solid var(--accent);margin:0 0 12px">
-      <p style="margin:0 0 4px"><strong>{{ d.title }}</strong></p>
+      <p style="margin:0 0 4px"><strong>{{ d.title }}</strong>
+        {% if d.declined %}<span class="badge neutral">You said no — left out</span>{% endif %}
+        {% if d.changed %}<span class="badge amber">Changed since your yes — answer again</span>{% endif %}</p>
       <p class="hint" style="margin:0 0 8px">{{ d.detail }}</p>
+      {% if d.rows %}{% include "partials/decision_items.html" %}{% endif %}
       <form method="post" action="{{ url_for('wizard.decide') }}" style="margin:0">
         <input type="hidden" name="kind" value="{{ d.kind }}">
         {% if d.kind == 'derived' %}<input type="hidden" name="element" value="{{ d.element }}">
+        {% elif d.optional %}<input type="hidden" name="key" value="{{ d.key }}">
+          <input type="hidden" name="count" value="{{ d.count }}">
         {% else %}<input type="hidden" name="label" value="{{ d.label }}">
           <input type="hidden" name="section" value="{{ d.section }}">
           <input type="hidden" name="element" value="{{ d.element }}">
           {% for z in d.exclude %}<input type="hidden" name="exclude" value="{{ z }}">{% endfor %}
         {% endif %}
-        <button class="btn" type="submit">{{ d.button }}</button>
-        <span class="muted" style="margin-left:8px">resolves {{ d.resolves }} error{{ 's' if d.resolves != 1 }}</span>
+        <button class="btn" type="submit"{% if d.optional %} name="answer" value="yes"{% endif %}>{{ d.button }}</button>
+        {% if d.optional and not d.declined %}<button class="btn secondary" type="submit" name="answer" value="no">No — leave them out</button>{% endif %}
+        {% if d.resolves %}<span class="muted" style="margin-left:8px">resolves {{ d.resolves }} error{{ 's' if d.resolves != 1 }}</span>{% endif %}
       </form>
     </div>
   {% endfor %}

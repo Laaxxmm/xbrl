@@ -14,7 +14,7 @@ from flask import (Blueprint, current_app, render_template, request, session,
 from werkzeug.utils import secure_filename
 
 from app import db as appdb
-from app import services
+from app import services, skeleton
 from engine.rounding import rounding_level
 from matcher.memory import ClientMemory
 
@@ -866,7 +866,9 @@ def decide():
     regenerated: confirm a required total the workbook doesn't print
     (kind=derived), or file a line mapped to a total as its part and mark
     the 0 duplicate not filed (kind=remap). Every step is the same audited
-    confirm / exclude the Review screen performs."""
+    confirm / exclude the Review screen performs. The two decisions about
+    last year's filing (app/skeleton.py: carry prior-year figures, file
+    zeros) record the CS's yes or no for exactly the list shown."""
     cin, fy = _require_filing()
     if not cin:
         abort(403)
@@ -907,6 +909,18 @@ def decide():
                         section=zrow["section"])
             appdb.log_audit(con, cin, fy, "exclude", label=zero,
                             source="manual", confirmed_by=who)
+    elif kind in skeleton.KINDS:
+        answer = request.form.get("answer", "")       # an explicit yes or no only
+        try:
+            services.answer_skeleton(mem, fy, kind, request.form.get("key", ""),
+                                     answer, confirmed_by=who,
+                                     count=request.form.get("count", type=int))
+        except ValueError as exc:
+            con.close()
+            abort(400, str(exc))
+        appdb.log_audit(con, cin, fy, f"skeleton_{kind}", element=answer,
+                        prompt_hash=request.form.get("key"),   # the list answered
+                        source="manual", confirmed_by=who)
     else:
         con.close()
         abort(400, "unknown decision")

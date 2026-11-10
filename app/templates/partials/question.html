@@ -51,14 +51,26 @@
   </form>
 
   {% elif q.kind in ('total', 'decision') %}
+  {% if q.rows %}{% set d = q %}{% include "partials/decision_items.html" %}{% endif %}
   <form hx-post="{{ url_for('questions.answer_total' if q.kind == 'total' else 'questions.answer_decision') }}"
         hx-target="#q-{{ q.id }}" hx-swap="outerHTML" hx-disabled-elt="find button"
         class="actions" style="margin:0">
     {% if q.kind == 'total' %}<input type="hidden" name="element" value="{{ q.element }}">
     {% else %}{% for k, v in q.form.items() %}{% if k == 'exclude' %}{% for z in v %}<input type="hidden" name="exclude" value="{{ z }}">{% endfor %}{% else %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}{% endif %}
+    {% if q.optional %}<input type="hidden" name="answer" value="yes">{% endif %}
     <button class="btn small" type="submit" id="yes-{{ q.id }}">{{ q.answer.options[0].label }}</button>
-    <a class="btn secondary small" href="{{ url_for('wizard.review') }}{{ '#derived' if q.kind == 'total' }}">{{ q.answer.options[1].label }}</a>
+    {% if not q.optional %}<a class="btn secondary small" href="{{ url_for('wizard.review') }}{{ '#derived' if q.kind == 'total' }}">{{ q.answer.options[1].label }}</a>{% endif %}
   </form>
+  {% if q.optional %}
+  {# the way to say no: remembered for exactly this list, nothing added #}
+  <form hx-post="{{ url_for('questions.answer_decision') }}" hx-target="#q-{{ q.id }}"
+        hx-swap="outerHTML" hx-disabled-elt="find button" style="margin:6px 0 0">
+    <input type="hidden" name="kind" value="{{ q.form.kind }}">
+    <input type="hidden" name="key" value="{{ q.form.key }}">
+    <input type="hidden" name="answer" value="no">
+    <button class="btn ghost small" type="submit">{{ q.answer.options[1].label }}</button>
+  </form>
+  {% endif %}
 
   {% elif q.kind == 'missing' %}
   <p class="actions" style="margin:0">

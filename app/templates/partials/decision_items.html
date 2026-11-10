@@ -1,0 +1,14 @@
+{# the facts one decision would add (app.skeleton): label, period, figure, why #}
+<details class="inline" style="margin:0 0 10px">
+  <summary>See all {{ d.count }}</summary>
+  <table>
+    <thead><tr><th scope="col">Line</th><th scope="col">Period</th>
+      <th scope="col" style="text-align:right">Figure</th><th scope="col">Why</th></tr></thead>
+    <tbody>
+    {% for it in d.rows %}
+      <tr><td title="{{ it.element }}">{{ it.label }}{% if it.detail %}<div class="src">{{ it.detail }}</div>{% endif %}</td>
+        <td>{{ it.period }}</td><td style="text-align:right">{{ it.value }}</td><td>{{ it.why }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</details>

@@ -2038,15 +2038,19 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     signs = presentation_signs(items, [e if e and not element_fits_row(db, e, li.section, li.side)
                                        else None for e, li in zip(confirmed, items)], db)
     line_counts = {}                 # statement -> [filed, lines to file]
+    unfiled = set()                  # statements with a figure that is not filed
     combined = {}                    # (statement, element, ctx) -> first fact + sum
     emitted_keys = set()             # exact duplicate facts (opening == closing)
     for idx, (li, lab) in enumerate(zip(items, labels)):
         element = confirmed[idx]
+        fits = bool(element) and not element_fits_row(db, element, li.section, li.side)
+        if li.label.strip() and _has_figure(li) and not fits:
+            unfiled.add(li.section)  # unconfirmed, misfit — or marked "Not filed"
         if (li.label.strip() and _has_figure(li)
                 and not memory.is_excluded(lab, li.section)):
             n = line_counts.setdefault(li.section, [0, 0])
             n[1] += 1
-            if element and not element_fits_row(db, element, li.section, li.side):
+            if fits:
                 n[0] += 1
         if element is None:
             if li.label and li.label.strip() and not memory.is_excluded(lab, li.section):
@@ -2173,6 +2177,30 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     nil_facts, nil_unknown = nilable_monetary_facts(profile, db, filed, bs_complete)
     facts.extend(nil_facts)
 
+    # last year's accepted filing as a skeleton (app/skeleton.py): prior-year
+    # figures the workbook doesn't supply, and zeros that are provable or
+    # standing. Each is ONE decision; only what the CS accepted is added. A
+    # statement counts as complete when every labelled line with a figure is
+    # FILED — a line marked "Not filed" that carries a figure is an amount
+    # the filing leaves out, so its statement cannot vouch for a zero. A cell
+    # left NIL_UNKNOWN above, or a total awaiting the CS's confirmation, is
+    # never zero-filled.
+    from app import skeleton
+    try:
+        skel = skeleton.complete(
+            facts, contexts, rp=rp, cin=cin, db=db, last_year_xml=last_year_xml,
+            answers=(profile.get(skeleton.STORE) or {}).get(fy),
+            complete_sections={s for s, (n, _) in line_counts.items() if n} - unfiled,
+            never_zero=set(nil_unknown) | {d["element"] for d in derivable})
+    except Exception as exc:         # never let it stop a filing; the log has the trace
+        logging.exception("skeleton: last year's filing could not be used")
+        skel = {"facts": [], "contexts": [], "decisions": [], "findings": [(
+            "LAST_YEAR_NOT_USED", f"Last year's filing could not be used "
+            f"({type(exc).__name__}) — nothing was carried from it and no zero is "
+            f"offered. The rest of the filing is unaffected; report this.")]}
+    contexts.extend(skel["contexts"])
+    facts.extend(skel["facts"])
+
     # sub-ledger breakup footnotes (tie-out gated) — attach to the primary fact
     # whose emitted value ties to the '000-rounded note sum
     _attach_footnote_notes(facts, xlsx_path, rp, db)
@@ -2196,7 +2224,7 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                    f"confirmed parts: {made}. Check those parts on Preview.",
                    element=d["element"])
     report.extend(fidelity_findings(xml, facts))
-    for code, msg in note_issues:
+    for code, msg in note_issues + skel["findings"]:
         report.add(code, Severity.WARNING, msg)
     if last_year_xml:
         try:
@@ -2299,7 +2327,28 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     return {"cin": cin, "xml": xml, "report": report,
             "fact_count": len(facts), "unmapped": unmapped, "facts": facts,
             "coverage": filing_coverage(facts, {s: tuple(n) for s, n in line_counts.items()}),
-            "decisions": decisions, "absorbed": absorbed}
+            "decisions": decisions + skel["decisions"], "absorbed": absorbed}
+
+
+def answer_skeleton(memory, fy: str, kind: str, key: str, answer: str, *, confirmed_by,
+                    count: int = None):
+    """The CS's yes / no to one of app.skeleton's two decisions, kept per
+    filing in profile.json and bound to the exact set it was given for (key):
+    generation applies a yes only while it computes that same set, so a stale
+    or unknown key adds nothing — a yes whose list has since changed is
+    warned about and asked again. count = how many facts the list had (what
+    that warning quotes)."""
+    from app import skeleton
+    from matcher.memory import _utc_now_iso
+    if not confirmed_by:
+        raise ValueError("a decision needs the CS's name (confirmed_by)")
+    if kind not in skeleton.KINDS or answer not in ("yes", "no") or not key:
+        raise ValueError("not a decision this filing offers")
+    profile = load_profile(memory)
+    profile.setdefault(skeleton.STORE, {}).setdefault(fy, {})[kind] = {
+        "key": key, "answer": answer, "count": count, "confirmed_by": confirmed_by,
+        "timestamp": _utc_now_iso()}
+    _write_profile(memory, profile)
 
 
 def preview_html(rows) -> str:

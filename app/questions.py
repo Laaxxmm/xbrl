@@ -214,14 +214,29 @@ def run_checks(cin, fy, *, memory, db, xlsx, overrides=None, last_year_xml=None,
 
 
 def decision_questions(generated, asked=()) -> list:
-    """The errors Generate would let the CS settle in one click. `asked` =
-    elements already put as a calculated-total question."""
+    """The errors Generate would let the CS settle in one click, then what it
+    offers from last year's filing (app.skeleton — optional, and not asked
+    again once the CS said no to that list). `asked` = elements already put
+    as a calculated-total question."""
     out = []
     for i, d in enumerate((generated or {}).get("decisions", [])):
-        if d["kind"] == "derived" and d["element"] in asked:
+        if (d["kind"] == "derived" and d["element"] in asked) or d.get("declined"):
             continue
-        form = {k: d[k] for k in ("kind", "element", "label", "section", "exclude")
-                if k in d}
+        form = {k: d[k] for k in ("kind", "element", "label", "section", "exclude", "key",
+                                  "count") if k in d}
+        if d.get("optional"):
+            q = _q(f"decide-{i}", "decision", "From last year's filing — figures and zeros",
+                   d["title"], d["detail"], "yesno",
+                   [{"value": "yes", "label": d["button"]},
+                    {"value": "no", "label": "No — leave them out"}],
+                   action="adds exactly the listed facts and rebuilds the filing; "
+                          "\"no\" leaves them out", form=form, optional=True,
+                   count=d["count"], rows=d["rows"])
+            # blocking only when a yes was given for a list that has since
+            # changed: those figures are no longer filed until it is answered
+            q["blocking"] = bool(d.get("changed"))
+            out.append(q)
+            continue
         out.append(_q(
             f"decide-{i}", "decision", "Totals that don't add up yet",
             d["title"] + " — fix it this way?", d["detail"], "yesno",

@@ -229,13 +229,16 @@ def answer_total():
 
 @bp.route("/questions/decision", methods=["POST"])
 def answer_decision():
-    """Yes to a decision the Generate screen offers: its own handler, which
-    takes it and rebuilds the filing."""
+    """Yes to a decision the Generate screen offers (or no, to one of its
+    offers from last year's filing): its own handler, which takes it and
+    rebuilds the filing."""
     _filing()
     try:
         wizard.decide()
     except HTTPException as exc:
         return _refused(exc)
+    if request.form.get("answer") == "no":
+        return _saved("Left out — nothing was added to the filing")
     return _saved("Done — the filing was rebuilt with your decision")
 
 
