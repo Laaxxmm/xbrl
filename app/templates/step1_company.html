@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Company details{% endblock %}
 
-{% from "partials/field_input.html" import field_input %}
+{% from "partials/field_input.html" import field_input, last_year_banner, last_year_rows %}
 
 {% block body %}
 <div class="page-head">
@@ -43,6 +43,8 @@
   </div>
   {% endfor %}
 
+  {{ last_year_banner(carried) }}
+
   <div class="fld-grid">
     {% for f in fields %}{{ field_input(f, f.field, 'f-' ~ f.field) }}{% endfor %}
   </div>
@@ -54,6 +56,7 @@
     <h2>{{ s.title }}</h2>
     <span class="badge neutral">{{ s.rows | length - 1 }} on record</span>
   </div>
+  {{ last_year_rows(s) }}
   {% for row in s.rows %}
     {% set last = loop.last %}
     <fieldset>

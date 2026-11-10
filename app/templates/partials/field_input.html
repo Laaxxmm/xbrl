@@ -32,5 +32,51 @@
     {% if f.patterns %}<div class="hint" id="{{ id }}-hint">Format: {{ f.patterns | map('replace', '[A-Z]', 'A') | map('replace', '[0-9]', '9') | join(' or ') }}</div>{% endif %}
   {% endif %}
   {% if f.kind == 'date' %}<div class="hint">Use the date picker, or type YYYY-MM-DD.</div>{% endif %}
+  {% if f.last_year %}
+    {# last year's filing is never filled in: quoted, and copied only on the CS's click #}
+    <div class="hint">{{ f.last_year | striptags | truncate(200) }}
+    {% if f.last_year_raw is defined %}
+      <button type="button" class="btn secondary" data-last-year="{{ f.last_year_raw }}"
+              onclick="var e = document.getElementById('{{ id }}'); e.value = this.dataset.lastYear; e.focus()">
+        Use last year's</button>
+    {% endif %}</div>
+  {% endif %}
 </div>
+{% endmacro %}
+
+{# What a page says about last year's filing at its top: how many details
+   are still unconfirmed and where to tick them, or why nothing was taken. #}
+{% macro last_year_banner(carried) %}
+  {% if carried and carried['items'] %}
+  {% set n = carried['items'] | length %}
+  <div class="readback" role="status">
+    <p><strong>Last year's filing has {{ n }} detail{{ 's' if n != 1 }} you haven't
+    confirmed</strong> (year ending {{ carried.year }}) —
+    <a href="{{ url_for('questions.page') }}#carried">tick them on one page</a>.
+    Nothing below is filled in from it: what it said is shown beside each empty box,
+    and is saved only if you copy or type it in and save.</p>
+  </div>
+  {% endif %}
+  {% if carried and carried.note %}<p class="hint">{{ carried.note }}</p>{% endif %}
+{% endmacro %}
+
+{# Rows last year's filing lists that this section has not saved: read-only,
+   each with a button that copies its standing details into the blank row. #}
+{% macro last_year_rows(s) %}
+  {% if s.last_year %}
+  <div class="readback">
+    <p style="margin:0 0 6px"><strong>Last year's filing</strong> lists — not saved,
+    not filed:</p>
+    {% for r in s.last_year %}
+    <p style="margin:4px 0">{{ r.row }} <span class="muted">— {{ r.summary }}</span>
+      <button type="button" class="btn secondary small" data-row='{{ r.fields | tojson }}'
+              onclick="var r = JSON.parse(this.dataset.row), first; for (var k in r) { var e = document.getElementById('{{ s.source }}-{{ s.rows | length - 1 }}-' + k); if (e) { e.value = r[k]; first = first || e; } } if (first) first.focus()">
+        Add<span class="sr-only"> {{ r.row }} to the blank {{ s.singular }} below</span></button></p>
+    {% endfor %}
+    <p class="hint" style="margin:6px 0 0">Add copies the details into the blank
+    {{ s.singular }} below for you to check and save — one at a time. If one no longer
+    applies, say "Not this year" to it on the
+    <a href="{{ url_for('questions.page') }}#carried">Questions page</a>.</p>
+  </div>
+  {% endif %}
 {% endmacro %}

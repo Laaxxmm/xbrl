@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "taxonomy": "C&I Taxonomy 2016",
-  "description": "Binding of client profile fields to taxonomy elements for the company-master facts that come from profile.json (not the financials). Every element is validated against taxonomy.db at load (fail closed). Values live in data/clients/<CIN>/profile.json; reporting-period dates are injected from the filing's reporting period.",
+  "description": "Binding of client profile fields to taxonomy elements for the company-master facts that come from profile.json (not the financials). Every element is validated against taxonomy.db at load (fail closed). Values live in data/clients/<CIN>/profile.json; reporting-period dates are injected from the filing's reporting period. Carry-forward (app/carry_forward.py) reads these bindings in reverse from last year's filing. A binding may carry a \"carry\" marker: \"standing\" (true until someone changes it - quoted beside the empty input and offered as a tick on the Questions page) or \"this_year\" (true only for the year it was filed - quoted beside the empty input, never offered as a tick). Neither is ever put into an input or saved without the CS acting on it. Unmarked bindings are classed from taxonomy.db: a date or numeric type, or an instant element, is this year's; anything else is standing. The marker is only for what the taxonomy cannot tell: a date that never changes (registration, birth) or a yes/no or narrative about the year itself (the auditor's CARO remarks, 'during the year' questions, whether a rule applies to the company or it has subsidiaries / associates / joint ventures this year, share-allotment status, notes that quote the year's figures).",
   "company_identity": [
     {
       "field": "cin",
@@ -29,7 +29,8 @@
     },
     {
       "field": "registration_date",
-      "element": "RegistrationDate"
+      "element": "RegistrationDate",
+      "carry": "standing"
     },
     {
       "field": "industry_type",
@@ -133,7 +134,8 @@
         },
         {
           "field": "date_of_birth",
-          "element": "DateOfBirthOfKeyManagerialPersonnelOrDirector"
+          "element": "DateOfBirthOfKeyManagerialPersonnelOrDirector",
+          "carry": "standing"
         },
         {
           "field": "pan",
@@ -576,34 +578,40 @@
       "element": "DepreciationMethodTangibleAssets"
     },
     {
-      "element": "DescriptionOfStateOfCompaniesAffair"
+      "element": "DescriptionOfStateOfCompaniesAffair",
+      "carry": "this_year"
     },
     {
       "element": "DescriptionOfTermsOfSharesReservedForIssueUnderOptionsAndContractsOrCommitmentsForSaleOfSharesOrDisinvestment"
     },
     {
-      "element": "DescriptionOfWhetherCompanyHaveSufficientAuthorisedCapitalToCoverProposedShareCapitalAmountResultingFromAllotment"
+      "element": "DescriptionOfWhetherCompanyHaveSufficientAuthorisedCapitalToCoverProposedShareCapitalAmountResultingFromAllotment",
+      "carry": "this_year"
     },
     {
-      "element": "DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany"
+      "element": "DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany",
+      "carry": "this_year"
     },
     {
       "element": "DetailsRegardingEnergyConservation"
     },
     {
-      "element": "DetailsRegardingForeignExchangeEarningsAndOutgo"
+      "element": "DetailsRegardingForeignExchangeEarningsAndOutgo",
+      "carry": "this_year"
     },
     {
       "element": "DetailsRegardingTechnologyAbsorption"
     },
     {
-      "element": "DisclosureRelatingToAmountsIfAnyWhichIsProposedToCarryToAnyReserves"
+      "element": "DisclosureRelatingToAmountsIfAnyWhichIsProposedToCarryToAnyReserves",
+      "carry": "this_year"
     },
     {
       "element": "DisclosuresInDirectorsResponsibilityStatement"
     },
     {
-      "element": "DisclosuresRelatingToAmountRecommendedToBePaidAsDividend"
+      "element": "DisclosuresRelatingToAmountRecommendedToBePaidAsDividend",
+      "carry": "this_year"
     },
     {
       "element": "ModeOfValuation"
@@ -615,16 +623,19 @@
       "element": "NatureOfOtherNoncurrentAssetsOthers"
     },
     {
-      "element": "OverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares"
+      "element": "OverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares",
+      "carry": "this_year"
     },
     {
-      "element": "ReasonForOverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares"
+      "element": "ReasonForOverDuePeriodForWhichApplicationMoneyIsPendingPriorToAllotmentOfShares",
+      "carry": "this_year"
     },
     {
       "element": "RightsPreferencesAndRestrictionsAttachingToClassOfShareCapital"
     },
     {
-      "element": "TermsAndConditionsOfSharesPendingAllotment"
+      "element": "TermsAndConditionsOfSharesPendingAllotment",
+      "carry": "this_year"
     },
     {
       "element": "TypeOfCashFlowStatement"
@@ -633,46 +644,60 @@
       "element": "UsefulLivesOrDepreciationRatesTangibleAssets"
     },
     {
-      "element": "WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa"
+      "element": "WhetherAnyOperatingLeaseHasBeenConvertedToFinancialLeaseOrViceVersa",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherAuditorsReportHasBeenQualifiedOrHasAnyReservationsOrContainsAdverseRemarks"
+      "element": "WhetherAuditorsReportHasBeenQualifiedOrHasAnyReservationsOrContainsAdverseRemarks",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCashFlowStatementIsApplicableOnCompany"
+      "element": "WhetherCashFlowStatementIsApplicableOnCompany",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany"
+      "element": "WhetherCompaniesAuditorsReportOrderIsApplicableOnCompany",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasAssociatesLiquidatedOrSoldDuringYear"
+      "element": "WhetherCompanyHasAssociatesLiquidatedOrSoldDuringYear",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasAssociatesWhichAreYetToCommenceOperations"
+      "element": "WhetherCompanyHasAssociatesWhichAreYetToCommenceOperations",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasInvestedInAssociates"
+      "element": "WhetherCompanyHasInvestedInAssociates",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasInvestedInJointVentures"
+      "element": "WhetherCompanyHasInvestedInJointVentures",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasJointVenturesLiquidatedOrSoldDuringYear"
+      "element": "WhetherCompanyHasJointVenturesLiquidatedOrSoldDuringYear",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasJointVenturesWhichAreYetToCommenceOperations"
+      "element": "WhetherCompanyHasJointVenturesWhichAreYetToCommenceOperations",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear"
+      "element": "WhetherCompanyHasPublishedSustainabilityReportForTheFinancialYear",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasSubsidiaryCompanies"
+      "element": "WhetherCompanyHasSubsidiaryCompanies",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasSubsidiaryCompaniesLiquidatedOrSoldDuringYear"
+      "element": "WhetherCompanyHasSubsidiaryCompaniesLiquidatedOrSoldDuringYear",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasSubsidiaryCompaniesWhichAreYetToCommenceOperations"
+      "element": "WhetherCompanyHasSubsidiaryCompaniesWhichAreYetToCommenceOperations",
+      "carry": "this_year"
     },
     {
       "element": "WhetherCompanyHasWrittenCSRPolicy"
@@ -681,31 +706,40 @@
       "element": "WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm"
     },
     {
-      "element": "WhetherCompanyIsSubsidiaryCompany"
+      "element": "WhetherCompanyIsSubsidiaryCompany",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014"
+      "element": "WhetherMaintenanceOfCostRecordsByCompanyHasBeenMandatedUnderCompaniesCostRecordsAndAuditRules2014",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherMoneyRaisedFromPublicOfferingDuringYear"
+      "element": "WhetherMoneyRaisedFromPublicOfferingDuringYear",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany"
+      "element": "WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherSecretarialAuditReportIsApplicableOnCompany"
+      "element": "WhetherSecretarialAuditReportIsApplicableOnCompany",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherThereAreAnyRelatedPartyTransactionsDuringYear"
+      "element": "WhetherThereAreAnyRelatedPartyTransactionsDuringYear",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany"
+      "element": "WhetherThereAreAnyShareholdersHoldingMoreThanFivePerCentSharesInCompany",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherThereAreContractsArrangementsTransactionsNotAtArmsLengthBasis"
+      "element": "WhetherThereAreContractsArrangementsTransactionsNotAtArmsLengthBasis",
+      "carry": "this_year"
     },
     {
-      "element": "WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis"
+      "element": "WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis",
+      "carry": "this_year"
     }
   ],
   "nilable_monetary": [
@@ -799,64 +833,83 @@
     "axis": "AuditorsQualificationsReservationsOrAdverseRemarksInAuditorsReportAxis",
     "clauses": [
       {
-        "element": "DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013"
+        "element": "DisclosureInAuditorsReportRelatingToComplianceWithSection185And186OfCompaniesAct2013",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues"
+        "element": "DisclosureInAuditorsReportRelatingToDefaultInRepaymentOfFinancialDues",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToDepositsAccepted"
+        "element": "DisclosureInAuditorsReportRelatingToDepositsAccepted",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToFixedAssets"
+        "element": "DisclosureInAuditorsReportRelatingToFixedAssets",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod"
+        "element": "DisclosureInAuditorsReportRelatingToFraudByTheCompanyOrOnTheCompanyByItsOfficersOrItsEmployeesReportedDuringPeriod",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToInventories"
+        "element": "DisclosureInAuditorsReportRelatingToInventories",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToLoans"
+        "element": "DisclosureInAuditorsReportRelatingToLoans",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords"
+        "element": "DisclosureInAuditorsReportRelatingToMaintenanceOfCostRecords",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToManagerialRemuneration"
+        "element": "DisclosureInAuditorsReportRelatingToManagerialRemuneration",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToNidhiCompany"
+        "element": "DisclosureInAuditorsReportRelatingToNidhiCompany",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim"
+        "element": "DisclosureInAuditorsReportRelatingToNonCashTransactionsWithDirectorsOrPersonsConnectedWithHim",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures"
+        "element": "DisclosureInAuditorsReportRelatingToPreferentialAllotmentOrPrivatePlacementOfSharesOrConvertibleDebentures",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised"
+        "element": "DisclosureInAuditorsReportRelatingToPublicOfferAndTermLoansUsedForPurposeForWhichThoseWereRaised",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934"
+        "element": "DisclosureInAuditorsReportRelatingToRegistrationUnderSection45IAOfReserveBankOfIndiaAct1934",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock"
+        "element": "DisclosureInAuditorsReportRelatingToStatutoryDuesTextBlock",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties"
+        "element": "DisclosureInAuditorsReportRelatingToTransactionsWithRelatedParties",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets"
+        "element": "DisclosureRelatingToPhysicalVerificationAndMaterialDiscrepanciesOfFixedAssets",
+        "carry": "this_year"
       },
       {
-        "element": "DisclosureRelatingToTitleDeedsOfImmovableProperties"
+        "element": "DisclosureRelatingToTitleDeedsOfImmovableProperties",
+        "carry": "this_year"
       }
     ]
   },
   "note_textblocks": [
     {
-      "element": "ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock"
+      "element": "ChangesInAccountingEstimateAndAccountingPolicyExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
       "element": "DisclosureOfAccountingPoliciesChangeInAccountingPoliciesAndChangesInEstimatesExplanatoryTextBlock"
@@ -865,28 +918,36 @@
       "element": "DisclosureOfAccountingPoliciesExplanatoryTextBlock"
     },
     {
-      "element": "DisclosureOfContingentLiabilitiesExplanatoryTextBlock"
+      "element": "DisclosureOfContingentLiabilitiesExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfEarningsPerShareExplanatoryTextBlock"
+      "element": "DisclosureOfEarningsPerShareExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfEmployeeBenefitsExplanatoryTextBlock"
+      "element": "DisclosureOfEmployeeBenefitsExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock"
+      "element": "DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock"
+      "element": "DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock"
+      "element": "DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfOtherProvisionsExplanatoryTextBlock"
+      "element": "DisclosureOfOtherProvisionsExplanatoryTextBlock",
+      "carry": "this_year"
     },
     {
-      "element": "DisclosureOfRevenueExplanatoryTextBlock"
+      "element": "DisclosureOfRevenueExplanatoryTextBlock",
+      "carry": "this_year"
     }
   ],
   "trade_receivables_security": {

@@ -2495,7 +2495,13 @@ def _entity_sections(db, cfg, key, mandatory=frozenset()) -> list:
     return out
 
 
-def _section_rows(ent, profile, posted, prefill=None):
+def _section_rows(ent, profile, posted, prefill=None, carried=None):
+    """The rows of one repeatable section: the saved ones (or, with nothing
+    saved, the workbook's) and one blank. Last year's filing is never a form
+    row: beside an empty input of a row it also lists sits what it said
+    (`last_year`), and the rows it lists that are not saved come separately
+    as `last_year` — a read-only list the CS adds from, one click a row."""
+    from app.carry_forward import same_entity
     read_from = None
     if posted is not None:
         rows = [{f["field"]: posted.get(f"{ent['source']}-{i}-{f['field']}", "")
@@ -2506,8 +2512,26 @@ def _section_rows(ent, profile, posted, prefill=None):
             rows, read_from = prefill["rows"], prefill
     rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
     rows.append({})
-    return {**ent, "read_from": read_from,
-            "rows": [[_shown(f, r.get(f["field"])) for f in ent["fields"]] for r in rows]}
+    draft = (carried or {}).get("draft") or {}
+    before = [({**was, **then}, set(was)) for was, then in zip(
+        draft.get(ent["source"], []),
+        draft.get("last_year_values", {}).get(ent["source"], []))]
+    ids, first = _row_identity(ent)
+
+    def line(row):
+        then, standing = next(((t, s) for t, s in before
+                               if same_entity(row, t, ids, first)), ({}, ()))
+        return [_hinted(_shown(f, row.get(f["field"])), row.get(f["field"]) in (None, ""),
+                        then.get(f["field"]), f["field"] in standing)
+                for f in ent["fields"]]
+
+    # the workbook's rows already carry last year's names: don't list them twice
+    listed = [] if read_from else [
+        {"row": i["row"], "summary": i["value"],
+         "fields": {k: _form_value(v) for k, v in i["_value"].items()}}
+        for i in (carried or {}).get("items", []) if i["group"] == ent["source"]]
+    return {**ent, "read_from": read_from, "rows": [line(r) for r in rows],
+            "last_year": listed}
 
 
 _TITLES = {"mr", "mrs", "ms", "miss", "dr", "shri", "smt", "sri", "m", "s"}
@@ -2651,29 +2675,68 @@ def _shown(spec: dict, value) -> dict:
     if spec["fixed"]:
         v = spec["fixed_value"]
     elif value in (None, ""):
-        v = spec.get("default", "")
+        v = spec.get("default") or ""       # never None: the template would print it
     else:
         v = value
     return {**spec, "value": v}
 
 
-def company_fields(db, profile: dict, client_name: str = "", posted=None):
+def _readable(kind, value) -> str:
+    """A profile value as the CS would read it: Yes/No, 12 Aug 2024."""
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if kind == "date":
+        try:
+            return f"{date.fromisoformat(str(value)):%d %b %Y}"
+        except ValueError:
+            pass
+    return str(value)
+
+
+def _form_value(value) -> str:
+    """A profile value as an input holds it."""
+    return ("true" if value else "false") if isinstance(value, bool) else str(value)
+
+
+def _hinted(shown: dict, empty: bool, then, standing: bool) -> dict:
+    """An input with no answer of its own, with what last year's filing said
+    quoted BESIDE it — never in it, so a Save cannot file it unseen.
+    `last_year` is the line to show ("Last year: 12 Aug 2024");
+    `last_year_raw` is what the "Use last year's" button copies in when the
+    CS clicks it. A year-specific date or amount is only quoted; a standing
+    detail, a wording or a choice can be copied."""
+    if then is None or not empty or shown["fixed"]:
+        return shown
+    out = {**shown, "last_year": f"Last year: {_readable(shown['kind'], then)}"}
+    if standing or shown["kind"] not in ("date", "number"):
+        out["last_year_raw"] = _form_value(then)
+    return out
+
+
+def company_fields(db, profile: dict, client_name: str = "", posted=None,
+                   carried=None):
     """(identity inputs, entity sections) for the company-details screen,
     entirely from data: the profile_fields.json bindings + the taxonomy —
     label, input kind from the element's data type, dropdown options and
     format from its type facets, required when validator_rules makes it
     mandatory. Filing-derived fields (CIN, period dates) are not inputs;
     engine-fixed ones (currency, rounding) are read-only. Each entity
-    section (directors, auditor…) lists the saved rows plus one blank."""
+    section (directors, auditor…) lists the saved rows plus one blank.
+    `carried` (last_year_offer) quotes last year's filing beside each
+    input the profile has no answer for — it fills nothing in."""
     identity, entities = _company_config(db)
     src = posted if posted is not None else profile
+    draft = (carried or {}).get("draft") or {}
+    then = draft.get("last_year_values", {})
     ident = []
     for spec in identity:
-        v = src.get(spec["field"])
-        if posted is None and v in (None, "") and spec["prefill"] == "client_name":
+        field, v = spec["field"], src.get(spec["field"])
+        empty = v in (None, "")
+        if posted is None and empty and spec["prefill"] == "client_name":
             v = client_name
-        ident.append(_shown(spec, v))
-    return ident, [_section_rows(ent, profile, posted) for ent in entities]
+        ident.append(_hinted(_shown(spec, v), empty, draft.get(field, then.get(field)),
+                             field in draft))
+    return ident, [_section_rows(ent, profile, posted, carried=carried) for ent in entities]
 
 
 def _posted_rows(form, ent) -> int:
@@ -2753,6 +2816,178 @@ def save_company(memory, form, db, client_name: str = "") -> list:
     return []
 
 
+# ---- carry-forward from last year's filing ---------------------------------
+# profile.json key: {period end of the filing read: [keys the CS said "not this year" to]}
+_SETTLED = "carry_forward_settled"
+_CARRY_GROUP = {"disclosures": "disclosures", "note_textblocks": "notes"}
+
+
+def _row_identity(ent) -> tuple:
+    """(identifier fields, first field) of a repeatable section — what
+    same_entity tells two rows apart by: the fields the taxonomy gives a
+    fixed format (DIN, PAN), else the first (the name)."""
+    return ([f["field"] for f in ent["fields"] if f["patterns"] or f["length"]],
+            ent["fields"][0]["field"])
+
+
+def _last_year_draft(memory, db, last_year_xml, fy, profile=None) -> tuple:
+    """(carry_forward draft, None) for this filing's last-year XML, or
+    ({}, why not): no file, unreadable, filed by another company, or not the
+    PREVIOUS year's filing — another year's directors, auditor and answers
+    are not this year's starting point, so nothing at all is taken from it."""
+    from app.carry_forward import carry_forward, UnreadableFiling
+    if not last_year_xml:
+        return {}, ("Upload last year's XBRL on the Upload step and this page "
+                    "shows what it said beside each box.")
+    try:
+        draft = carry_forward(last_year_xml, db)
+    except UnreadableFiling:
+        return {}, "The uploaded last-year XML could not be read — nothing was taken from it."
+    if not draft:
+        return {}, "The uploaded last-year XML has no reporting period — nothing was taken from it."
+    if draft["cin"] != memory.cin:
+        return {}, (f"The uploaded last-year XML was filed by {draft['cin']}, not this "
+                    f"company ({memory.cin}) — nothing was taken from it.")
+    end = date.fromisoformat(draft["period_end"])
+    py_end = reporting_period_from_fy(
+        fy, (load_profile(memory) if profile is None else profile).get("financial_year_end")).py_end
+    if end != py_end:                      # the LAST_YEAR_PERIOD case
+        return {}, (f"The uploaded last-year XML is for the year ending {end:%d %b %Y}, "
+                    f"not the previous year ({py_end:%d %b %Y}) — nothing was taken from "
+                    f"it. Upload the filing for the year ending {py_end:%d %b %Y}.")
+    return draft, None
+
+
+def _carried_items(profile: dict, db, draft: dict) -> list:
+    """The STANDING values last year's filing offers that are still pending:
+    the profile holds no value for the field (no same-entity row, for a
+    row) and the CS has not said "not this year" to it (dismiss_carried).
+    One item per scalar answer, one per whole row. Public keys as
+    carry_forward_pending documents; `_value` is what accepting saves."""
+    from app.carry_forward import same_entity
+    if not draft:
+        return []
+    settled = set((profile.get(_SETTLED) or {}).get(draft["period_end"], []))
+    items = []
+
+    def add(key, group, label, value, shown, row=None):
+        if key not in settled:
+            text = " ".join(_html.unescape(re.sub(r"<[^>]+>", " ", shown)).split())
+            items.append({"key": key, "group": group, "label": label, "row": row,
+                          "value": text if len(text) <= 200 else text[:200].rstrip() + "…",
+                          "_value": value})
+
+    identity, entities = _company_config(db)
+    for f in identity:
+        v = draft.get(f["field"])
+        if v is not None and not f["fixed"] and profile.get(f["field"]) in (None, ""):
+            add(f"company::{f['field']}", "company", f["label"], v, _readable(f["kind"], v))
+    page = disclosure_page(db, {})                 # the page's inputs and labels
+    for store, specs in (("disclosures", page["general"]), ("note_textblocks", page["notes"])):
+        for f in specs:
+            v = (draft.get(store) or {}).get(f["element"])
+            if v is not None and (profile.get(store) or {}).get(f["element"]) in (None, ""):
+                add(f["name"], _CARRY_GROUP[store], f["label"], v, _readable(f["kind"], v))
+    for c in page["caro"]:
+        v = (draft.get("caro") or {}).get(c["element"])
+        if v and c["element"] not in (profile.get("caro") or {}):
+            add(f"caro::{c['element']}", "caro", c["label"], v,
+                f"{dict(c['options'])[v['member']]}: {v['text']}")
+    for ent in entities + page["sections"]:
+        saved = list(profile.get(ent["source"]) or [])
+        ids, first = _row_identity(ent)
+        for n, row in enumerate(draft.get(ent["source"]) or [], start=1):
+            hit = next((s for s in saved if same_entity(s, row, ids, first)), None)
+            if hit is not None:                    # each saved row answers for one
+                saved.remove(hit)
+                continue
+            add(f"{ent['source']}::{n}", ent["source"], ent["title"], row,
+                "; ".join(f"{f['label']}: {_readable(f['kind'], row[f['field']])}"
+                          for f in ent["fields"] if f["field"] in row),
+                row=str(row[first]))
+    return items
+
+
+def last_year_offer(memory, db, last_year_xml, fy, profile=None) -> dict:
+    """What the Company-details and Disclosures pages show of last year's
+    filing: {"draft": carry_forward's draft ({} when nothing is taken from
+    the file), "items": the standing values still pending (_carried_items),
+    "note": the line saying why nothing is taken, "year": '31 Mar 2024'}.
+    The pages only QUOTE it; a value is saved when the CS types or copies it
+    in and saves, or ticks it on the Questions page (accept_carried)."""
+    profile = load_profile(memory) if profile is None else profile
+    draft, note = _last_year_draft(memory, db, last_year_xml, fy, profile)
+    if not draft:
+        return {"draft": {}, "items": [], "note": note}
+    return {"draft": draft, "items": _carried_items(profile, db, draft), "note": None,
+            "year": f"{date.fromisoformat(draft['period_end']):%d %b %Y}"}
+
+
+def carry_forward_pending(memory, db, last_year_xml, *, fy) -> list:
+    """Every profile value last year's filing offers that the CS has not yet saved:
+    [{"key": <stable id>, "group": "company"|"directors"|"auditors"|"related_parties"|
+               "products"|"shareholders"|"disclosures"|"caro"|"notes",
+      "label": <plain-English field label>,
+      "value": <display string, long text truncated to ~200 chars>,
+      "row": <row label or None>}]
+    Standing details only — a date, an amount or an answer about the year
+    itself is never offered for acceptance — and only from the filing for
+    the year before `fy`. A whole row (a director, an auditor) is one item."""
+    profile = load_profile(memory)
+    draft, _ = _last_year_draft(memory, db, last_year_xml, fy, profile)
+    return [{k: i[k] for k in ("key", "group", "label", "value", "row")}
+            for i in _carried_items(profile, db, draft)]
+
+
+def accept_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy) -> int:
+    """Save the listed pending values into profile.json exactly as save_company /
+    save_disclosures would (same validation, same atomic write, audited by the
+    caller); returns how many were saved. A key that is not pending (unknown,
+    already saved, dismissed) is skipped; a row is appended to its section
+    with its standing fields only. This and typing a value in are the only
+    ways anything from last year's filing reaches the profile."""
+    if not confirmed_by:
+        raise ValueError("accepting last year's values needs the CS's name (confirmed_by)")
+    keys = set(keys)
+    profile = load_profile(memory)
+    draft, _ = _last_year_draft(memory, db, last_year_xml, fy, profile)
+    rows = {ent["source"] for key in ("company_entities", "disclosure_entities")
+            for ent in _fields_cfg().get(key, [])}
+    saved = 0
+    for i in _carried_items(profile, db, draft):
+        if i["key"] not in keys:
+            continue
+        store, name = i["key"].split("::", 1)
+        if store == "company":
+            profile[name] = i["_value"]
+        elif store in rows:
+            profile.setdefault(store, []).append(dict(i["_value"]))
+        else:                                      # disclosures / note_textblocks / caro
+            profile.setdefault(store, {})[name] = i["_value"]
+        saved += 1
+    if saved:
+        _write_profile(memory, profile)
+    return saved
+
+
+def dismiss_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy) -> int:
+    """"Not this year": the listed pending values are no longer offered (a
+    director who resigned, a related party dropped). Records the keys under
+    profile.json's carry_forward_settled for that filing and nothing else —
+    no answer is saved or cleared; returns how many were dismissed (audited
+    by the caller)."""
+    if not confirmed_by:
+        raise ValueError("dismissing last year's values needs the CS's name (confirmed_by)")
+    profile = load_profile(memory)
+    draft, _ = _last_year_draft(memory, db, last_year_xml, fy, profile)
+    keys = set(keys) & {i["key"] for i in _carried_items(profile, db, draft)}
+    if keys:
+        done = profile.setdefault(_SETTLED, {})
+        done[draft["period_end"]] = sorted(keys | set(done.get(draft["period_end"], [])))
+        _write_profile(memory, profile)
+    return len(keys)
+
+
 # ---- disclosures + filing coverage ----------------------------------------
 def _fields_cfg() -> dict:
     from engine.profile import DEFAULT_FIELDS
@@ -2777,14 +3012,18 @@ def _caro_options(db, axis) -> list:
     return out
 
 
-def disclosure_page(db, profile: dict, posted=None, prefill=None) -> dict:
+def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None) -> dict:
     """Everything a filing carries beyond the statements and company details,
     as inputs built from profile_fields.json + the taxonomy (like Company
     details): general disclosures (yes/no, dates, choices, narratives), the
     11 explanatory note texts, the 18 CARO clauses (auditor's remark type +
     text) and the shareholder / related-party / product lists. Values live
-    in profile.json; an unanswered item is never filed or defaulted."""
+    in profile.json; an unanswered item is never filed or defaulted.
+    `carried` (last_year_offer) quotes last year's filing beside each
+    unanswered input (`last_year`) — it fills nothing in."""
     cfg = _fields_cfg()
+    draft = (carried or {}).get("draft") or {}
+    then = draft.get("last_year_values", {})
 
     def scalar(el, store):
         e = db.element(el)
@@ -2793,7 +3032,10 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None) -> dict:
                            set())
         name = f"{store}::{el}"
         v = posted.get(name) if posted is not None else (profile.get(store) or {}).get(el)
-        return {**_shown(spec, v), "name": name}
+        standing = draft.get(store) or {}
+        return {**_hinted(_shown(spec, v), v in (None, ""),
+                          standing.get(el, (then.get(store) or {}).get(el)), el in standing),
+                "name": name}
 
     caro_cfg = cfg["caro_disclosures"]
     options = _caro_options(db, caro_cfg["axis"])
@@ -2801,18 +3043,21 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None) -> dict:
     for c in caro_cfg["clauses"]:
         el = c["element"]
         rec = (profile.get("caro") or {}).get(el) or {}
+        member = posted.get(f"caro::{el}::member", "") if posted is not None \
+            else rec.get("member", "")
+        text = posted.get(f"caro::{el}::text", "") if posted is not None else rec.get("text", "")
+        was = None if member or text else \
+            (draft.get("caro") or {}).get(el) or (then.get("caro") or {}).get(el)
         caro.append({
-            "element": el, "options": options,
+            "element": el, "options": options, "member": member, "text": text,
             "label": next((l["label"] for l in db.labels(el)
                            if l["role"] == "label" and l["lang"] == "en"), el),
-            "member": posted.get(f"caro::{el}::member", "") if posted is not None
-            else rec.get("member", ""),
-            "text": posted.get(f"caro::{el}::text", "") if posted is not None
-            else rec.get("text", "")})
+            "last_year": was and {**was, "remark": dict(options)[was["member"]]}})
     return {"general": [scalar(m["element"], "disclosures") for m in cfg["disclosures"]],
             "notes": [scalar(m["element"], "note_textblocks") for m in cfg["note_textblocks"]],
             "caro": caro,
-            "sections": [_section_rows(ent, profile, posted, (prefill or {}).get(ent["source"]))
+            "sections": [_section_rows(ent, profile, posted, (prefill or {}).get(ent["source"]),
+                                       carried)
                          for ent in _entity_sections(db, cfg, "disclosure_entities")]}
 
 

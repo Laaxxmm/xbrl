@@ -167,12 +167,15 @@ def start():
 def company():
     """Company details the filing needs that no workbook carries (name,
     registered office, listed status, PAN…). Inputs, dropdowns and format
-    checks come from the profile_fields.json binding + the taxonomy."""
+    checks come from the profile_fields.json binding + the taxonomy. Once
+    last year's filing is uploaded, what it said is quoted beside each box
+    the profile has no answer for — never filled in for the CS."""
     cin, fy = _require_filing()
     if not cin:
         return redirect(url_for("wizard.index"))
     mem, db = _memory(cin), current_app.taxonomy
     client_name = session.get("name", "")
+    last = _last_year_xml(cin, fy)
     if request.method == "POST":
         errors = services.save_company(mem, request.form, db, client_name)
         if not errors:
@@ -183,14 +186,18 @@ def company():
             if request.form.get("add"):           # "save and add another <row>"
                 return redirect(url_for("wizard.company") + "#" + request.form["add"])
             return redirect(url_for("wizard.upload"))
+        profile = services.load_profile(mem)
+        carried = services.last_year_offer(mem, db, last, fy, profile)
         fields, sections = services.company_fields(
-            db, services.load_profile(mem), client_name, posted=request.form)
+            db, profile, client_name, posted=request.form, carried=carried)
         return render_template("step1_company.html", step=1, fields=fields,
-                               sections=sections, errors=errors)
-    fields, sections = services.company_fields(db, services.load_profile(mem),
-                                               client_name)
+                               sections=sections, errors=errors, carried=carried)
+    profile = services.load_profile(mem)
+    carried = services.last_year_offer(mem, db, last, fy, profile)
+    fields, sections = services.company_fields(db, profile, client_name,
+                                               carried=carried)
     return render_template("step1_company.html", step=1, fields=fields,
-                           sections=sections)
+                           sections=sections, carried=carried)
 
 
 # ---- Step 2: upload ----------------------------------------------------
@@ -573,6 +580,7 @@ def disclosures():
     if not cin:
         return redirect(url_for("wizard.index"))
     mem, db = _memory(cin), current_app.taxonomy
+    last = _last_year_xml(cin, fy)
     if request.method == "POST":
         errors = services.save_disclosures(mem, request.form, db)
         if not errors:
@@ -581,13 +589,18 @@ def disclosures():
                             confirmed_by=_cs())
             con.close()
             return redirect(url_for("wizard.disclosures", saved=1))
-        page = services.disclosure_page(db, services.load_profile(mem), posted=request.form)
-        return render_template("step_disclosures.html", step=4, page=page, errors=errors)
+        profile = services.load_profile(mem)
+        carried = services.last_year_offer(mem, db, last, fy, profile)
+        page = services.disclosure_page(db, profile, posted=request.form, carried=carried)
+        return render_template("step_disclosures.html", step=4, page=page, errors=errors,
+                               carried=carried)
     xlsx = _financials_path(cin, fy)
-    prefill = (services.workbook_prefill(xlsx, _sheet_config(cin, fy), _last_year_xml(cin, fy))
+    prefill = (services.workbook_prefill(xlsx, _sheet_config(cin, fy), last)
                if xlsx else {})
-    page = services.disclosure_page(db, services.load_profile(mem), prefill=prefill)
-    return render_template("step_disclosures.html", step=4, page=page,
+    profile = services.load_profile(mem)
+    carried = services.last_year_offer(mem, db, last, fy, profile)
+    page = services.disclosure_page(db, profile, prefill=prefill, carried=carried)
+    return render_template("step_disclosures.html", step=4, page=page, carried=carried,
                            saved=request.args.get("saved"))
 
 
@@ -744,9 +757,14 @@ def confirm_section():
     if not cin:
         abort(403)
     section = request.form.get("section", "")
-    rows = _load_rows(cin, fy) or []
+    mem = _memory(cin)
+    # only greens still open: a row the CS already re-picked or marked "Not
+    # filed" must not be overwritten with the tool's proposal
+    rows = [r for r in _load_rows(cin, fy) or []
+            if mem.lookup(r["label"], r["section"]) is None
+            and not mem.is_excluded(r["label"], r["section"])]
     con = _con()
-    services.bulk_confirm_section(_memory(cin), rows, section,
+    services.bulk_confirm_section(mem, rows, section,
                                   confirmed_by=_cs(),
                                   app_con=con, cin=cin, fy=fy)
     con.close()

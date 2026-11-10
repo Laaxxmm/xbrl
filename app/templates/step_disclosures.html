@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/field_input.html" import field_input %}
+{% from "partials/field_input.html" import field_input, last_year_banner, last_year_rows %}
 {% block title %}Disclosures{% endblock %}
 {% block body %}
 <div class="page-head">
@@ -49,6 +49,7 @@
     <div class="body">{{ e }}</div>
   </div>
   {% endfor %}
+  {{ last_year_banner(carried) }}
   <p class="hint" style="margin:0">The buttons at the bottom save every section on
   this page at once. You can leave and come back — your saved answers are kept.</p>
 </div>
@@ -89,6 +90,16 @@
     <span class="badge neutral">{{ page.caro|length }} clause{{ 's' if page.caro|length != 1 }}</span>
   </div>
   <p class="hint">For each clause the auditor reported on: the kind of remark and the auditor's words.</p>
+  {% set quoted = page.caro | selectattr('last_year') | list | length %}
+  {% if quoted %}
+  <p class="actions">
+    <button type="button" class="btn secondary"
+            onclick="document.querySelectorAll('#caro button[data-member]').forEach(function (b) { b.click(); })">
+      Use last year's remark for all {{ quoted }} clauses</button>
+    <span class="muted" style="font-size:13px">Copies them in for you to check against this
+    year's audit report — nothing is saved until you save.</span>
+  </p>
+  {% endif %}
   {% for c in page.caro %}
     <fieldset>
       <legend>{{ c.label }}</legend>
@@ -99,6 +110,15 @@
       </select>
       <label for="caro-{{ loop.index }}-t">Auditor's text</label>
       <textarea id="caro-{{ loop.index }}-t" name="caro::{{ c.element }}::text" rows="3">{{ c.text }}</textarea>
+      {% if c.last_year %}
+      {# this year's auditor's report decides: last year's remark is quoted, copied only on a click #}
+      <div class="hint">Last year: {{ c.last_year.remark }} —
+        {{ c.last_year.text | striptags | truncate(200) }}
+        <button type="button" class="btn secondary" data-member="{{ c.last_year.member }}"
+                data-text="{{ c.last_year.text }}"
+                onclick="document.getElementById('caro-{{ loop.index }}-m').value = this.dataset.member; document.getElementById('caro-{{ loop.index }}-t').value = this.dataset.text">
+          Use last year's</button></div>
+      {% endif %}
     </fieldset>
   {% endfor %}
 </div>
@@ -119,6 +139,7 @@
     <span class="spacer"></span>
     <span class="badge neutral">{{ s.rows | length - 1 }} on record</span>
   </div>
+  {{ last_year_rows(s) }}
   {% if s.read_from %}
   <div class="readback" role="status">
     <p>Read from the workbook ({{ s.read_from.from }}) —

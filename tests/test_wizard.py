@@ -909,3 +909,29 @@ def test_optional_access_password_gates_every_page(tmp_path):
 def test_login_is_skipped_when_no_password_is_configured(tmp_path):
     app = _make_app(tmp_path)
     assert app.test_client().get("/").status_code == 200
+
+
+def test_confirm_all_green_leaves_the_cs_own_decisions_alone(tmp_path):
+    """Found 10 Nov: 'Confirm all green' re-confirmed EVERY green row to the
+    tool's proposal — overwriting a row the CS had re-picked and un-excluding
+    one marked 'Not filed'."""
+    from app import services
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Test Co",
+                           "fy": FY, "taxonomy": "C&I"})
+    d = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY)
+    os.makedirs(d, exist_ok=True)
+    row = lambda label, el: {"label": label, "section": "BS", "proposed_element": el,
+                             "confidence": "green", "side": None}
+    with open(os.path.join(d, "review.json"), "w") as fh:
+        json.dump([row("Share capital", "ShareCapital"), row("Reserves", "ReservesAndSurplus"),
+                   row("Dropped", "ShareCapital"), row("Untouched", "Inventories")], fh)
+    mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
+    mem.confirm("Reserves", "ShareCapital", confirmed_by="Asha Rao", section="BS")   # CS re-pick
+    mem.exclude("Dropped", confirmed_by="Asha Rao", section="BS")
+    c.post("/confirm-section", data={"section": "BS"})
+    mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
+    assert mem.element_for("Reserves", "BS") == "ShareCapital"        # kept
+    assert mem.is_excluded("Dropped", "BS")                           # still not filed
+    assert mem.element_for("Untouched", "BS") == "Inventories"        # the open green confirmed
