@@ -12,6 +12,7 @@ the matcher only proposes element NAMES for human confirmation.
 import os
 import re
 import json
+import hashlib
 import functools
 import html as _html
 import logging
@@ -2887,21 +2888,31 @@ def _section_rows(ent, profile, posted, prefill=None, carried=None):
     rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
     rows.append({})
     draft = (carried or {}).get("draft") or {}
-    before = [({**was, **then}, set(was)) for was, then in zip(
-        draft.get(ent["source"], []),
-        draft.get("last_year_values", {}).get(ent["source"], []))]
-    ids, first = _row_identity(ent)
+    documents = (carried or {}).get("documents")
+    offered = _offered_rows(ent, draft, documents)
+    alone = ((documents or {}).get("defaults") or {}).get(ent["source"])
+    ids, first = _entity_ids(ent)
 
     def line(row):
-        then, standing = next(((t, s) for t, s in before
-                               if same_entity(row, t, ids, first)), ({}, ()))
-        return [_hinted(_shown(f, row.get(f["field"])), row.get(f["field"]) in (None, ""),
-                        then.get(f["field"]), f["field"] in standing)
-                for f in ent["fields"]]
+        o = next((o for o in offered
+                  if same_entity(row, {**o["values"], **o["then"]}, ids, first)), None)
+        out = []
+        for f in ent["fields"]:
+            k, read = f["field"], None
+            if o and o["sources"].get(k):         # this year's documents say
+                read = {"value": o["values"][k], "source": o["sources"][k]}
+            elif alone and k in alone["values"] and not any(
+                    row.get(m) and str(row[m]).upper() != str(v).upper()
+                    for m, v in alone["match"].items()):
+                read = {"value": alone["values"][k], "source": alone["sources"][k]}
+            then = {**o["values"], **o["then"]}.get(k) if o else None
+            out.append(_hinted(_shown(f, row.get(k)), row.get(k) in (None, ""), then,
+                               bool(o) and k in o["values"], read))
+        return out
 
     # the workbook's rows already carry last year's names: don't list them twice
     listed = [] if read_from else [
-        {"row": i["row"], "summary": i["value"],
+        {"row": i["row"], "summary": i["value"], "source": i["source"], "flag": i["flag"],
          "fields": {k: _form_value(v) for k, v in i["_value"].items()}}
         for i in (carried or {}).get("items", []) if i["group"] == ent["source"]]
     return {**ent, "read_from": read_from, "rows": [line(r) for r in rows],
@@ -2912,8 +2923,8 @@ _TITLES = {"mr", "mrs", "ms", "miss", "dr", "shri", "smt", "sri", "m", "s"}
 
 
 def _name_key(name) -> tuple:
-    """First and last word of a person's name, titles dropped — 'Ramesh S
-    Jannu' and 'RAMESH SRINIVAS JANNU' share ('ramesh', 'jannu')."""
+    """First and last word of a person's name, titles dropped — 'Anil K
+    Rao' and 'ANIL KUMAR RAO' share ('anil', 'rao')."""
     words = [w for w in normalize_label(str(name or "")).split() if w not in _TITLES]
     return (words[0], words[-1]) if words else ()
 
@@ -3072,13 +3083,20 @@ def _form_value(value) -> str:
     return ("true" if value else "false") if isinstance(value, bool) else str(value)
 
 
-def _hinted(shown: dict, empty: bool, then, standing: bool) -> dict:
+def _hinted(shown: dict, empty: bool, then, standing: bool, read=None) -> dict:
     """An input with no answer of its own, with what last year's filing said
     quoted BESIDE it — never in it, so a Save cannot file it unseen.
     `last_year` is the line to show ("Last year: 12 Aug 2024");
     `last_year_raw` is what the "Use last year's" button copies in when the
     CS clicks it. A year-specific date or amount is only quoted; a standing
     detail, a wording or a choice can be copied."""
+    if read is not None and not shown["fixed"]:
+        # this year's documents outrank last year's filing and may be copied
+        # in whatever the field: quoted with where it was read and the line
+        from app.report_reading import cite
+        return {**shown, "last_year_raw": _form_value(read["value"]),
+                "last_year": f"{cite(read['source'])}: {_readable(shown['kind'], read['value'])}"
+                             f" — “{read['source']['line'][:90]}”"}
     if then is None or not empty or shown["fixed"]:
         return shown
     out = {**shown, "last_year": f"Last year: {_readable(shown['kind'], then)}"}
@@ -3191,9 +3209,27 @@ def save_company(memory, form, db, client_name: str = "") -> list:
 
 
 # ---- carry-forward from last year's filing ---------------------------------
-# profile.json key: {period end of the filing read: [keys the CS said "not this year" to]}
+# profile.json key: {period end of the filing read | key of the reading of this year's
+# reports: [keys the CS said "not this year" to]} — see dismiss_carried
 _SETTLED = "carry_forward_settled"
 _CARRY_GROUP = {"disclosures": "disclosures", "note_textblocks": "notes"}
+_LAST_YEAR = "last year's filing"             # an item's source when no document says it
+OFFER_CHANGED = "The details on this page changed — reload it"
+
+
+def _digest(obj) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def offer_version(items) -> str:
+    """One token for the pending items a page (or one tick) shows. What a key
+    saves can change after the page was drawn — the reports finish reading,
+    a file is replaced — so every accept and dismiss posts the token back and
+    is refused (OFFER_CHANGED) unless the same items still give the same one.
+    An item's own `version` (_carried_items) covers the reading, last year's
+    file and the value a tick saves; a list from anywhere else is hashed as
+    it is."""
+    return _digest([i.get("version") or i for i in items])
 
 
 def _row_identity(ent) -> tuple:
@@ -3202,6 +3238,80 @@ def _row_identity(ent) -> tuple:
     fixed format (DIN, PAN), else the first (the name)."""
     return ([f["field"] for f in ent["fields"] if f["patterns"] or f["length"]],
             ent["fields"][0]["field"])
+
+
+def _entity_ids(ent) -> tuple:
+    """_row_identity, plus the identifiers the reports are read for that the
+    taxonomy gives no format (firm registration and membership numbers)."""
+    from app.report_reading import id_fields
+    ids, first = _row_identity(ent)
+    return ids + [f for f in id_fields(ent["source"]) if f not in ids], first
+
+
+def _fuller(filed, printed) -> bool:
+    """Is the name as filed last year at least as full as the one printed
+    this year ('ASHA LAKSHMI RAO' against 'Asha L Rao')?"""
+    words = lambda s: sum(1 for w in re.findall(r"[A-Za-z]+", str(s)) if len(w) > 1)
+    return words(filed) >= words(printed)
+
+
+_NOT_FOUND = "not found in this year's reports — resigned?"
+
+
+def _offered_rows(ent, draft: dict, documents) -> list:
+    """The rows of one section on offer, last year's filing and this year's
+    documents reconciled: [{"key", "values": what accepting saves, "then":
+    last year's year-specific values (quoted only), "sources": {field: where
+    this year's documents print it}, "flag", "individual"}].
+    A row in both (same DIN / FRN / membership number, else same name) is ONE
+    row: last year's standing details with this year's on top — except the
+    name, where the fuller of the two stays. A row only in last year's filing
+    is flagged when the documents that would name it were read and do not. A
+    row only in the documents is new — and when it carries no identifier
+    (initials and a surname, the DIN not read) it cannot be told from anyone: its own
+    tick, never the one button, and flagged when last year's filing has
+    someone the documents name by number or full name only (the same
+    person, most likely: accepting both would file him twice)."""
+    from app.carry_forward import same_entity
+    from app import report_reading as rr
+    ids, first = _entity_ids(ent)
+    src = ent["source"]
+    found = [r for r in ((documents or {}).get("rows") or {}).get(src, [])
+             if first in r["values"]]
+    alone = ((documents or {}).get("defaults") or {}).get(src)
+    covered = bool(documents) and rr.covers(documents, src)
+    then_rows = (draft.get("last_year_values") or {}).get(src, [])
+    out, used, unpaired = [], set(), []
+    for n, row in enumerate(draft.get(src) or [], start=1):
+        values, sources, flag = dict(row), {}, None
+        hit = next((k for k, d in enumerate(found) if k not in used
+                    and same_entity(d["values"], row, ids, first)), None)
+        if hit is not None:
+            used.add(hit)
+            for f, v in found[hit]["values"].items():
+                if not (f == first and _fuller(row[first], v)):
+                    values[f], sources[f] = v, found[hit]["sources"].get(f)
+        elif alone and any(row.get(f) for f in alone["match"]) and all(
+                str(row[f]).upper() == str(v).upper()
+                for f, v in alone["match"].items() if row.get(f)):
+            values.update(alone["values"])
+            sources.update(alone["sources"])
+            unpaired.append(str(row[first]))
+        elif covered and not rr.mentioned(documents, row, ids, first):
+            flag = _NOT_FOUND
+        else:                              # in the documents, but no row read from them is his
+            unpaired.append(str(row[first]))
+        out.append({"key": f"{src}::{n}", "values": values, "sources": sources, "flag": flag,
+                    "individual": False, "then": then_rows[n - 1] if n <= len(then_rows) else {}})
+    for k, d in enumerate(found, start=1):
+        if k - 1 not in used:
+            bare = not any(d["values"].get(f) for f in ids)
+            out.append({"key": f"{src}::r{documents['key'][:6]}-{k}", "then": {},
+                        "values": dict(d["values"]), "sources": dict(d["sources"]),
+                        "individual": bare,
+                        "flag": f"may be the same {ent['singular']} as {' or '.join(unpaired)} "
+                                "in last year's filing" if bare and unpaired else None})
+    return out
 
 
 def _last_year_draft(memory, db, last_year_xml, fy, profile=None) -> tuple:
@@ -3229,28 +3339,38 @@ def _last_year_draft(memory, db, last_year_xml, fy, profile=None) -> tuple:
         return {}, (f"The uploaded last-year XML is for the year ending {end:%d %b %Y}, "
                     f"not the previous year ({py_end:%d %b %Y}) — nothing was taken from "
                     f"it. Upload the filing for the year ending {py_end:%d %b %Y}.")
-    return draft, None
+    from app.report_reading import _sha
+    return {**draft, "_file": _sha(last_year_xml)}, None   # which file: part of offer_version
 
 
-def _carried_items(profile: dict, db, draft: dict) -> list:
-    """The STANDING values last year's filing offers that are still pending:
-    the profile holds no value for the field (no same-entity row, for a
-    row) and the CS has not said "not this year" to it (dismiss_carried).
-    One item per scalar answer, one per whole row. Public keys as
-    carry_forward_pending documents; `_value` is what accepting saves."""
+def _carried_items(profile: dict, db, draft: dict, documents=None) -> list:
+    """The values on offer that are still pending: STANDING ones from last
+    year's filing, and whatever this year's documents say (a date or a remark
+    of this year included — that is what they are read for). Pending = the
+    profile holds no value for the field (no same-entity row, for a row) and
+    the CS has not said "not this year" to it (dismiss_carried). One item per
+    scalar answer, one per whole row. Public keys as carry_forward_pending
+    documents; `_value` is what accepting saves; `version` changes whenever
+    the item, the reading or last year's file does (offer_version)."""
     from app.carry_forward import same_entity
-    if not draft:
+    from app.report_reading import cite
+    if not draft and not documents:
         return []
-    settled = set((profile.get(_SETTLED) or {}).get(draft["period_end"], []))
+    docs = documents or {}
+    done = profile.get(_SETTLED) or {}
+    settled = set(done.get(draft.get("period_end"), [])) | set(done.get(docs.get("key", "")[:16], []))
     items = []
 
-    def add(key, group, label, value, shown, row=None):
+    def add(key, group, label, value, shown, row=None, source=None, individual=False, flag=None):
         if key not in settled:
             text = " ".join(_html.unescape(re.sub(r"<[^>]+>", " ", shown)).split())
-            items.append({"key": key, "group": group, "label": label, "row": row,
-                          "value": text if len(text) <= 200 else text[:200].rstrip() + "…",
-                          "_value": value})
+            item = {"key": key, "group": group, "label": label, "row": row,
+                    "value": text if len(text) <= 200 else text[:200].rstrip() + "…",
+                    "source": source or _LAST_YEAR, "flag": flag,
+                    "individual": individual or bool(flag), "_value": value}
+            items.append({**item, "version": _digest([docs.get("key"), draft.get("_file"), item])})
 
+    said = lambda s: f"this year's {cite(s)[0].lower()}{cite(s)[1:]} — “{s['line'][:90]}”"
     identity, entities = _company_config(db)
     for f in identity:
         v = draft.get(f["field"])
@@ -3259,67 +3379,91 @@ def _carried_items(profile: dict, db, draft: dict) -> list:
     page = disclosure_page(db, {})                 # the page's inputs and labels
     for store, specs in (("disclosures", page["general"]), ("note_textblocks", page["notes"])):
         for f in specs:
-            v = (draft.get(store) or {}).get(f["element"])
+            read = (docs.get(store) or {}).get(f["element"])
+            v = read["value"] if read else (draft.get(store) or {}).get(f["element"])
             if v is not None and (profile.get(store) or {}).get(f["element"]) in (None, ""):
-                add(f["name"], _CARRY_GROUP[store], f["label"], v, _readable(f["kind"], v))
+                add(f["name"], _CARRY_GROUP[store], f["label"], v, _readable(f["kind"], v),
+                    source=read and said(read["source"]))
     for c in page["caro"]:
-        v = (draft.get("caro") or {}).get(c["element"])
+        read = (docs.get("caro") or {}).get(c["element"])
+        v = {"member": read["member"], "text": read["text"]} if read \
+            else (draft.get("caro") or {}).get(c["element"])
         if v and c["element"] not in (profile.get("caro") or {}):
+            # the remark the AI picked is a judgement: its own tick, never the one button
             add(f"caro::{c['element']}", "caro", c["label"], v,
-                f"{dict(c['options'])[v['member']]}: {v['text']}")
+                f"{dict(c['options'])[v['member']]}: {v['text']}",
+                source=read and said(read["source"]), individual=bool(read))
     for ent in entities + page["sections"]:
         saved = list(profile.get(ent["source"]) or [])
-        ids, first = _row_identity(ent)
-        for n, row in enumerate(draft.get(ent["source"]) or [], start=1):
+        ids, first = _entity_ids(ent)
+        for o in _offered_rows(ent, draft, documents):
+            row = o["values"]
             hit = next((s for s in saved if same_entity(s, row, ids, first)), None)
             if hit is not None:                    # each saved row answers for one
                 saved.remove(hit)
                 continue
-            add(f"{ent['source']}::{n}", ent["source"], ent["title"], row,
+            where = sorted({cite(s) for s in o["sources"].values() if s})
+            add(o["key"], ent["source"], ent["title"], row,
                 "; ".join(f"{f['label']}: {_readable(f['kind'], row[f['field']])}"
                           for f in ent["fields"] if f["field"] in row),
-                row=str(row[first]))
+                row=str(row[first]), flag=o["flag"], individual=o["individual"],
+                source=where and ("this year's reports (" + "; ".join(where) + ")"
+                                  + (" and last year's filing" if o["key"].split("::")[1].isdigit()
+                                     else "")))
     return items
 
 
-def last_year_offer(memory, db, last_year_xml, fy, profile=None) -> dict:
-    """What the Company-details and Disclosures pages show of last year's
-    filing: {"draft": carry_forward's draft ({} when nothing is taken from
-    the file), "items": the standing values still pending (_carried_items),
-    "note": the line saying why nothing is taken, "year": '31 Mar 2024'}.
-    The pages only QUOTE it; a value is saved when the CS types or copies it
-    in and saves, or ticks it on the Questions page (accept_carried)."""
+_PUBLIC = ("key", "group", "label", "value", "row", "source", "flag", "individual", "version")
+
+
+def last_year_offer(memory, db, last_year_xml, fy, profile=None, documents=None) -> dict:
+    """What the Company-details and Disclosures pages show of what was READ:
+    {"draft": carry_forward's draft of last year's filing ({} when nothing is
+    taken from the file), "documents": this year's reading
+    (report_reading.offer) or None, "items": the values still pending
+    (_carried_items), "note": why nothing is taken from a file, "year":
+    '31 Mar 2024'}. The pages only QUOTE it, each value with its source; a
+    value is saved when the CS types or copies it in and saves, presses the
+    page's one button, or ticks it on the Questions page (accept_carried)."""
     profile = load_profile(memory) if profile is None else profile
     draft, note = _last_year_draft(memory, db, last_year_xml, fy, profile)
-    if not draft:
-        return {"draft": {}, "items": [], "note": note}
-    return {"draft": draft, "items": _carried_items(profile, db, draft), "note": None,
-            "year": f"{date.fromisoformat(draft['period_end']):%d %b %Y}"}
+    note = " ".join([n for n in [note] + list((documents or {}).get("notes") or []) if n])
+    return {"draft": draft, "documents": documents, "note": note or None,
+            "items": _carried_items(profile, db, draft, documents),
+            "year": draft and f"{date.fromisoformat(draft['period_end']):%d %b %Y}"}
 
 
-def carry_forward_pending(memory, db, last_year_xml, *, fy) -> list:
-    """Every profile value last year's filing offers that the CS has not yet saved:
+def carry_forward_pending(memory, db, last_year_xml, *, fy, documents=None) -> list:
+    """Every profile value last year's filing or this year's documents offer
+    that the CS has not yet saved:
     [{"key": <stable id>, "group": "company"|"directors"|"auditors"|"related_parties"|
                "products"|"shareholders"|"disclosures"|"caro"|"notes",
       "label": <plain-English field label>,
       "value": <display string, long text truncated to ~200 chars>,
-      "row": <row label or None>}]
-    Standing details only — a date, an amount or an answer about the year
-    itself is never offered for acceptance — and only from the filing for
-    the year before `fy`. A whole row (a director, an auditor) is one item."""
+      "row": <row label or None>,
+      "source": "last year's filing" | "this year's … — “the line”",
+      "flag": None | why it needs a look (not found in this year's reports;
+              may be someone last year's filing already lists),
+      "individual": True when it is accepted only on its own tick,
+      "version": what a page posts back with the key (offer_version)}]
+    From last year's filing: standing details only — a date, an amount or an
+    answer about the year itself is never offered for acceptance — and only
+    from the filing for the year before `fy`. From this year's documents:
+    whatever was read. A whole row (a director, an auditor) is one item."""
     profile = load_profile(memory)
     draft, _ = _last_year_draft(memory, db, last_year_xml, fy, profile)
-    return [{k: i[k] for k in ("key", "group", "label", "value", "row")}
-            for i in _carried_items(profile, db, draft)]
+    return [{k: i[k] for k in _PUBLIC} for i in _carried_items(profile, db, draft, documents)]
 
 
-def accept_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy) -> int:
+def accept_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy, documents=None) -> int:
     """Save the listed pending values into profile.json exactly as save_company /
     save_disclosures would (same validation, same atomic write, audited by the
     caller); returns how many were saved. A key that is not pending (unknown,
     already saved, dismissed) is skipped; a row is appended to its section
-    with its standing fields only. This and typing a value in are the only
-    ways anything from last year's filing reaches the profile."""
+    with its offered fields only. An "individual" item (a CARO remark, a row
+    this year's reports do not name, a row read from them without an
+    identifier) is saved only when it is the one key asked for. This and typing a value in are the only ways anything that
+    was read reaches the profile."""
     if not confirmed_by:
         raise ValueError("accepting last year's values needs the CS's name (confirmed_by)")
     keys = set(keys)
@@ -3328,8 +3472,8 @@ def accept_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy) -> int:
     rows = {ent["source"] for key in ("company_entities", "disclosure_entities")
             for ent in _fields_cfg().get(key, [])}
     saved = 0
-    for i in _carried_items(profile, db, draft):
-        if i["key"] not in keys:
+    for i in _carried_items(profile, db, draft, documents):
+        if i["key"] not in keys or (i["individual"] and len(keys) > 1):
             continue
         store, name = i["key"].split("::", 1)
         if store == "company":
@@ -3344,22 +3488,28 @@ def accept_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy) -> int:
     return saved
 
 
-def dismiss_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy) -> int:
+def dismiss_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy, documents=None) -> int:
     """"Not this year": the listed pending values are no longer offered (a
     director who resigned, a related party dropped). Records the keys under
-    profile.json's carry_forward_settled for that filing and nothing else —
-    no answer is saved or cleared; returns how many were dismissed (audited
-    by the caller)."""
+    profile.json's carry_forward_settled and nothing else — no answer is
+    saved or cleared; returns how many were dismissed (audited by the
+    caller). What last year's filing said is settled for that filing; what
+    this year's documents said only for this reading of them — a replaced
+    report is read again and what it says is asked again."""
     if not confirmed_by:
         raise ValueError("dismissing last year's values needs the CS's name (confirmed_by)")
+    keys = set(keys)
     profile = load_profile(memory)
     draft, _ = _last_year_draft(memory, db, last_year_xml, fy, profile)
-    keys = set(keys) & {i["key"] for i in _carried_items(profile, db, draft)}
-    if keys:
+    gone = [i for i in _carried_items(profile, db, draft, documents) if i["key"] in keys]
+    for i in gone:
+        bucket = draft["period_end"] if draft and i["source"] == _LAST_YEAR \
+            else documents["key"][:16]
         done = profile.setdefault(_SETTLED, {})
-        done[draft["period_end"]] = sorted(keys | set(done.get(draft["period_end"], [])))
+        done[bucket] = sorted({i["key"], *done.get(bucket, [])})
+    if gone:
         _write_profile(memory, profile)
-    return len(keys)
+    return len(gone)
 
 
 # ---- disclosures + filing coverage ----------------------------------------
@@ -3398,6 +3548,7 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None) 
     cfg = _fields_cfg()
     draft = (carried or {}).get("draft") or {}
     then = draft.get("last_year_values", {})
+    docs = (carried or {}).get("documents") or {}
 
     def scalar(el, store):
         e = db.element(el)
@@ -3408,7 +3559,8 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None) 
         v = posted.get(name) if posted is not None else (profile.get(store) or {}).get(el)
         standing = draft.get(store) or {}
         return {**_hinted(_shown(spec, v), v in (None, ""),
-                          standing.get(el, (then.get(store) or {}).get(el)), el in standing),
+                          standing.get(el, (then.get(store) or {}).get(el)), el in standing,
+                          (docs.get(store) or {}).get(el)),
                 "name": name}
 
     caro_cfg = cfg["caro_disclosures"]
@@ -3420,13 +3572,17 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None) 
         member = posted.get(f"caro::{el}::member", "") if posted is not None \
             else rec.get("member", "")
         text = posted.get(f"caro::{el}::text", "") if posted is not None else rec.get("text", "")
-        was = None if member or text else \
+        from app.report_reading import cite
+        read = None if member or text else (docs.get("caro") or {}).get(el)
+        was = None if member or text else read or \
             (draft.get("caro") or {}).get(el) or (then.get("caro") or {}).get(el)
         caro.append({
             "element": el, "options": options, "member": member, "text": text,
             "label": next((l["label"] for l in db.labels(el)
                            if l["role"] == "label" and l["lang"] == "en"), el),
-            "last_year": was and {**was, "remark": dict(options)[was["member"]]}})
+            "last_year": was and {**was, "remark": dict(options)[was["member"]],
+                                  "says": cite(read["source"]) if read else "Last year",
+                                  "read": bool(read)}})
     return {"general": [scalar(m["element"], "disclosures") for m in cfg["disclosures"]],
             "notes": [scalar(m["element"], "note_textblocks") for m in cfg["note_textblocks"]],
             "caro": caro,

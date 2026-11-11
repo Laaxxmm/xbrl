@@ -26,6 +26,15 @@
   read its layout (which sheet and which rows hold each statement and note).</p>
   {% endif %}
 
+  <p class="hint">The directors' report, the auditor's report and the sign-off under the
+  balance sheet are read for the directors, the auditor, DINs, registration and membership
+  numbers and this year's signing dates — offered beside the boxes on Company details and
+  Disclosures, never filled in unasked.
+  {% if report_state().ai %}With the AI on, the reports' text — identifiers masked — is
+  sent to the AI to match names to numbers.{% else %}Without the AI only what stands alone
+  is offered (the one registration number, the one signing date).{% endif %}</p>
+  {% include "partials/report_status.html" %}
+
   {% for e in errors or [] %}
   <div class="callout danger" role="alert">
     <span class="ico" aria-hidden="true">!</span>

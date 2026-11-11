@@ -387,14 +387,14 @@ def test_shareholders_over_five_percent_are_read_from_the_note(tmp_path):
         19: ("Class Of shres/Name of Shareholders", "", "As at 31 March 2024", "", "", "As at 31 March 2023"),
         20: ("", "", "No of Shares Held ", "% Share Holding", "", "No of Shares Held ", "% Share Holding"),
         21: ("Equity Shares with voting rights",),
-        23: ("", "Ramesh S Jannu", 8899005, 81.95404148130166, "", 8899005, 81.95),
-        24: ("", "Rekha R Jannu", 604175, 5.564058342698474, "", 604175, 5.56),
-        25: ("", "Pooja R Jannu", 14800, 0.1362983630106135, "", 14800, 0.14),
-        31: ("", "Total", 10858531, 100, "", 10858531, 100)})
+        23: ("", "Anil K Rao", 7120000, 71.2, "", 7120000, 71.2),
+        24: ("", "Meena A Rao", 640000, 6.4, "", 640000, 6.4),
+        25: ("", "Kiran A Rao", 15000, 0.15, "", 15000, 0.15),
+        31: ("", "Total", 10000000, 100, "", 10000000, 100)})
     p = tmp_path / "hpl.xlsx"; wb.save(p)
     got = [(h.name, h.shares, h.percentage) for h in extract_shareholders(str(p))]
-    assert got == [("Ramesh S Jannu", 8899005, Decimal("0.8195")),
-                   ("Rekha R Jannu", 604175, Decimal("0.0556"))]
+    assert got == [("Anil K Rao", 7120000, Decimal("0.712")),
+                   ("Meena A Rao", 640000, Decimal("0.064"))]
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "Notes"
     _grid(ws, {
         92: ("3", "Shareholding Pattern"),

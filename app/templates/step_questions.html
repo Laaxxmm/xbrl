@@ -45,12 +45,13 @@
   <div class="section-card-head">
     <h2>{{ title }}</h2>
     <span class="badge neutral">{{ qs|length }} to answer</span>
-    {% if qs[0].kind == 'carried' and qs|length > 1 %}
+    {% set together = qs | rejectattr('individual') | list if qs[0].kind == 'carried' else [] %}
+    {% if together | length > 1 %}
     <span class="spacer"></span>
     <form hx-post="{{ url_for('questions.answer_carried') }}" hx-target="closest .card"
           hx-swap="outerHTML" hx-disabled-elt="find button" style="margin:0">
-      {% for q in qs %}{% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}{% endfor %}
-      <button class="btn secondary small" type="submit">Tick all in this group</button>
+      {% for q in together %}{% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}<input type="hidden" name="version" value="{{ q.version }}">{% endfor %}
+      <button class="btn secondary small" type="submit">Tick {{ 'all' if together | length == qs | length else 'the ' ~ (together | length) ~ ' that need no second look' }} in this group</button>
     </form>
     {% endif %}
   </div>
@@ -64,6 +65,11 @@
     var n = document.querySelectorAll('[data-q]').length;
     document.getElementById('q-count').textContent = n;
     document.getElementById('q-plural').textContent = n === 1 ? '' : 's';
+  });
+  // a refused tick (409: the detail changed after this page was drawn) says
+  // so under its question — htmx shows nothing for an error unless told to
+  document.body.addEventListener('htmx:beforeSwap', function (e) {
+    if (e.detail.xhr.status === 409) { e.detail.shouldSwap = true; e.detail.isError = false; }
   });
 </script>
 {% endblock %}

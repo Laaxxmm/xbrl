@@ -37,7 +37,8 @@ def _open(cin, fy, rows, mem, generated):
         xlsx=wizard._financials_path(cin, fy), overrides=wizard._sheet_config(cin, fy),
         last_year_xml=wizard._last_year_xml(cin, fy),
         profile=services.load_profile(mem), generated=generated,
-        reading=wizard._reading_questions(cin, fy))
+        reading=wizard._reading_questions(cin, fy),
+        documents=wizard._documents(cin, fy))
 
 
 def _saved(text, undo=None, refresh=True):
@@ -282,7 +283,7 @@ def answer_carried():
     if accept is None:
         abort(404)
     return _carried(cin, fy, accept, "accept_carried",
-                    "{n} detail{s} confirmed from last year's filing")
+                    "{n} detail{s} confirmed from what was read")
 
 
 @bp.route("/questions/carried/dismiss", methods=["POST"])
@@ -295,21 +296,33 @@ def dismiss_carried():
     if dismiss is None:
         abort(404)
     return _carried(cin, fy, dismiss, "dismiss_carried",
-                    "{n} detail{s} from last year's filing left out — not this year")
+                    "{n} detail{s} from last year's filing or this year's reports left out "
+                    "— not this year")
 
 
 def _carried(cin, fy, act, action, said):
-    """Accept or dismiss exactly the posted keys that are still on offer."""
+    """Accept or dismiss exactly the posted keys that are still on offer —
+    and only as the page showed them: each key comes with the version of the
+    detail it was drawn beside. When any of them now says something else (the
+    reports finished reading, a file was replaced) nothing is saved: 409."""
     mem, db, who = wizard._memory(cin), current_app.taxonomy, wizard._cs()
     last_year = wizard._last_year_xml(cin, fy)
-    offered = {p["key"] for p in questions.carried_pending(mem, db, last_year, fy)}
+    docs = wizard._documents(cin, fy)
+    offered = {p["key"]: services.offer_version([p])
+               for p in questions.carried_pending(mem, db, last_year, fy, docs)}
     keys = [k for k in request.form.getlist("key") if k in offered]
     if not keys:
         abort(400, "nothing on offer — reload the page")
-    n = act(mem, db, last_year, keys, confirmed_by=who, fy=fy)
+    if not {offered[k] for k in keys} <= set(request.form.getlist("version")):
+        resp = make_response(render_template("partials/confirm_badge.html",
+                                             error=services.OFFER_CHANGED), 409)
+        resp.headers["HX-Reswap"] = "beforeend"      # under the question, like _refused
+        return resp
+    n = act(mem, db, last_year, keys, confirmed_by=who, fy=fy,
+            **({"documents": docs} if docs else {}))
     con = wizard._con()
     appdb.log_audit(con, cin, fy, action, label="; ".join(keys)[:500],
                     source="manual", confirmed_by=who)
     con.close()
     return _saved(said.format(n=n, s="" if n == 1 else "s"),
-                  refresh=not questions.carried_pending(mem, db, last_year, fy))
+                  refresh=not questions.carried_pending(mem, db, last_year, fy, docs))

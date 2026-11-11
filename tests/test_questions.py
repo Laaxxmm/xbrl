@@ -117,6 +117,13 @@ def _for(qs, label):
     return next(q for q in qs if q.get("label") == label and q["kind"] == "mapping")
 
 
+def _version(c, key):
+    """The version of a carried detail as the page shows it — posted back with its key."""
+    import re
+    return re.search(f'name="key" value="{re.escape(key)}"><input type="hidden" name="version" '
+                     'value="([^"]+)"', c.get("/questions").get_data(as_text=True)).group(1)
+
+
 # ---------------------------------------------------------------- the list
 def test_each_kind_appears_with_its_answer_type(filing, monkeypatch):
     filing.set_rows(_green("Share capital"))
@@ -432,7 +439,8 @@ def test_ticking_carried_details_accepts_only_what_was_offered(filing, monkeypat
     assert html.count('id="carried"') == 1                 # where the other pages link to
     assert html.count("Not this year") == 2                # every tick has a way to say no
 
-    r = filing.c.post("/questions/carried", data={"key": ["company.pan", "not.offered"]})
+    r = filing.c.post("/questions/carried", data={"key": ["company.pan", "not.offered"],
+                                                  "version": _version(filing.c, "company.pan")})
     assert r.status_code == 200 and "1 detail confirmed" in r.get_data(as_text=True)
     assert calls == [(["company.pan"], CS)]
     assert "HX-Trigger" not in r.headers           # more to tick: no rebuild yet
@@ -440,7 +448,13 @@ def test_ticking_carried_details_accepts_only_what_was_offered(filing, monkeypat
                and e["label"] == "company.pan" for e in filing.audit())
     assert filing.c.post("/questions/carried",
                          data={"key": "not.offered"}).status_code == 400
-    r = filing.c.post("/questions/carried", data={"key": "auditors.0.name"})
+    # a tick without the version the page showed (or with another) saves nothing
+    for stale in ({}, {"version": "another"}):
+        r = filing.c.post("/questions/carried", data={"key": "auditors.0.name", **stale})
+        assert r.status_code == 409 and len(calls) == 1
+        assert "The details on this page changed — reload it" in r.get_data(as_text=True)
+    r = filing.c.post("/questions/carried", data={
+        "key": "auditors.0.name", "version": _version(filing.c, "auditors.0.name")})
     assert r.headers["HX-Trigger"] == "q-refresh" and len(calls) == 2
     assert 'data-q="carried"' not in filing.c.get("/questions").get_data(as_text=True)
 
@@ -462,8 +476,11 @@ def test_not_this_year_dismisses_only_what_was_offered(filing, monkeypatch):
     monkeypatch.setattr(services, "accept_carried",
                         lambda *a, **k: pytest.fail("a dismissal accepted something"))
 
+    assert filing.c.post("/questions/carried/dismiss",
+                         data={"key": "directors::2"}).status_code == 409 and not calls
     r = filing.c.post("/questions/carried/dismiss",
-                      data={"key": ["directors::2", "not::offered"]})
+                      data={"key": ["directors::2", "not::offered"],
+                            "version": _version(filing.c, "directors::2")})
     assert r.status_code == 200 and "1 detail from last year" in r.get_data(as_text=True)
     assert calls == [(["directors::2"], CS, FY)]
     assert any(e["action"] == "dismiss_carried" and e["confirmed_by"] == CS

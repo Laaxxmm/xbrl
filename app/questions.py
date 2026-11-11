@@ -270,30 +270,42 @@ def missing_questions(db, profile) -> list:
 
 
 # ---- details carried forward from last year's filing -------------------
-def carried_pending(memory, db, last_year_xml, fy) -> list:
+def carried_pending(memory, db, last_year_xml, fy, documents=None) -> list:
     """services.carry_forward_pending, or nothing while it doesn't exist."""
     fn = getattr(services, "carry_forward_pending", None)
-    return list(fn(memory, db, last_year_xml, fy=fy) or []) if fn else []
+    more = {"documents": documents} if documents else {}     # only when something was read
+    return list(fn(memory, db, last_year_xml, fy=fy, **more) or []) if fn else []
 
 
-def carried_questions(memory, db, last_year_xml, fy) -> list:
-    """One question per standing detail read from last year's filing (the
-    filing for the year before `fy` — any other year offers nothing); a whole
-    row (a director, an auditor…) is one detail. Tick = accept it into the
-    profile; "Not this year" = stop offering it."""
-    out, items, order = [], carried_pending(memory, db, last_year_xml, fy), {}
+def carried_questions(memory, db, last_year_xml, fy, documents=None) -> list:
+    """One question per detail that was read: standing details of last
+    year's filing (the filing for the year before `fy` — any other year
+    offers nothing) and what this year's reports say (`documents`), each
+    naming its source. A whole row (a director, an auditor…) is one detail.
+    Tick = accept it into the profile; "Not this year" = stop offering it.
+    individual: it is ticked on its own, never with its group.
+    version: what the answer posts back with the key — the answer is refused
+    when the detail is no longer the one shown (services.offer_version)."""
+    out, items, order = [], carried_pending(memory, db, last_year_xml, fy, documents), {}
     for item in items:                       # keep each group's details together
         order.setdefault(item["group"], len(order))
     for n, item in enumerate(sorted(items, key=lambda i: order[i["group"]])):
+        version = services.offer_version([item])
+        item = {"source": "last year's filing", "flag": None, "individual": False, **item}
+        last = item["source"] == "last year's filing"
         out.append(_q(
             f"carried-{n}", "carried",
-            "From last year's filing — " + str(item["group"]).replace("_", " "),
-            f"Is this still right? {item['label']}: {item['value']}",
-            "Read from last year's filing. Nothing is filed from it until you "
+            ("From last year's filing — " if last and not documents else "Read for you — ")
+            + str(item["group"]).replace("_", " "),
+            f"Is this {'still ' if last else ''}right? {item['label']}: {item['value']}",
+            f"Read from {item['source']}."
+            + (f" Careful: {item['flag']}." if item["flag"] else "")
+            + " Nothing is filed from it until you "
             "tick it here, or type or copy it in on its own page and save.", "tick",
             action="a tick accepts the detail into this filing; \"Not this year\" "
                    "stops offering it",
-            keys=[item["key"]], row=item.get("row")))
+            keys=[item["key"]], row=item.get("row"), individual=item["individual"],
+            version=version))
     return out
 
 
@@ -397,7 +409,8 @@ def reading_questions(findings, acknowledged=()) -> list:
 
 # ---- the list ----------------------------------------------------------
 def open_questions(cin, fy, *, rows, memory, db, xlsx, overrides, last_year_xml,
-                   profile, report_docx=None, generated=None, reading=()) -> list:
+                   profile, report_docx=None, generated=None, reading=(),
+                   documents=None) -> list:
     """Everything the CS still has to answer: blocking first (totals and
     decisions, missing company details, then statement lines by statement in
     workbook order), details carried from last year last.
@@ -417,7 +430,7 @@ def open_questions(cin, fy, *, rows, memory, db, xlsx, overrides, last_year_xml,
         out += decision_questions(generated, {q["element"] for q in out})
     return (out + missing_questions(db, profile) + list(reading)
             + mapping_questions(rows, db)
-            + carried_questions(memory, db, last_year_xml, fy))
+            + carried_questions(memory, db, last_year_xml, fy, documents))
 
 
 def summary(questions) -> dict:

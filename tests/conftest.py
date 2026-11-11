@@ -14,6 +14,9 @@ sys.path.insert(0, REPO_ROOT)
 # XBRL_LIVE_TESTS=1 to opt in to the live classifier evaluation.
 if not os.environ.get("XBRL_LIVE_TESTS"):
     os.environ["ANTHROPIC_API_KEY"] = ""
+# .env may also set the optional shared password: the wizard tests drive the
+# local single-user tool, with no login step
+os.environ["XBRL_ACCESS_PASSWORD"] = ""
 
 DB_PATH = os.path.join(REPO_ROOT, "data", "taxonomy.db")
 TAXONOMY_DIR = os.path.join(REPO_ROOT, "taxonomy")

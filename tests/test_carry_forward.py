@@ -250,7 +250,10 @@ def client(tmp_path, db, profile):
 def test_pending_lists_standing_values_and_whole_rows(client, db, profile):
     mem, xml = client
     pending = services.carry_forward_pending(mem, db, xml, fy=FY)
-    assert all(set(i) == {"key", "group", "label", "value", "row"} for i in pending)
+    assert all(set(i) == {"key", "group", "label", "value", "row",
+                          "source", "flag", "individual", "version"} for i in pending)
+    assert {(i["source"], i["flag"], i["individual"]) for i in pending} == \
+        {("last year's filing", None, False)}
     by_key = {i["key"]: i for i in pending}
     assert by_key["company::registered_office"]["value"] == profile["registered_office"]
     assert by_key["company::listed"]["value"] == "Yes"
@@ -419,6 +422,19 @@ def _listed(c, url, section):
             _tree(c, url).xpath(f"//div[@id='{section}']//button/@data-row")]
 
 
+def _use_all(c, page):
+    """Press the page's one button as a browser does: post to the address the
+    page drew it with (it carries the version of the offer shown)."""
+    return c.post(_tree(c, f"/{page}").xpath("//button/@formaction")[0])
+
+
+def _ticks(c):
+    """{key: the version of the detail the Questions page shows} — what a
+    tick or "Not this year" posts back with the key."""
+    return {f.xpath("./input[@name='key']/@value")[0]: f.xpath("./input[@name='version']/@value")[0]
+            for f in _tree(c, "/questions").xpath("//div[@data-q='carried']/form[1]")}
+
+
 def _saved_profile(app):
     path = os.path.join(app.config["CLIENTS_ROOT"], CIN, "profile.json")
     return json.load(open(path)) if os.path.exists(path) else None
@@ -460,7 +476,7 @@ def test_company_screen_quotes_last_year_and_fills_nothing_in(tmp_path, db, prof
     # and the top of the page says how many details await a tick, and where
     here = _pending_on(app, db, "company")
     assert f"Last year's filing has {len(here)} details for this page you haven't confirmed" in html
-    assert f"Use last year's for all {len(here)}" in html
+    assert f"Use what was read for all {len(here)}" in html
     assert 'href="/questions#carried"' in html
     assert _saved_profile(app) is None                    # shown is not saved
 
@@ -485,7 +501,7 @@ def test_one_click_uses_last_year_for_the_whole_page(tmp_path, db, profile):
     _upload_last_year(app, _filing(tmp_path, db, profile))
     here, other = _pending_on(app, db, "company"), _pending_on(app, db, "disclosures")
     assert here and other
-    r = c.post("/use-last-year?page=company")
+    r = _use_all(c, "company")
     assert r.status_code == 302 and r.headers["Location"].endswith(f"/company?filled={len(here)}")
     saved = _saved_profile(app)
     assert saved["pan"] == profile["pan"]
@@ -647,9 +663,12 @@ def test_ticks_and_not_this_year_on_the_questions_page(tmp_path, db, profile):
     assert 'id="carried"' in html and html.count("Not this year") == len(_pending(app, db))
     assert "tick it here, or type or copy it in on its own page and save" in html
 
-    assert c.post("/questions/carried", data={"key": ["company::pan", "directors::1"]}
-                  ).status_code == 200
-    assert c.post("/questions/carried/dismiss", data={"key": "directors::2"}).status_code == 200
+    v = _ticks(c)
+    assert c.post("/questions/carried", data={
+        "key": ["company::pan", "directors::1"],
+        "version": [v["company::pan"], v["directors::1"]]}).status_code == 200
+    assert c.post("/questions/carried/dismiss", data={
+        "key": "directors::2", "version": v["directors::2"]}).status_code == 200
     saved = _saved_profile(app)
     assert saved["pan"] == profile["pan"]
     assert [x["din"] for x in saved["directors"]] == [profile["directors"][0]["din"]]

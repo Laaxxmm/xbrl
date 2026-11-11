@@ -100,14 +100,15 @@
   {% elif q.kind == 'carried' %}
   <form hx-post="{{ url_for('questions.answer_carried') }}" hx-trigger="change"
         hx-target="#q-{{ q.id }}" hx-swap="outerHTML" style="margin:0">
-    {% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}
+    {# version: the detail as shown here — a tick for anything else saves nothing #}
+    {% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}<input type="hidden" name="version" value="{{ q.version }}">
     <label style="font-weight:400;display:flex;gap:8px;align-items:center">
       <input type="checkbox" name="ok" value="1" style="width:auto"> Yes, still correct</label>
   </form>
   {# the way to say no: stops the offer, saves nothing #}
   <form hx-post="{{ url_for('questions.dismiss_carried') }}" hx-target="#q-{{ q.id }}"
         hx-swap="outerHTML" hx-disabled-elt="find button" style="margin:6px 0 0">
-    {% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}
+    {% for k in q['keys'] %}<input type="hidden" name="key" value="{{ k }}">{% endfor %}<input type="hidden" name="version" value="{{ q.version }}">
     <button class="btn ghost small" type="submit">Not this year<span class="sr-only"> — {{ q.row or q.question }}</span></button>
   </form>
   {% endif %}

@@ -14,7 +14,7 @@ from flask import (Blueprint, current_app, render_template, request, session,
 from werkzeug.utils import secure_filename
 
 from app import db as appdb
-from app import reading, services, skeleton
+from app import reading, report_reading, services, skeleton
 from engine.rounding import rounding_level
 from matcher.memory import ClientMemory
 
@@ -28,7 +28,10 @@ def _client_context():
     return {"cin": session.get("cin"), "fy": session.get("fy"),
             "name": session.get("name"), "cs_name": session.get("cs_name"),
             "max_step": _max_step(), "layout_state": _layout_state,
-            "layout_enabled": _layout_enabled}
+            "layout_enabled": _layout_enabled, "report_state": _report_state}
+
+
+bp.add_app_template_global(services.offer_version, "offer_version")   # for the banner macro
 
 
 def _max_step() -> int:
@@ -169,6 +172,100 @@ def _note_lines(cin, fy) -> dict:
                               _sheet_config(cin, fy))
 
 
+# ---- this year's reports (app/report_reading.py) ------------------------
+# The directors' report, the auditor's report and the sign-off under the
+# balance sheet, read once per set of documents off the request thread: by
+# pattern always, with one AI call (identifiers masked) saying which is whose
+# when a key is set. What it finds is only ever OFFERED (services.last_year_offer).
+def _reports_ai() -> bool:
+    return bool(os.environ.get("ANTHROPIC_API_KEY")
+                or current_app.config.get("REPORT_DECIDE_FN"))
+
+
+def _report_paths(cin, fy) -> dict:
+    return {**_report_docx(cin, fy), "financials": _financials_path(cin, fy)}
+
+
+def _fy_end(cin, fy):
+    return services.reporting_period_from_fy(
+        fy, services.load_profile(_memory(cin)).get("financial_year_end")).cy_end
+
+
+def _bs_sheet(cin, fy):
+    """The sheet the CS files the balance sheet from, once chosen."""
+    return ((_sheet_config(cin, fy) or {}).get("BS") or {}).get("sheet")
+
+
+def _report_key(cin, fy):
+    return report_reading.key_for(_report_paths(cin, fy), _fy_end(cin, fy), _reports_ai())
+
+
+def _start_reports(cin, fy, by_hand=False) -> bool:
+    """Begin reading this filing's reports (tests run it in the request)."""
+    cfg, paths, chosen = current_app.config, _report_paths(cin, fy), _bs_sheet(cin, fy)
+
+    def sheet():                           # runs inside the pass: no app context
+        if chosen or not paths.get("financials"):
+            return chosen
+        from extraction.excel import extract_statements
+        try:
+            return extract_statements(paths["financials"], None).meta["sections"].get("BS")
+        except Exception:
+            return None
+    run = cfg.get("REPORT_RUN") or ((lambda job: job()) if cfg.get("TESTING") else None)
+    try:
+        fy_end = _fy_end(cin, fy)
+        return report_reading.start(
+            _filing_dir(cin, fy), paths, report_reading.spec_for(current_app.taxonomy, fy_end),
+            fy_end, sheet_fn=sheet, run=run, decide_fn=cfg.get("REPORT_DECIDE_FN"),
+            ai=_reports_ai(), by_hand=by_hand)
+    except Exception:                      # an extra: never fail an upload over it
+        current_app.logger.exception("report reading could not start for %s %s", cin, fy)
+        return False
+
+
+def _documents(cin, fy):
+    """What this year's reports offer (report_reading.offer), or None."""
+    try:
+        return report_reading.offer(_filing_dir(cin, fy), _report_key(cin, fy),
+                                    _bs_sheet(cin, fy))
+    except Exception:
+        current_app.logger.exception("report reading unusable for %s %s", cin, fy)
+        return None
+
+
+def _report_state() -> dict:
+    """For the one-line status on Upload: the reading's state for the
+    documents on file, and whether the AI is part of it."""
+    cin, fy = session.get("cin"), session.get("fy")
+    none = {"state": "none", "restarts": 0, "retry_in": 0}
+    try:
+        st = report_reading.status(_filing_dir(cin, fy), _report_key(cin, fy)) \
+            if cin and fy else none
+    except Exception:
+        st = none
+    return {**st, "ai": _reports_ai(), "spent": st["restarts"] >= report_reading.RESTART_MAX,
+            "any": bool(cin and fy and any(_report_paths(cin, fy).values()))}
+
+
+@bp.route("/reports/status", methods=["GET"])
+def report_status():
+    if not _require_filing()[0]:
+        abort(403)
+    return render_template("partials/report_status.html")
+
+
+@bp.route("/reports/restart", methods=["POST"])
+def report_restart():
+    """Read the reports again after a failed or interrupted pass (limited
+    like the layout's: each try with the AI on is a model call)."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    _start_reports(cin, fy, by_hand=True)
+    return render_template("partials/report_status.html")
+
+
 @bp.route("/layout/status", methods=["GET"])
 def layout_status():
     """The status line, polled while the pass runs."""
@@ -281,14 +378,16 @@ def company():
                 return redirect(url_for("wizard.company") + "#" + request.form["add"])
             return redirect(url_for("wizard.upload"))
         profile = services.load_profile(mem)
-        carried = services.last_year_offer(mem, db, last, fy, profile)
+        carried = services.last_year_offer(mem, db, last, fy, profile,
+                                           documents=_documents(cin, fy))
         fields, sections = services.company_fields(
             db, profile, client_name, posted=request.form, carried=carried)
         return render_template("step1_company.html", step=1, fields=fields,
                                sections=sections, errors=errors, carried=carried,
                                carried_groups=_carried_groups("company"))
     profile = services.load_profile(mem)
-    carried = services.last_year_offer(mem, db, last, fy, profile)
+    carried = services.last_year_offer(mem, db, last, fy, profile,
+                                           documents=_documents(cin, fy))
     fields, sections = services.company_fields(db, profile, client_name,
                                                carried=carried)
     return render_template("step1_company.html", step=1, fields=fields,
@@ -309,9 +408,14 @@ def _carried_groups(page: str) -> list:
 
 @bp.route("/use-last-year", methods=["POST"])
 def use_last_year():
-    """One explicit click: save every standing detail last year's filing
-    offers for this page (the CS then checks and corrects them there). Dates,
-    amounts and answers about the year are never among them."""
+    """One explicit click: save everything that was read for this page —
+    last year's standing details and what this year's reports say (the CS
+    then checks and corrects them there). Never among them: last year's
+    dates, amounts and answers about the year; an auditor's remark the AI
+    chose; a person this year's reports do not name, or name without a DIN
+    or other identifier. The button's address
+    carries the version of what the page listed (`offer`); without it, or
+    with another, nothing is saved."""
     cin, fy = _require_filing()
     if not cin:
         abort(403)
@@ -321,9 +425,16 @@ def use_last_year():
     mem, db = _memory(cin), current_app.taxonomy
     last = _last_year_xml(cin, fy)
     groups = set(_carried_groups(page))
-    keys = [i["key"] for i in services.carry_forward_pending(mem, db, last, fy=fy)
-            if i["group"] in groups]
-    n = services.accept_carried(mem, db, last, keys, confirmed_by=_cs(), fy=fy) if keys else 0
+    docs = _documents(cin, fy)
+    bulk = [i for i in services.carry_forward_pending(mem, db, last, fy=fy, documents=docs)
+            if i["group"] in groups and not i["individual"]]
+    # the button was drawn for exactly the details the page listed: when they
+    # are no longer those (the reports finished reading, a file was replaced)
+    # nothing is saved and the page shows what there is now
+    if bulk and request.args.get("offer") != services.offer_version(bulk):
+        return redirect(url_for(f"wizard.{page}", stale=1))
+    n = sum(services.accept_carried(mem, db, last, [i["key"]], confirmed_by=_cs(), fy=fy,
+                                    documents=docs) for i in bulk)
     if n:
         con = _con()
         appdb.log_audit(con, cin, fy, "accept_carried", label=f"{page}: {n} details",
@@ -403,6 +514,12 @@ def upload():
                     if os.path.exists(p):
                         os.remove(p)
                 _start_layout(cin, fy)       # background; nothing waits for it
+        if set(saved) & set(report_reading.SLOTS):
+            # a replaced document: what was read from the old one is gone
+            old = os.path.join(_filing_dir(cin, fy), report_reading.FILE)
+            if os.path.exists(old):
+                os.remove(old)
+            _start_reports(cin, fy)          # background; nothing waits for it
         if errors:
             return render_template("step2_upload.html", step=2, errors=errors,
                                    uploaded=_uploaded(cin, fy))
@@ -915,7 +1032,8 @@ def disclosures():
             con.close()
             return redirect(url_for("wizard.disclosures", saved=1))
         profile = services.load_profile(mem)
-        carried = services.last_year_offer(mem, db, last, fy, profile)
+        carried = services.last_year_offer(mem, db, last, fy, profile,
+                                           documents=_documents(cin, fy))
         page = services.disclosure_page(db, profile, posted=request.form, carried=carried)
         return render_template("step_disclosures.html", step=4, page=page, errors=errors,
                                carried=carried,
@@ -924,7 +1042,8 @@ def disclosures():
     prefill = (services.workbook_prefill(xlsx, _sheet_config(cin, fy), last)
                if xlsx else {})
     profile = services.load_profile(mem)
-    carried = services.last_year_offer(mem, db, last, fy, profile)
+    carried = services.last_year_offer(mem, db, last, fy, profile,
+                                           documents=_documents(cin, fy))
     page = services.disclosure_page(db, profile, prefill=prefill, carried=carried)
     return render_template("step_disclosures.html", step=4, page=page, carried=carried,
                            carried_groups=_carried_groups("disclosures"),
