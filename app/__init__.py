@@ -58,6 +58,8 @@ def create_app(config=None):
         password = app.config.get("ACCESS_PASSWORD")
         if not password:
             return None
+        if request.routing_exception is not None:
+            return None          # an untrusted host or unknown path: Flask answers 400/404
         if request.endpoint in ("wizard.login", "static"):
             return None
         if session.get("authed") is True:
