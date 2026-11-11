@@ -49,7 +49,7 @@
     <div class="body">{{ e }}</div>
   </div>
   {% endfor %}
-  {{ last_year_banner(carried) }}
+  {{ last_year_banner(carried, 'disclosures', carried_groups, request.args.get('filled')) }}
   <p class="hint" style="margin:0">The buttons at the bottom save every section on
   this page at once. You can leave and come back — your saved answers are kept.</p>
 </div>

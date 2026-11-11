@@ -458,10 +458,50 @@ def test_company_screen_quotes_last_year_and_fills_nothing_in(tmp_path, db, prof
                for r in _listed(c, "/company", "directors"))
     assert len(_listed(c, "/company", "auditors")) == 2
     # and the top of the page says how many details await a tick, and where
-    n = len(_pending(app, db))
-    assert f"Last year's filing has {n} details you haven't confirmed" in html
+    here = _pending_on(app, db, "company")
+    assert f"Last year's filing has {len(here)} details for this page you haven't confirmed" in html
+    assert f"Use last year's for all {len(here)}" in html
     assert 'href="/questions#carried"' in html
     assert _saved_profile(app) is None                    # shown is not saved
+
+
+def _pending_on(app, db, page):
+    from app.routes import _carried_groups
+    mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=db)
+    xml = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY, "uploads",
+                       "last_year_xml_ly.xml")
+    with app.test_request_context():
+        groups = set(_carried_groups(page))
+    return {i["key"] for i in services.carry_forward_pending(mem, db, xml, fy=FY)
+            if i["group"] in groups}
+
+
+def test_one_click_uses_last_year_for_the_whole_page(tmp_path, db, profile):
+    """Owner's request (11 Nov): one 'Use last year's' for the page instead
+    of a button per box. It is an explicit action: it saves this page's
+    standing details only — never a date or amount, never the other page's —
+    and a box that already says what last year said is not quoted again."""
+    app, c = _wizard(tmp_path)
+    _upload_last_year(app, _filing(tmp_path, db, profile))
+    here, other = _pending_on(app, db, "company"), _pending_on(app, db, "disclosures")
+    assert here and other
+    r = c.post("/use-last-year?page=company")
+    assert r.status_code == 302 and r.headers["Location"].endswith(f"/company?filled={len(here)}")
+    saved = _saved_profile(app)
+    assert saved["pan"] == profile["pan"]
+    assert [d["din"] for d in saved["directors"]] == [d["din"] for d in profile["directors"]]
+    assert all("date_signing_fs" not in d for d in saved["directors"])      # this year's: never
+    assert "number_of_employees" not in saved
+    assert not _pending_on(app, db, "company")
+    assert _pending_on(app, db, "disclosures") == other                     # the other page untouched
+    html = _page(c, f"/company?filled={len(here)}")
+    assert f"{len(here)} details filled in from last year's filing and saved" in html
+    quoted = _quoted(c, "/company")
+    assert "pan" not in quoted                       # same as last year: not repeated
+    assert quoted["number_of_employees"] == ("Last year: 1000", None)       # still only quoted
+    # nothing to do a second time, and an unknown page is refused
+    assert c.post("/use-last-year?page=company").headers["Location"].endswith("filled=0")
+    assert c.post("/use-last-year?page=elsewhere").status_code == 400
 
 
 def test_saving_the_company_page_saves_only_what_the_cs_put_in(tmp_path, db, profile):

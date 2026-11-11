@@ -43,7 +43,7 @@
   </div>
   {% endfor %}
 
-  {{ last_year_banner(carried) }}
+  {{ last_year_banner(carried, 'company', carried_groups, request.args.get('filled')) }}
 
   <div class="fld-grid">
     {% for f in fields %}{{ field_input(f, f.field, 'f-' ~ f.field) }}{% endfor %}

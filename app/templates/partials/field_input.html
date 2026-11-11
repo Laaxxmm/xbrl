@@ -32,13 +32,16 @@
     {% if f.patterns %}<div class="hint" id="{{ id }}-hint">Format: {{ f.patterns | map('replace', '[A-Z]', 'A') | map('replace', '[0-9]', '9') | join(' or ') }}</div>{% endif %}
   {% endif %}
   {% if f.kind == 'date' %}<div class="hint">Use the date picker, or type YYYY-MM-DD.</div>{% endif %}
-  {% if f.last_year %}
-    {# last year's filing is never filled in: quoted, and copied only on the CS's click #}
+  {# last year's filing is never filled in: quoted, and copied only on the CS's
+     click — and not repeated beside a box that already says the same thing #}
+  {% set same = f.last_year_raw is defined
+                and (f.value ~ '') | trim | lower == (f.last_year_raw ~ '') | trim | lower %}
+  {% if f.last_year and not same %}
     <div class="hint">{{ f.last_year | striptags | truncate(200) }}
     {% if f.last_year_raw is defined %}
-      <button type="button" class="btn secondary" data-last-year="{{ f.last_year_raw }}"
+      <button type="button" class="btn secondary small" data-last-year="{{ f.last_year_raw }}"
               onclick="var e = document.getElementById('{{ id }}'); e.value = this.dataset.lastYear; e.focus()">
-        Use last year's</button>
+        Use<span class="sr-only"> last year's {{ f.label }}</span></button>
     {% endif %}</div>
   {% endif %}
 </div>
@@ -46,16 +49,32 @@
 
 {# What a page says about last year's filing at its top: how many details
    are still unconfirmed and where to tick them, or why nothing was taken. #}
-{% macro last_year_banner(carried) %}
-  {% if carried and carried['items'] %}
-  {% set n = carried['items'] | length %}
+{% macro last_year_banner(carried, page, groups, filled=None) %}
+  {% if filled %}
   <div class="readback" role="status">
-    <p><strong>Last year's filing has {{ n }} detail{{ 's' if n != 1 }} you haven't
-    confirmed</strong> (year ending {{ carried.year }}) —
-    <a href="{{ url_for('questions.page') }}#carried">tick them on one page</a>.
-    Nothing below is filled in from it: what it said is shown beside each empty box,
-    and is saved only if you copy or type it in and save.</p>
+    <p><strong>{{ filled }} detail{{ 's' if filled != '1' }} filled in from last year's
+    filing and saved.</strong> Check each one below — correct what changed, and remove a
+    director, auditor or other entry that no longer applies.</p>
   </div>
+  {% endif %}
+  {% if carried and carried['items'] %}
+  {% set here = carried['items'] | selectattr('group', 'in', groups) | list %}
+  {% if here %}
+  <div class="readback" role="status">
+    <p><strong>Last year's filing has {{ here | length }} detail{{ 's' if here | length != 1 }}
+    for this page you haven't confirmed</strong> (year ending {{ carried.year }}).</p>
+    {# the banner sits inside the page's own form: this button posts elsewhere
+       (formaction) and skips the page's required-field checks #}
+    <p class="actions" style="margin:8px 0">
+      <button class="btn" type="submit" formmethod="post" formnovalidate
+              formaction="{{ url_for('wizard.use_last_year', page=page) }}">Use last year's for all {{ here | length }}</button>
+      <a class="btn secondary" href="{{ url_for('questions.page') }}#carried">Pick one by one</a>
+    </p>
+    <p class="hint" style="margin:0">One click fills and saves them all; you then check and
+    correct them here. Dates, amounts and answers about this year are never filled in —
+    last year's is shown beside each of those boxes instead.</p>
+  </div>
+  {% endif %}
   {% endif %}
   {% if carried and carried.note %}<p class="hint">{{ carried.note }}</p>{% endif %}
 {% endmacro %}

@@ -285,13 +285,51 @@ def company():
         fields, sections = services.company_fields(
             db, profile, client_name, posted=request.form, carried=carried)
         return render_template("step1_company.html", step=1, fields=fields,
-                               sections=sections, errors=errors, carried=carried)
+                               sections=sections, errors=errors, carried=carried,
+                               carried_groups=_carried_groups("company"))
     profile = services.load_profile(mem)
     carried = services.last_year_offer(mem, db, last, fy, profile)
     fields, sections = services.company_fields(db, profile, client_name,
                                                carried=carried)
     return render_template("step1_company.html", step=1, fields=fields,
-                           sections=sections, carried=carried)
+                           sections=sections, carried=carried,
+                           carried_groups=_carried_groups("company"))
+
+
+def _carried_groups(page: str) -> list:
+    """Which carried-forward groups a page shows: the Company page its own
+    fields and row sections, the Disclosures page everything else."""
+    cfg = services._fields_cfg()
+    company = ["company"] + [e["source"] for e in cfg.get("company_entities", [])]
+    if page == "company":
+        return company
+    return ["disclosures", "notes", "caro"] + [e["source"] for e in
+                                               cfg.get("disclosure_entities", [])]
+
+
+@bp.route("/use-last-year", methods=["POST"])
+def use_last_year():
+    """One explicit click: save every standing detail last year's filing
+    offers for this page (the CS then checks and corrects them there). Dates,
+    amounts and answers about the year are never among them."""
+    cin, fy = _require_filing()
+    if not cin:
+        abort(403)
+    page = request.args.get("page")       # the page's own form fields are ignored
+    if page not in ("company", "disclosures"):
+        abort(400)
+    mem, db = _memory(cin), current_app.taxonomy
+    last = _last_year_xml(cin, fy)
+    groups = set(_carried_groups(page))
+    keys = [i["key"] for i in services.carry_forward_pending(mem, db, last, fy=fy)
+            if i["group"] in groups]
+    n = services.accept_carried(mem, db, last, keys, confirmed_by=_cs(), fy=fy) if keys else 0
+    if n:
+        con = _con()
+        appdb.log_audit(con, cin, fy, "accept_carried", label=f"{page}: {n} details",
+                        source="manual", confirmed_by=_cs())
+        con.close()
+    return redirect(url_for(f"wizard.{page}", filled=n))
 
 
 # ---- Step 2: upload ----------------------------------------------------
@@ -880,7 +918,8 @@ def disclosures():
         carried = services.last_year_offer(mem, db, last, fy, profile)
         page = services.disclosure_page(db, profile, posted=request.form, carried=carried)
         return render_template("step_disclosures.html", step=4, page=page, errors=errors,
-                               carried=carried)
+                               carried=carried,
+                               carried_groups=_carried_groups("disclosures"))
     xlsx = _financials_path(cin, fy)
     prefill = (services.workbook_prefill(xlsx, _sheet_config(cin, fy), last)
                if xlsx else {})
@@ -888,6 +927,7 @@ def disclosures():
     carried = services.last_year_offer(mem, db, last, fy, profile)
     page = services.disclosure_page(db, profile, prefill=prefill, carried=carried)
     return render_template("step_disclosures.html", step=4, page=page, carried=carried,
+                           carried_groups=_carried_groups("disclosures"),
                            saved=request.args.get("saved"))
 
 
