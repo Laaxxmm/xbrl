@@ -526,3 +526,20 @@ def test_answers_need_a_filing_in_the_session(tmp_path):
                  "/questions/decision", "/questions/carried",
                  "/questions/carried/dismiss", "/questions/undo"):
         assert c.post(path, data={}).status_code == 403
+
+
+def test_the_dropdown_offers_only_elements_that_can_sit_on_the_row(db):
+    """Seen 11 Nov: a cash-flow working-capital line offered a gratuity-plan
+    movement, a share-capital movement and a revaluation as choices — none
+    can be confirmed on a cash-flow row (element_fits_row refuses them)."""
+    from app.questions import _mapping_question
+    from app.services import element_fits_row
+    fits = "AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities"
+    misfit = "IncreaseDecreaseInShareCapital"
+    assert element_fits_row(db, fits, "CFS") is None and element_fits_row(db, misfit, "CFS")
+    row = {"rid": "st-CFS-1", "label": "(Decrease)/Increase in current liabilities",
+           "section": "CFS", "proposed_element": fits, "confidence": "amber",
+           "candidates": [{"element": fits, "label": "x"}, {"element": misfit, "label": "y"}],
+           "sources": {}, "cy_value": "100", "py_value": None}
+    offered = [o["element"] for o in _mapping_question(row, db)["answer"]["options"] if o["element"]]
+    assert offered == [fits]

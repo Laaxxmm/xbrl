@@ -930,7 +930,11 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
         # the dropdown so the CS can re-pick this year if the accounts changed
         if from_memory and not cands and has_label:
             cands = matcher.retriever.retrieve(li.label, limit=8)
-        cands = [{"element": c.element, "label": c.standard_label} for c in cands]
+        # only what can be confirmed on this row: a search hit that is not
+        # this statement's (a gratuity-plan movement on a cash-flow line)
+        # would only be refused when the CS picked it
+        cands = [{"element": c.element, "label": c.standard_label} for c in cands
+                 if element_fits_row(db, c.element, li.section, li.side) is None]
         # every element a source named is offered, whichever one is proposed
         ai_el = src.get("ai")
         if ai_el and element_fits_row(db, ai_el, li.section, li.side):

@@ -107,7 +107,8 @@ def _in_words(text, labels: dict) -> str:
 def _mapping_question(r, db) -> dict:
     src = r.get("sources") or {}
     proposal = r.get("proposed_element")
-    cands = list(r.get("candidates") or [])
+    cands = [c for c in r.get("candidates") or []          # rows saved before the filter
+             if services.element_fits_row(db, c["element"], r["section"], r.get("side")) is None]
     if proposal and proposal not in {c["element"] for c in cands}:
         cands.insert(0, {"element": proposal, "label": services._std_label(db, proposal)})
     labels = {c["element"]: c.get("label") or c["element"] for c in cands}
