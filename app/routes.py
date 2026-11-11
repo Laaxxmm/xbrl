@@ -26,12 +26,37 @@ def _client_context():
     """Expose the active client/FY + furthest reachable step to templates
     (app header context + gated step navigation)."""
     return {"cin": session.get("cin"), "fy": session.get("fy"),
+            "nature": session.get("cin") and _nature(),
+            "filing_token": _filing_token(),
             "name": session.get("name"), "cs_name": session.get("cs_name"),
             "max_step": _max_step(), "layout_state": _layout_state,
             "layout_enabled": _layout_enabled, "report_state": _report_state}
 
 
 bp.add_app_template_global(services.offer_version, "offer_version")   # for the banner macro
+
+
+def _filing_token():
+    """'cin|fy|nature' of the open filing (None when none is open): every
+    page carries it and posts it back (X-Filing header / filing field)."""
+    cin, fy = session.get("cin"), session.get("fy")
+    return f"{cin}|{fy}|{_nature()}" if cin and fy else None
+
+
+@bp.before_app_request
+def _same_filing():
+    """Standalone and consolidated are worked side by side, but the session
+    holds one open filing: a post from a tab drawn for another filing must
+    not land in this one's memory, folder or audit. Start switches filing;
+    a post without the token (no JS) is let through as before."""
+    if request.method != "POST" or request.endpoint in ("wizard.start", "wizard.login"):
+        return None
+    sent = request.headers.get("X-Filing") or request.form.get("filing")
+    mine = _filing_token()
+    if sent and mine and sent != mine:
+        return ("This page is for another filing — reload it.", 409,
+                {"Content-Type": "text/plain; charset=utf-8"})
+    return None
 
 
 def _max_step() -> int:
@@ -71,15 +96,39 @@ def _con():
     return appdb.connect(current_app.config["APP_DB"])
 
 
+# A filing is (CIN, fy, nature): the session's cin / fy / nature. Every
+# route reaches the open filing's folder, memory and audit rows through the
+# three helpers below, and they all read the nature from the session — so
+# no page can read one nature's files and write the other's.
+def _nature():
+    """The open filing's nature of report (sessions from before filings had
+    one are standalone)."""
+    nature = session.get("nature", appdb.STANDALONE)
+    if nature not in appdb.NATURES:
+        abort(400)
+    return nature
+
+
 def _memory(cin):
+    """The company's memory for THIS filing's statements (its profile is
+    shared by both natures; its confirmations are not)."""
     return ClientMemory(cin, clients_root=current_app.config["CLIENTS_ROOT"],
-                        db=current_app.taxonomy)
+                        db=current_app.taxonomy, nature=_nature())
 
 
 def _filing_dir(cin, fy):
-    d = os.path.join(current_app.config["CLIENTS_ROOT"], cin, "filings", fy)
+    d = appdb.filing_dir(current_app.config["CLIENTS_ROOT"], cin, fy, _nature())
     os.makedirs(os.path.join(d, "uploads"), exist_ok=True)
     return d
+
+
+def _audit(con, cin, fy, action, **kw):
+    appdb.log_audit(con, cin, fy, action, nature=_nature(), **kw)
+
+
+def _file_tag() -> str:
+    """A downloaded file's name tells the two filings of a year apart."""
+    return "" if _nature() == appdb.STANDALONE else "-" + _nature()
 
 
 def _xls_conversion_note(cin, fy):
@@ -329,7 +378,11 @@ def start():
     if fy == "custom":                     # "Add another year…" free entry
         fy = (request.form.get("fy_custom") or "").strip()
     taxonomy = request.form.get("taxonomy", "C&I")
+    nature = request.form.get("nature") or appdb.STANDALONE
     errors = []
+    if nature not in appdb.NATURES:
+        errors.append("Choose whether these are the standalone or the consolidated "
+                      "financial statements.")
     if not re.fullmatch(r"[A-Z0-9]{21}", cin):
         errors.append("CIN must be exactly 21 letters/digits (e.g. U51909KA2021PTC153732).")
     if not name:
@@ -348,9 +401,9 @@ def start():
                                form=request.form)
     con = _con()
     appdb.upsert_client(con, cin, name, taxonomy)
-    appdb.start_filing(con, cin, fy)
+    appdb.start_filing(con, cin, fy, nature)
     con.close()
-    session.update(cin=cin, fy=fy, name=name, cs_name=cs_name)
+    session.update(cin=cin, fy=fy, nature=nature, name=name, cs_name=cs_name)
     return redirect(url_for("wizard.company"))
 
 
@@ -371,8 +424,8 @@ def company():
         errors = services.save_company(mem, request.form, db, client_name)
         if not errors:
             con = _con()
-            appdb.log_audit(con, cin, fy, "company_details",
-                            confirmed_by=_cs())
+            _audit(con, cin, fy, "company_details",
+                   confirmed_by=_cs())
             con.close()
             if request.form.get("add"):           # "save and add another <row>"
                 return redirect(url_for("wizard.company") + "#" + request.form["add"])
@@ -381,7 +434,8 @@ def company():
         carried = services.last_year_offer(mem, db, last, fy, profile,
                                            documents=_documents(cin, fy))
         fields, sections = services.company_fields(
-            db, profile, client_name, posted=request.form, carried=carried)
+            db, profile, client_name, posted=request.form, carried=carried,
+            filing=_filing_values())
         return render_template("step1_company.html", step=1, fields=fields,
                                sections=sections, errors=errors, carried=carried,
                                carried_groups=_carried_groups("company"))
@@ -389,10 +443,15 @@ def company():
     carried = services.last_year_offer(mem, db, last, fy, profile,
                                            documents=_documents(cin, fy))
     fields, sections = services.company_fields(db, profile, client_name,
-                                               carried=carried)
+                                               carried=carried, filing=_filing_values())
     return render_template("step1_company.html", step=1, fields=fields,
                            sections=sections, carried=carried,
                            carried_groups=_carried_groups("company"))
+
+
+def _filing_values() -> dict:
+    """What the Company page shows fixed from the open filing."""
+    return {services.NATURE_FIELD: services.nature_option(current_app.taxonomy, _nature())}
 
 
 def _carried_groups(page: str) -> list:
@@ -437,8 +496,8 @@ def use_last_year():
                                     documents=docs) for i in bulk)
     if n:
         con = _con()
-        appdb.log_audit(con, cin, fy, "accept_carried", label=f"{page}: {n} details",
-                        source="manual", confirmed_by=_cs())
+        _audit(con, cin, fy, "accept_carried", label=f"{page}: {n} details",
+               source="manual", confirmed_by=_cs())
         con.close()
     return redirect(url_for(f"wizard.{page}", filled=n))
 
@@ -477,7 +536,17 @@ def upload():
                 continue
             fname = secure_filename(os.path.basename(f.filename)) or f"file{ext}"
             path = os.path.join(updir, f"{field}_{fname}")
-            f.save(path)
+            if field == "last_year_xml":     # checked before it replaces the one on file
+                part = path + ".part"
+                f.save(part)
+                refused = services.nature_mismatch(part, _nature(), "That last-year XML")
+                if refused:              # the other statements' filing: never kept
+                    os.remove(part)
+                    errors.append(refused)
+                    continue
+                os.replace(part, path)
+            else:
+                f.save(path)
             if ext == ".xls":                    # legacy format: normalise once
                 from extraction.xls_convert import convert_xls_to_xlsx
                 xlsx_path = path[:-4] + ".xlsx"
@@ -539,7 +608,8 @@ def _uploaded(cin, fy):
     return {"financials": bool(_financials_path(cin, fy)),
             "directors_report": "directors_report" in reps,
             "auditors_report": "auditors_report" in reps,
-            "last_year_xml": bool(_last_year_xml(cin, fy))}
+            "last_year_xml": bool(_last_year_xml(cin, fy)),
+            "last_year_refused": _last_year_refusal(cin, fy)}
 
 
 def _financials_path(cin, fy):
@@ -554,12 +624,27 @@ def _financials_path(cin, fy):
     return None
 
 
-def _last_year_xml(cin, fy):
+def _last_year_upload(cin, fy):
     updir = os.path.join(_filing_dir(cin, fy), "uploads")
     for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
         if f.startswith("last_year_xml_") and f.lower().endswith(".xml"):
             return os.path.join(updir, f)
     return None
+
+
+def _last_year_refusal(cin, fy):
+    """Why the last-year XML on file is not used (it is the company's filing
+    of the other nature), or None."""
+    path = _last_year_upload(cin, fy)
+    return path and services.nature_mismatch(path, _nature(), "The last-year XML on file")
+
+
+def _last_year_xml(cin, fy):
+    """Last year's filing for THIS filing — the one way every page reaches
+    it (proposals, carry-forward, skeleton, prior-year checks): None when
+    there is none or it is the filing of the other nature."""
+    path = _last_year_upload(cin, fy)
+    return None if not path or _last_year_refusal(cin, fy) else path
 
 
 def _report_docx(cin, fy):
@@ -867,7 +952,7 @@ def process():
         # model) is stored beside the tie-out and asked on Questions
         reading.findings(_filing_dir(cin, fy), xlsx, overrides)
         con = _con()
-        appdb.set_filing_status(con, cin, fy, "processed")
+        appdb.set_filing_status(con, cin, fy, "processed", _nature())
         con.close()
         return redirect(url_for("wizard.review"))
     return render_template("step3_process.html", step=3, has_file=bool(xlsx))
@@ -914,7 +999,7 @@ def reading_workbook():
     if buf is None:                        # the standard readers' output instead
         buf = build(*by_rules())
     return send_file(
-        buf, as_attachment=True, download_name=f"how-we-read-{cin}-{fy}.xlsx",
+        buf, as_attachment=True, download_name=f"how-we-read-{cin}-{fy}{_file_tag()}.xlsx",
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
@@ -1027,8 +1112,8 @@ def disclosures():
         errors = services.save_disclosures(mem, request.form, db)
         if not errors:
             con = _con()
-            appdb.log_audit(con, cin, fy, "disclosures", source="manual",
-                            confirmed_by=_cs())
+            _audit(con, cin, fy, "disclosures", source="manual",
+                   confirmed_by=_cs())
             con.close()
             return redirect(url_for("wizard.disclosures", saved=1))
         profile = services.load_profile(mem)
@@ -1072,8 +1157,8 @@ def confirm_derived():
     mem.confirm_derived(element, confirmed_by=_cs(),
                         values=services.derived_values_key(found[element]["values"]))
     con = _con()
-    appdb.log_audit(con, cin, fy, "confirm_derived", element=element,
-                    source="manual", confirmed_by=_cs())
+    _audit(con, cin, fy, "confirm_derived", element=element,
+           source="manual", confirmed_by=_cs())
     con.close()
     return redirect(url_for("wizard.review") + "#derived")
 
@@ -1192,8 +1277,8 @@ def exclude():
     _memory(cin).exclude(label, confirmed_by=who, reason=reason,
                          section=row["section"])
     con = _con()
-    appdb.log_audit(con, cin, fy, "exclude", label=label, source="manual",
-                    confirmed_by=who)
+    _audit(con, cin, fy, "exclude", label=label, source="manual",
+           confirmed_by=who)
     con.close()
     return render_template("partials/confirm_badge.html", label=label,
                            excluded=True)
@@ -1301,10 +1386,10 @@ def _run_generate(cin, fy):
         os.remove(xml_path)          # fail closed: no stale downloadable XML
     digest = _sha256(out["xml"]) if clean else None
     con = _con()
-    appdb.log_audit(con, cin, fy, "generate", element=mode,
-                    prompt_hash=digest,        # fingerprint of the XML built
-                    confirmed_by=_cs())
-    appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors")
+    _audit(con, cin, fy, "generate", element=mode,
+           prompt_hash=digest,        # fingerprint of the XML built
+           confirmed_by=_cs())
+    appdb.set_filing_status(con, cin, fy, "generated" if clean else "has_errors", _nature())
     con.close()
     return render_template("step5_generate.html", step=5, generated=True,
                            mode=mode, report=out["report"],
@@ -1347,8 +1432,8 @@ def decide():
             abort(400, "not a derivable required total")
         mem.confirm_derived(element, confirmed_by=who,
                             values=services.derived_values_key(found[element]["values"]))
-        appdb.log_audit(con, cin, fy, "confirm_derived", element=element,
-                        source="manual", confirmed_by=who)
+        _audit(con, cin, fy, "confirm_derived", element=element,
+               source="manual", confirmed_by=who)
     elif kind == "remap":
         label, section = request.form.get("label", ""), request.form.get("section", "")
         element = request.form.get("element", "")
@@ -1364,8 +1449,8 @@ def decide():
             zrow = _row_for(cin, fy, zero, section)
             mem.exclude(zero, confirmed_by=who, reason="0 duplicate of the part",
                         section=zrow["section"])
-            appdb.log_audit(con, cin, fy, "exclude", label=zero,
-                            source="manual", confirmed_by=who)
+            _audit(con, cin, fy, "exclude", label=zero,
+                   source="manual", confirmed_by=who)
     elif kind in skeleton.KINDS:
         answer = request.form.get("answer", "")       # an explicit yes or no only
         try:
@@ -1375,9 +1460,9 @@ def decide():
         except ValueError as exc:
             con.close()
             abort(400, str(exc))
-        appdb.log_audit(con, cin, fy, f"skeleton_{kind}", element=answer,
-                        prompt_hash=request.form.get("key"),   # the list answered
-                        source="manual", confirmed_by=who)
+        _audit(con, cin, fy, f"skeleton_{kind}", element=answer,
+               prompt_hash=request.form.get("key"),   # the list answered
+               source="manual", confirmed_by=who)
     else:
         con.close()
         abort(400, "unknown decision")
@@ -1448,8 +1533,8 @@ def signoff():
     with open(os.path.join(_filing_dir(cin, fy), "signoff.json"), "w") as fh:
         json.dump(rec, fh)
     con = _con()
-    appdb.log_audit(con, cin, fy, "signoff", confirmed_by=reviewer,
-                    prompt_hash=digest)
+    _audit(con, cin, fy, "signoff", confirmed_by=reviewer,
+           prompt_hash=digest)
     con.close()
     return redirect(url_for("wizard.final"))
 
@@ -1483,7 +1568,7 @@ def download():
     if not os.path.exists(path) or not _signed_off(cin, fy):
         return redirect(url_for("wizard.generate"))   # clean AND signed off
     return send_file(path, as_attachment=True,
-                     download_name=f"{cin}_{fy}.xml", mimetype="application/xml")
+                     download_name=f"{cin}_{fy}{_file_tag()}.xml", mimetype="application/xml")
 
 
 # ---- Step 6: final gate (MCA V5.1, manual) ----------------------------

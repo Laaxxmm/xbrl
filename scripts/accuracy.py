@@ -19,9 +19,10 @@ one failure this tool must never ship. Target: zero. Exit code 1 on any.
                                                     # by the rule reader only
 
 The client set is data/clients/_accuracy_set.json (gitignored: client names
-and paths never land in a tracked file). No element names live in this file
-(CLAUDE.md rule 2): truth comes from the accepted filings, fit from
-taxonomy.db.
+and paths never land in a tracked file). An entry may say "nature":
+"consolidated" (default standalone); its accepted XML must be that nature.
+No element names live in this file (CLAUDE.md rule 2): truth comes from the
+accepted filings, fit from taxonomy.db.
 """
 
 import argparse
@@ -135,9 +136,13 @@ def simulated_prior_map(filed: dict, py_end) -> dict:
 def load_config(path: str = DEFAULT_CONFIG) -> list:
     with open(path, encoding="utf-8") as f:
         clients = json.load(f)["clients"]
+    from matcher.memory import NATURES, STANDALONE
     for c in clients:
         for k in ("workbook", "accepted_xml"):
             c[k] = c[k] if os.path.isabs(c[k]) else os.path.join(REPO, c[k])
+        c.setdefault("nature", STANDALONE)     # the statements scored: standalone / consolidated
+        if c["nature"] not in NATURES:
+            raise ValueError(f"{c['name']}: nature must be one of {NATURES}")
     return clients
 
 
@@ -200,12 +205,17 @@ def score_client(db, cfg: dict, prior: str = "none", notes: bool = False) -> lis
     from app.services import process_filing, reporting_period_from_fy
     from matcher.memory import ClientMemory
     rp = reporting_period_from_fy(cfg["fy"], cfg.get("year_end"))
+    from app.services import nature_mismatch
+    wrong = nature_mismatch(cfg["accepted_xml"], cfg["nature"], "The accepted XML")
+    if wrong:                                 # truth from the other statements
+        raise ValueError(f"{cfg['name']}: {wrong}")
     filed = filed_figures(cfg["accepted_xml"])
     kwargs = {}
     if prior == "simulated" and pipeline_accepts_prior_map():
         kwargs["prior_map"] = simulated_prior_map(filed, rp.py_end)
     with tempfile.TemporaryDirectory() as root:      # empty memory, never a real client's
-        memory = ClientMemory("ACCURACY-" + cfg["name"], clients_root=root, db=db)
+        memory = ClientMemory("ACCURACY-" + cfg["name"], clients_root=root, db=db,
+                              nature=cfg["nature"])
         rows = process_filing(cfg["workbook"], db, memory=memory,
                               overrides=cfg.get("sheets"), fy=cfg["fy"], **kwargs)
     out = []

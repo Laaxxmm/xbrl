@@ -14,7 +14,7 @@
           integrity="sha384-FYLKjwG3aohNhNZoVG8sY/5ntunm+MqylL90Q+rT3OM7AwV9/BKFjk/RjoIpIgsI"
           crossorigin="anonymous"></script>
 </head>
-<body>
+<body{% if filing_token %} data-filing="{{ filing_token }}" hx-headers='{{ {"X-Filing": filing_token}|tojson }}'{% endif %}>
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <header class="site-header">
@@ -39,7 +39,7 @@
       <div class="ctx" role="group" aria-label="Current filing">
         {% if name %}<span class="ctx-name" title="{{ name }}">{{ name }}</span>{% endif %}
         <span class="ctx-meta">
-          {% if fy %}<span class="ctx-fy">FY {{ fy }}</span>{% endif %}
+          {% if fy %}<span class="ctx-fy">FY {{ fy }}{% if nature %} · {{ nature | capitalize }}{% endif %}</span>{% endif %}
           {% if cin %}<span class="src">{{ cin }}</span>{% endif %}
           {% if cs_name %}<span class="src">CS: {{ cs_name }}</span>{% endif %}
         </span>

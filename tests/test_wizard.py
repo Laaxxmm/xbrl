@@ -410,8 +410,8 @@ def test_company_details_screen(tmp_path):
 
     html = c.get("/company").get_data(as_text=True)
     assert 'value="Syeds Modern Rice Mills"' in html          # Step-1 prefill
-    for opt in app.taxonomy.type_facets("NatureOfReport")["enumeration"]:
-        assert f'<option value="{opt}"' in html                # taxonomy dropdown
+    # the nature of report is the filing's own (Start), shown fixed — not asked
+    assert 'id="f-nature_of_report" value="Standalone" disabled' in html
     # rounding is a per-filing choice now, from the taxonomy's enumeration
     for opt in app.taxonomy.type_facets("LevelOfRounding")["enumeration"]:
         assert f'<option value="{opt}"' in html
@@ -420,9 +420,9 @@ def test_company_details_screen(tmp_path):
     good = {"name": "Syeds Modern Rice Mills", "registered_office": "KGF Main Road",
             "pan": "abhcs1906l", "listed": "false", "registration_date": "2021-10-28",
             "industry_type": "Commercial and Industrial",
-            "nature_of_report": "Standalone", "number_of_employees": "20"}
+            "number_of_employees": "20"}
     r = c.post("/company", data={**good, "pan": "ABC123", "registered_office": "",
-                                 "nature_of_report": "Made up"})
+                                 "level_of_rounding": "Made up"})
     body = r.get_data(as_text=True)
     assert r.status_code == 200 and "AAAAA9999A" in body and "is required" in body
     assert "choose one of the listed options" in body

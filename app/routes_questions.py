@@ -13,7 +13,6 @@ from flask import (Blueprint, current_app, make_response, redirect,
                    render_template, request, url_for, abort)
 from werkzeug.exceptions import HTTPException
 
-from app import db as appdb
 from app import questions, services
 from app import routes as wizard
 
@@ -199,8 +198,8 @@ def undo():
             else what and mem.element_for(label, row["section"]) == what
         if still and mem.remove(label, confirmed_by=who, section=row["section"]):
             undone.append(label)
-            appdb.log_audit(con, cin, fy, "remove", label=label, source="manual",
-                            confirmed_by=who)
+            wizard._audit(con, cin, fy, "remove", label=label, source="manual",
+                          confirmed_by=who)
         else:
             changed.append(label)
     con.close()
@@ -266,9 +265,9 @@ def answer_reading():
     who = wizard._cs()
     reading.acknowledge(wizard._filing_dir(cin, fy), q["ids"], who, by_id)
     con = wizard._con()
-    appdb.log_audit(con, cin, fy, "reading_seen", label=q["question"][:500],
-                    element=q["code"], prompt_hash=",".join(q["ids"])[:500],
-                    source="manual", confirmed_by=who)
+    wizard._audit(con, cin, fy, "reading_seen", label=q["question"][:500],
+                  element=q["code"], prompt_hash=",".join(q["ids"])[:500],
+                  source="manual", confirmed_by=who)
     con.close()
     return _saved(q["button"] + ("; " + q["filed"][0].lower() + q["filed"][1:].rstrip(".")
                                  if q["blocking"] else ""), refresh=False)
@@ -321,8 +320,8 @@ def _carried(cin, fy, act, action, said):
     n = act(mem, db, last_year, keys, confirmed_by=who, fy=fy,
             **({"documents": docs} if docs else {}))
     con = wizard._con()
-    appdb.log_audit(con, cin, fy, action, label="; ".join(keys)[:500],
-                    source="manual", confirmed_by=who)
+    wizard._audit(con, cin, fy, action, label="; ".join(keys)[:500],
+                  source="manual", confirmed_by=who)
     con.close()
     return _saved(said.format(n=n, s="" if n == 1 else "s"),
                   refresh=not questions.carried_pending(mem, db, last_year, fy, docs))

@@ -295,10 +295,12 @@ def _level(side, element):
     return None
 
 
-def compare_instances(ours, reference, db, rules_path: str = DEFAULT_RULES) -> dict:
+def compare_instances(ours, reference, db, rules_path: str = DEFAULT_RULES,
+                      nature: str = None) -> dict:
     """Compare two instances (paths or bytes). Always returns a dict: on
     refusal {"ok": False, "error": plain English}; otherwise the headline and
-    the facts grouped by the section a CS knows."""
+    the facts grouped by the section a CS knows. nature: this filing's
+    (standalone / consolidated) — a reference of the other is refused."""
     def refuse(msg):
         return {"ok": False, "error": msg}
     try:
@@ -315,6 +317,12 @@ def compare_instances(ours, reference, db, rules_path: str = DEFAULT_RULES) -> d
     if a["cin"] != b["cin"]:
         return refuse(f"The reference is for a different company (CIN {b['cin']}); "
                       f"this filing is for {a['cin']}. Nothing was compared.")
+    if nature:
+        from app.services import nature_in, UNKNOWN_NATURE
+        theirs = nature_in((f["element"], f["text"]) for f in b["facts"].values())
+        if theirs not in (nature, UNKNOWN_NATURE):
+            return refuse(f"The reference is the company's {theirs or 'unrecognised'} "
+                          f"filing; this is the {nature} filing. Nothing was compared.")
     if a["period"] != b["period"]:
         say = lambda p: _period(p) if p else "no reporting period"
         return refuse("The reference is for a different reporting period "

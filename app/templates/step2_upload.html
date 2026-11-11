@@ -42,6 +42,12 @@
   </div>
   {% endfor %}
   {% set up = uploaded or {} %}
+  {% if up.last_year_refused and up.last_year_refused not in (errors or []) %}
+  <div class="callout danger" role="alert">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">{{ up.last_year_refused }}</div>
+  </div>
+  {% endif %}
 
   <form method="post" enctype="multipart/form-data" action="{{ url_for('wizard.upload') }}">
 
@@ -76,7 +82,7 @@
           'CARO and audit-opinion narrative are pulled from here where present.',
           '.docx', '.docx') }}
       {{ filecard('last_year_xml', "Last year's XBRL (XML)", false,
-          'Kept with this filing for reference only. This year\'s XBRL is always built from this year\'s workbook — never copied from last year\'s file.',
+          'Kept with this filing for reference only. This year\'s XBRL is always built from this year\'s workbook — never copied from last year\'s file. It must be last year\'s ' ~ (nature or 'standalone') ~ ' filing.',
           '.xml', '.xml') }}
     </div>
 

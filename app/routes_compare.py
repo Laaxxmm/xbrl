@@ -16,7 +16,7 @@ from flask import (Blueprint, Response, current_app, redirect, render_template,
 from werkzeug.utils import secure_filename
 
 from app.compare import BUCKETS, FILTERS, compare_instances, view_sections
-from app.routes import _filing_dir, _require_filing
+from app.routes import _file_tag, _filing_dir, _nature, _require_filing
 
 bp = Blueprint("compare", __name__)
 
@@ -52,7 +52,7 @@ def _accept_upload(f, cin, fy, generated):
         return None, (f"'{f.filename}' is larger than "
                       f"{MAX_REFERENCE_BYTES // (1024 * 1024)} MB — too large "
                       "to be a filing's instance XML.")
-    result = compare_instances(generated, data, current_app.taxonomy)
+    result = compare_instances(generated, data, current_app.taxonomy, nature=_nature())
     if not result["ok"]:
         return None, result["error"]
     updir = os.path.join(_filing_dir(cin, fy), "uploads")
@@ -72,7 +72,7 @@ def _result(cin, fy):
     generated, reference = _generated(cin, fy), _reference(cin, fy)
     if not (generated and reference):
         return None, None
-    result = compare_instances(generated, reference, current_app.taxonomy)
+    result = compare_instances(generated, reference, current_app.taxonomy, nature=_nature())
     return (result, None) if result["ok"] else (None, result["error"])
 
 
@@ -115,4 +115,4 @@ def compare_download():
         json.dumps(result, indent=1, ensure_ascii=False),
         mimetype="application/json",
         headers={"Content-Disposition":
-                 f'attachment; filename="compare_{cin}_{fy}.json"'})
+                 f'attachment; filename="compare_{cin}_{fy}{_file_tag()}.json"'})

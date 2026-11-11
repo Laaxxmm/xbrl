@@ -17,6 +17,9 @@
           <strong>Returning client</strong> — the CIN and name fill in for you.</li>
       <li>Otherwise enter the 21-character <strong>CIN</strong> and the company name.</li>
       <li>Select the <strong>financial year</strong> you are filing for.</li>
+      <li>Say whether these are the <strong>standalone</strong> or the
+          <strong>consolidated</strong> statements. MCA takes them as two separate
+          filings; each keeps its own uploads, review and XML.</li>
     </ol>
   </details>
 
@@ -33,10 +36,10 @@
     <select id="existing" onchange="fillClient(this)">
       <option value="">— New client —</option>
       {% for cl in clients %}
-        <option value="{{ cl.cin }}" data-name="{{ cl.name }}">{{ cl.name }} ({{ cl.cin }})</option>
+        <option value="{{ cl.cin }}" data-name="{{ cl.name }}" data-nature="{{ cl.nature }}">{{ cl.name }} ({{ cl.cin }}) · {{ cl.nature | capitalize }}</option>
       {% endfor %}
     </select>
-    <p class="hint">Fills the CIN and company name below.</p>
+    <p class="hint">Fills the CIN, company name and statements below.</p>
     {% endif %}
 
     <div class="form-grid">
@@ -80,6 +83,17 @@
         <p class="hint">Earlier or later year? Choose “Add another year…” and type it as YYYY-YY.</p>
       </div>
 
+      <fieldset class="fld span-2">
+        <legend>Which financial statements</legend>
+        {% set nature_val = (form.nature if form) or 'standalone' %}
+        {% for value, title in [('standalone', 'Standalone'), ('consolidated', 'Consolidated')] %}
+        <label><input type="radio" name="nature" value="{{ value }}" id="nature-{{ value }}"
+               {% if nature_val == value %}checked{% endif %}> {{ title }}</label>
+        {% endfor %}
+        <p class="hint">A company with subsidiaries files its consolidated statements as a
+        second AOC-4 XBRL for the same year. Most filings are standalone.</p>
+      </fieldset>
+
       <div class="fld span-2">
         <label for="taxonomy">Taxonomy</label>
         <select id="taxonomy" name="taxonomy">
@@ -101,6 +115,8 @@
     if (!o.value) return;
     document.getElementById('cin').value = o.value;
     document.getElementById('name').value = o.getAttribute('data-name') || '';
+    var n = document.getElementById('nature-' + (o.getAttribute('data-nature') || 'standalone'));
+    if (n) n.checked = true;
   }
   function toggleFyCustom(sel){
     var el = document.getElementById('fy_custom');

@@ -120,6 +120,22 @@
     if (root === document) revealActiveStep();
   }
 
+  /* ------------------------------------------------------ open filing
+     A plain form post names the filing its page was drawn for, so a tab
+     left open on the other filing (standalone / consolidated) is refused
+     instead of writing into this one. htmx posts send it as X-Filing. */
+  document.addEventListener("submit", function (evt) {
+    var form = evt.target;
+    var token = document.body.getAttribute("data-filing");
+    if (!token || (form.method || "").toLowerCase() !== "post" ||
+        form.querySelector('input[name="filing"]')) return;
+    var input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "filing";
+    input.value = token;
+    form.appendChild(input);
+  }, true);
+
   document.addEventListener("DOMContentLoaded", function () { enhance(document); });
   document.addEventListener("htmx:afterSwap", function (evt) { enhance(evt.target); });
 })();

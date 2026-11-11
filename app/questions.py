@@ -89,6 +89,9 @@ def _said_by(src, element) -> list:
         who.append("last year's filing")
     if src.get("ai") == element:
         who.append("AI")
+    twin = src.get("twin") or {}
+    if twin.get("element") == element:
+        who.append(f"your {twin['nature']} filing")
     firm = src.get("firm") or {}
     if firm.get("element") == element:
         who.append(_plural(firm.get("clients", 0), "other client"))
@@ -112,7 +115,8 @@ def _mapping_question(r, db) -> dict:
     if proposal and proposal not in {c["element"] for c in cands}:
         cands.insert(0, {"element": proposal, "label": services._std_label(db, proposal)})
     labels = {c["element"]: c.get("label") or c["element"] for c in cands}
-    for e in [src.get("ai"), (src.get("firm") or {}).get("element")]:
+    for e in [src.get("ai"), (src.get("twin") or {}).get("element"),
+              (src.get("firm") or {}).get("element")]:
         if e and e not in labels and db.element(e) is not None:
             labels[e] = services._std_label(db, e)
     options = [{"value": c["element"], "element": c["element"],

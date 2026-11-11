@@ -5,7 +5,8 @@
   {% if f.fixed %}
     <input id="{{ id }}" value="{{ f.value }}" disabled
            aria-describedby="{{ id }}-hint">
-    <div class="hint" id="{{ id }}-hint">Set by the tool and can't be changed here.</div>
+    <div class="hint" id="{{ id }}-hint">{% if f.fixed_by == 'filing' %}This filing's own: chosen on
+      the Start screen when the filing was opened.{% else %}Set by the tool and can't be changed here.{% endif %}</div>
   {% elif f.kind == 'select' %}
     <select id="{{ id }}" name="{{ name }}" {% if f.required %}required{% endif %}>
       <option value="">— Choose —</option>

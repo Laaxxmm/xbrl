@@ -35,9 +35,12 @@ GREEN, AMBER, RED = "green", "amber", "red"
 #              figure under the element
 #   ai         the AI's whole-statement choice (matcher.statement_map)
 #   firm       other clients of the firm confirmed this caption as the element
+#   twin       this company's CS confirmed the line as the element on its
+#              OTHER statements (standalone <-> consolidated) — one source,
+#              like firm memory: never a green on its own
 #   rollup     the line ties with the rows it totals (calc linkbase)
 # Tune here after measuring against accepted filings.
-GREEN_SOURCES = ("last_year", "ai", "firm", "rollup")
+GREEN_SOURCES = ("last_year", "ai", "firm", "twin", "rollup")
 GREEN_MIN_SOURCES = 2
 # "firm" counts only when this many OTHER clients each confirmed the caption
 # by hand (a bulk "confirm all green" is the model's own pick, not a second

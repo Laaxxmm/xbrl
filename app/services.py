@@ -26,13 +26,13 @@ from extraction.excel import (extract_statements, detect_scale_hint,  # noqa: F4
                               section_sheet_candidates)
 from matcher.match import Matcher
 from matcher.classify import Classifier, OFFLINE_MODEL
-from matcher.memory import ClientMemory
+from matcher.memory import ClientMemory, NATURES, STANDALONE
 from matcher.normalize import normalize_label, tokens
 from extraction.notes import (SCALES as _SCALES,                     # noqa: F401
                               note_totals as _note_totals)
 from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
                                 source_confidence)
-from matcher.firm_memory import FirmMemory
+from matcher.firm_memory import FirmMemory, _POSITIONAL
 from engine.load import parse_instance
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
@@ -699,13 +699,23 @@ def _map_statements(db, items, mapper) -> tuple:
     return picks, runs
 
 
-def _line_sources(db, li, lab, m, prior, ai, firm) -> dict:
+def _line_sources(db, li, lab, m, prior, ai, firm, twin=None) -> dict:
     """What each independent source says this line's element is (JSON-ready,
     ReviewRow.sources): last year's accepted filing — the elements that
     carried this line's prior-year figure and can sit on this row; the AI's
-    whole-statement choice; other clients' confirmations of the caption; and
-    the search proposal."""
+    whole-statement choice; what this company's CS confirmed for the line on
+    its other statements (twin: standalone <-> consolidated); other clients'
+    confirmations of the caption; and the search proposal."""
     out = {}
+    rec = twin.lookup(lab, li.section) if twin is not None else None
+    # as firm memory: only a row-by-row confirmation counts (a bulk "confirm
+    # all green" is the AI's own pick) and never a row-number caption
+    if (rec and rec.get("element")
+            and (rec.get("provenance") or {}).get("source") == "manual"
+            and not _POSITIONAL.search(rec.get("label") or lab)
+            and element_fits_row(
+                db, rec["element"], li.section, li.side) is None):
+        out["twin"] = {"element": rec["element"], "nature": twin.nature}
     last = sorted(e for e in prior or ()
                   if element_fits_row(db, e, li.section, li.side) is None)
     if last:
@@ -754,11 +764,15 @@ def _choose(db, li, m, src) -> tuple:
     if ai and element_fits_row(db, ai, li.section, li.side):
         ai = None                   # wrong side of the balance sheet: unfileable
     firm = src.get("firm", {}).get("element")
+    twin = src.get("twin", {}).get("element")
     if len(last) == 1:
         return last[0], "last_year", None
     if last:
         if ai in last:
             return ai, "last_year", "the AI's choice among them"
+        if twin in last:
+            return twin, "last_year", (f"what you confirmed for the "
+                                       f"{src['twin']['nature']} statements")
         if firm in last:
             return firm, "last_year", "what other clients filed"
         rank = [c.element for c in m.candidates] if m is not None else []
@@ -769,6 +783,8 @@ def _choose(db, li, m, src) -> tuple:
                 else "listed first, with no caption to tell them apart")
     if ai:
         return ai, "ai", None
+    if twin:
+        return twin, "twin", None
     if firm:
         return firm, "firm", None
     return (m.element if m is not None else None), "search", None
@@ -786,6 +802,7 @@ def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
         return level, reasons
     ok, why = rollup or (None, None)
     last, ai, firm = src.get("last_year", []), src.get("ai"), src.get("firm")
+    twin = src.get("twin")
     differs = None                      # the AI named another fileable element
     # last year's filing backs the element only when its figure identifies
     # ONE line (a single element, or one total with the breakdowns that sum
@@ -797,6 +814,7 @@ def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
         ("last_year", prior_ok), ("ai", ai == element),
         ("firm", bool(firm) and firm["element"] == element
          and firm["clients"] >= FIRM_MIN_CLIENTS),
+        ("twin", bool(twin) and twin["element"] == element),
         ("rollup", ok is True)) if yes}
     said = []
     if len(last) == 1:
@@ -816,6 +834,8 @@ def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
     elif ai_asked:
         said.append("the AI found no element for this line in the "
                     "statement's list")
+    if twin:
+        said.append(f"confirmed for the {twin['nature']} statements as {twin['element']}")
     if firm:
         n = firm["clients"]
         said.append(f"{n} other client{'s' if n != 1 else ''} filed this "
@@ -904,6 +924,10 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     search = make_matcher(db, memory, offline=True) if asked else matcher
     firm = (FirmMemory(memory.clients_root, db, skip_cin=memory.cin)
             if memory is not None else None)
+    # this company's other statements (standalone <-> consolidated): what its
+    # CS confirmed there is one proposal source here — never this filing's
+    # confirmation (each nature keeps its own memory, matcher.memory)
+    twin = memory.twin() if isinstance(memory, ClientMemory) else None
     lines = []
     for i, (li, lab) in enumerate(zip(items, labels)):
         prior = _prior_for(li, prior_map)
@@ -911,7 +935,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
             propose_for_line(search if li.section in asked else matcher,
                              db, li, lab, prior)
             if li.label and li.label.strip() else (None, "red", []))
-        src = _line_sources(db, li, lab, m, prior, ai.get(i), firm)
+        src = _line_sources(db, li, lab, m, prior, ai.get(i), firm, twin)
         lines.append((m, (level, reasons), src) + _choose(db, li, m, src))
     # an unnamed total's proposal (from last year's filing) is a suggestion
     # for the CS, not evidence about its neighbours: keep it out of the runs
@@ -940,7 +964,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
         if ai_el and element_fits_row(db, ai_el, li.section, li.side):
             ai_el = None                # can't be confirmed on this row
         named = [element, *src.get("last_year", []), ai_el,
-                 src.get("firm", {}).get("element")]
+                 src.get("twin", {}).get("element"), src.get("firm", {}).get("element")]
         have = {c["element"] for c in cands}
         cands = [{"element": e, "label": _std_label(db, e)}
                  for e in dict.fromkeys(named) if e and e not in have] + cands
@@ -962,7 +986,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
             note_ref=li.note_ref,
             prompt_hash=run.prompt_hash if by_ai else prov.get("prompt_hash"),
             model=run.model if by_ai else prov.get("model"),
-            hint=(_say(reasons) if origin in ("last_year", "ai", "firm")
+            hint=(_say(reasons) if origin in ("last_year", "ai", "twin", "firm")
                   and level == "amber"
                   else _hint(level, status, reasons, has_label, from_memory)),
             is_unlabelled=not has_label, from_memory=from_memory,
@@ -1175,7 +1199,7 @@ def confirm_classification(memory, label, element, members, *, confirmed_by,
     if app_con is not None:
         from app import db as appdb
         appdb.log_audit(app_con, cin, fy, "classify", label=label,
-                        element=element, confirmed_by=confirmed_by)
+                        element=element, confirmed_by=confirmed_by, nature=memory.nature)
     return rec
 
 
@@ -1283,7 +1307,7 @@ def confirm_mapping(memory: ClientMemory, label: str, element: str, *,
         appdb.log_audit(app_con, cin, fy, "confirm", label=label,
                         element=element, source=source, confidence=confidence,
                         model=model, prompt_hash=prompt_hash,
-                        confirmed_by=confirmed_by)
+                        confirmed_by=confirmed_by, nature=memory.nature)
     return rec
 
 
@@ -2117,11 +2141,7 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # client profile (company master + directors/auditor); may be absent.
     # financial_year_end ('MM-DD') lets a client whose year doesn't close on
     # 31 March file correctly; the default is the Indian FY.
-    prof_path = os.path.join(memory.dir, "profile.json")
-    profile = {}
-    if os.path.exists(prof_path):
-        with open(prof_path, encoding="utf-8") as f:
-            profile = json.load(f)
+    profile = load_profile(memory)
     rp = reporting_period_from_fy(fy, profile.get("financial_year_end"))
     contexts = generate_base_contexts(rp, cin)
     units = standard_units()
@@ -2129,6 +2149,9 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     profile.setdefault("cin", cin)
     profile.setdefault("reporting_start_date", rp.cy_start.isoformat())
     profile.setdefault("reporting_end_date", rp.cy_end.isoformat())
+    # the filing's own nature (Start screen), never a profile answer: the
+    # standalone and consolidated filings share one company profile
+    profile[NATURE_FIELD] = nature_option(db, getattr(memory, "nature", STANDALONE))
 
     # share-capital schedule sourced from the workbook's note (overrides any
     # placeholder in profile.json) — real figures, with their source cell
@@ -2514,7 +2537,7 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     try:
         skel = skeleton.complete(
             facts, contexts, rp=rp, cin=cin, db=db, last_year_xml=last_year_xml,
-            answers=(profile.get(skeleton.STORE) or {}).get(fy),
+            answers=(profile.get(skeleton.STORE) or {}).get(_skeleton_key(memory, fy)),
             complete_sections={s for s, (n, _) in line_counts.items() if n} - unfiled,
             never_zero=set(nil_unknown) | {d["element"] for d in derivable})
     except Exception as exc:         # never let it stop a filing; the log has the trace
@@ -2658,6 +2681,13 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             "decisions": decisions + skel["decisions"], "absorbed": absorbed}
 
 
+def _skeleton_key(memory, fy: str) -> str:
+    """Where profile.json keeps one filing's skeleton answers: the profile is
+    the company's, shared by its standalone and consolidated filings."""
+    nature = getattr(memory, "nature", STANDALONE)
+    return fy if nature == STANDALONE else f"{fy}-{nature}"
+
+
 def answer_skeleton(memory, fy: str, kind: str, key: str, answer: str, *, confirmed_by,
                     count: int = None):
     """The CS's yes / no to one of app.skeleton's two decisions, kept per
@@ -2673,7 +2703,7 @@ def answer_skeleton(memory, fy: str, kind: str, key: str, answer: str, *, confir
     if kind not in skeleton.KINDS or answer not in ("yes", "no") or not key:
         raise ValueError("not a decision this filing offers")
     profile = load_profile(memory)
-    profile.setdefault(skeleton.STORE, {}).setdefault(fy, {})[kind] = {
+    profile.setdefault(skeleton.STORE, {}).setdefault(_skeleton_key(memory, fy), {})[kind] = {
         "key": key, "answer": answer, "count": count, "confirmed_by": confirmed_by,
         "timestamp": _utc_now_iso()}
     _write_profile(memory, profile)
@@ -2779,12 +2809,33 @@ def preview_html(rows) -> str:
 
 
 # ---- company details (Step 1) --------------------------------------------
-def load_profile(memory) -> dict:
+# profile.json is the company's, shared by its standalone and consolidated
+# filings — except what each filing's own reports say: its disclosures, CARO
+# answers, note texts and "not this year" dismissals. Standalone keeps those
+# at the top level (as before natures); another nature keeps its own under
+# its name ({"consolidated": {"caro": ...}}). load_profile gives one filing's
+# view and _write_profile splits it back, so neither can fill or hide the
+# other's.
+_PER_FILING = ("disclosures", "caro", "note_textblocks", "carry_forward_settled")
+
+
+def _read_profile(memory) -> dict:
     path = os.path.join(memory.dir, "profile.json")
     if not os.path.exists(path):
         return {}
     with open(path, encoding="utf-8") as f:
         return json.load(f)
+
+
+def load_profile(memory) -> dict:
+    raw = _read_profile(memory)
+    nature = getattr(memory, "nature", STANDALONE)
+    view = {k: v for k, v in raw.items() if k not in NATURES}
+    if nature != STANDALONE:
+        for k in _PER_FILING:
+            view.pop(k, None)
+        view.update(raw.get(nature) or {})
+    return view
 
 
 def _pattern_hint(pattern: str) -> str:
@@ -2836,16 +2887,22 @@ def _input_spec(db, bindings: list, mandatory: set) -> dict:
             "prefill": first.get("prefill")}
 
 
-def _company_config(db):
+def _company_config(db, filing=None):
+    """(identity inputs, entity sections). Fields the filing supplies are not
+    inputs; those named in `filing` ({field: value}) are SHOWN, fixed at that
+    value (the nature of report: the filing's own, set on Start)."""
     from engine.profile import load_profile_fields, DEFAULT_FIELDS
     from validators import DEFAULT_RULES
     from validators.util import load_rules
     mandatory = set(load_rules(DEFAULT_RULES, db).get("mandatory_always", []))
     with open(DEFAULT_FIELDS, encoding="utf-8") as f:
         cfg = json.load(f)
-    identity = [_input_spec(db, [m], mandatory)
+    filing = filing or {}
+    identity = [{**_input_spec(db, [m], mandatory), "fixed": True,
+                 "fixed_value": filing[m["field"]], "fixed_by": "filing"}
+                if m.get("from") == "filing" else _input_spec(db, [m], mandatory)
                 for m in load_profile_fields(DEFAULT_FIELDS, db)
-                if m.get("from") != "filing"]
+                if m.get("from") != "filing" or m["field"] in filing]
     return identity, _entity_sections(db, cfg, "company_entities", mandatory)
 
 
@@ -3044,8 +3101,23 @@ def _parse_section(form, ent, errors):
 
 
 def _write_profile(memory, profile):
+    """Save one filing's view (load_profile): its own per-filing values go
+    to its place, the other filing's are kept as they are on disk."""
     import tempfile
     profile.setdefault("cin", memory.cin)
+    nature = getattr(memory, "nature", STANDALONE)
+    raw = _read_profile(memory)
+    out = {k: v for k, v in profile.items() if k not in NATURES}
+    if nature != STANDALONE:
+        for k in _PER_FILING:
+            out.pop(k, None)
+            if k in raw:
+                out[k] = raw[k]
+        out[nature] = {k: profile[k] for k in _PER_FILING if k in profile}
+    for n in NATURES:
+        if n not in (STANDALONE, nature) and n in raw:
+            out[n] = raw[n]
+    profile = out
     os.makedirs(memory.dir, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=memory.dir, suffix=".tmp")
     try:
@@ -3110,7 +3182,7 @@ def _hinted(shown: dict, empty: bool, then, standing: bool, read=None) -> dict:
 
 
 def company_fields(db, profile: dict, client_name: str = "", posted=None,
-                   carried=None):
+                   carried=None, filing=None):
     """(identity inputs, entity sections) for the company-details screen,
     entirely from data: the profile_fields.json bindings + the taxonomy —
     label, input kind from the element's data type, dropdown options and
@@ -3119,8 +3191,9 @@ def company_fields(db, profile: dict, client_name: str = "", posted=None,
     engine-fixed ones (currency, rounding) are read-only. Each entity
     section (directors, auditor…) lists the saved rows plus one blank.
     `carried` (last_year_offer) quotes last year's filing beside each
-    input the profile has no answer for — it fills nothing in."""
-    identity, entities = _company_config(db)
+    input the profile has no answer for — it fills nothing in. `filing`:
+    filing-supplied values shown read-only (see _company_config)."""
+    identity, entities = _company_config(db, filing)
     src = posted if posted is not None else profile
     draft = (carried or {}).get("draft") or {}
     then = draft.get("last_year_values", {})
@@ -3517,6 +3590,70 @@ def dismiss_carried(memory, db, last_year_xml, keys, *, confirmed_by, fy, docume
 
 
 # ---- disclosures + filing coverage ----------------------------------------
+# ---- nature of report: standalone or consolidated --------------------------
+# Each filing has one (Start screen; app.db). Its profile_fields.json binding
+# is filled from the filing ("from": "filing"), like the CIN and the dates.
+NATURE_FIELD = "nature_of_report"
+
+
+def nature_element() -> str:
+    """The element a filing states its nature under (profile_fields.json)."""
+    return next(m["element"] for m in _fields_cfg()["company_identity"]
+                if m["field"] == NATURE_FIELD)
+
+
+def nature_option(db, nature: str) -> str:
+    """The taxonomy's enumeration value that files a nature."""
+    el = db.element(nature_element())
+    hit = [o for o in db.type_facets(el["data_type"]).get("enumeration", [])
+           if o.lower() == nature]
+    if len(hit) != 1:
+        raise LookupError(f"no {el['name']} value for {nature!r} in taxonomy.db")
+    return hit[0]
+
+
+UNKNOWN_NATURE = "unknown"
+
+
+def nature_in(pairs) -> Optional[str]:
+    """The nature a filing states, from its (element, value) pairs:
+    UNKNOWN_NATURE when it states none (the fact is not mandatory — neither
+    taxonomy.db nor validator_rules.json marks it — so a filing without it
+    may be either, and is not refused); None when it states something that
+    is neither."""
+    el = nature_element()
+    said = {str(v or "").strip().lower() for e, v in pairs if e == el}
+    if not said:
+        return UNKNOWN_NATURE
+    return said.pop() if len(said) == 1 and said <= set(NATURES) else None
+
+
+@functools.lru_cache(maxsize=32)
+def _filed_nature(path, stamp):
+    try:
+        _, _, _, facts, _ = parse_instance(path)
+    except Exception:                    # an upload: unreadable is said elsewhere
+        return None
+    return nature_in((f.element, f.value) for f in facts)
+
+
+def filed_nature(xml_path: str) -> Optional[str]:
+    """nature_in for an XML file (None when it can't be read); read once per
+    version of the file."""
+    st = os.stat(xml_path)
+    return _filed_nature(xml_path, (st.st_mtime_ns, st.st_size))
+
+
+def nature_mismatch(xml_path: str, nature: str, what: str) -> Optional[str]:
+    """Why `what` (an uploaded filing) can't be used for a filing of this
+    nature — it is the company's other statements — or None."""
+    theirs = filed_nature(xml_path)
+    if theirs in (None, UNKNOWN_NATURE, nature):
+        return None
+    return (f"{what} is the {theirs} filing; this is the {nature} filing. Nothing was "
+            f"taken from it — upload the {nature} one.")
+
+
 def _fields_cfg() -> dict:
     from engine.profile import DEFAULT_FIELDS
     with open(DEFAULT_FIELDS, encoding="utf-8") as f:

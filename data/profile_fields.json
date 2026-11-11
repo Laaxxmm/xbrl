@@ -39,7 +39,8 @@
     {
       "field": "nature_of_report",
       "element": "NatureOfReportStandaloneConsolidated",
-      "label": "Nature of report (standalone or consolidated)"
+      "label": "Nature of report (standalone or consolidated)",
+      "from": "filing"
     },
     {
       "field": "presentation_currency",
@@ -1101,7 +1102,7 @@
     ],
     "class_members": "intangible_class_members"
   },
-  "company_identity_note": "Company-details screen: 'from: filing' fields are injected from the filing (CIN, period dates), not typed; 'fixed' fields are set by the engine (every amount is filed in INR rounded to '000) and shown read-only; 'prefill: client_name' seeds the Step-1 company name. 'format_as' borrows a taxonomy type's format facets for an element the taxonomy types as plain text (the entity PAN); 'label' replaces an awkward taxonomy label.",
+  "company_identity_note": "Company-details screen: 'from: filing' fields are injected from the filing (CIN, period dates, and the nature of report - standalone or consolidated, chosen on Start and shown read-only), not typed; 'fixed' fields are set by the engine (every amount is filed in INR rounded to '000) and shown read-only; 'prefill: client_name' seeds the Step-1 company name. 'format_as' borrows a taxonomy type's format facets for an element the taxonomy types as plain text (the entity PAN); 'label' replaces an awkward taxonomy label.",
   "company_entities": [
     {
       "source": "directors",

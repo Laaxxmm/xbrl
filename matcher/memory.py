@@ -17,6 +17,14 @@ balance sheet AND in the cash flow) are two decisions, not one. Records
 written before statements were part of the key (caption only) are offered
 as an amber proposal on the balance sheet / P&L where the element's period
 type fits — never in the cash flow — and file nothing until re-confirmed.
+
+A company files its standalone and its consolidated statements separately
+(two AOC-4 filings). The standalone decisions are the file's top level, as
+they always were; the consolidated ones live under its "consolidated" key —
+mappings, exclusions, derived totals, classifications and their audit log —
+so a consolidated line never matches, overwrites or is filed from a
+standalone confirmation. twin() reads the other nature's decisions: a
+proposal source, never a confirmation (app.services.process_filing).
 """
 
 import os
@@ -31,6 +39,8 @@ DATA_CLIENTS = os.path.join(REPO_ROOT, "data", "clients")
 
 SCHEMA_VERSION = "1.0"
 VALID_SOURCES = {"memory", "matcher", "manual"}
+STANDALONE = "standalone"
+NATURES = (STANDALONE, "consolidated")      # a filing's nature of report (app.db)
 
 
 def _utc_now_iso() -> str:
@@ -45,15 +55,29 @@ class ClientMemory:
     memory can never become a back door for a non-existent element.
     """
 
-    def __init__(self, cin: str, clients_root: str = DATA_CLIENTS, db=None):
+    def __init__(self, cin: str, clients_root: str = DATA_CLIENTS, db=None,
+                 nature: str = STANDALONE):
         if not cin:
             raise ValueError("cin is required")
+        if nature not in NATURES:
+            raise ValueError(f"unknown nature of report {nature!r}")
         self.cin = cin
         self.clients_root = clients_root
         self.db = db
+        self.nature = nature
         self.dir = os.path.join(clients_root, cin)
         self.path = os.path.join(self.dir, "mappings.json")
-        self._data = self._load()
+        self._root = self._load()
+        # every read and write below goes through _data: this nature's store
+        self._data = self._root if nature == STANDALONE else self._root.setdefault(nature, {})
+        for key in ("mappings", "classifications", "audit_log"):
+            self._data.setdefault(key, [] if key == "audit_log" else {})
+
+    def twin(self) -> "ClientMemory":
+        """This company's decisions for its OTHER statements (standalone <->
+        consolidated), to read from — what the CS confirmed there."""
+        return ClientMemory(self.cin, self.clients_root, self.db,
+                            nature=next(n for n in NATURES if n != self.nature))
 
     # ---- persistence ---------------------------------------------------
     def _load(self) -> dict:
@@ -69,12 +93,26 @@ class ClientMemory:
                 "mappings": {}, "classifications": {}, "audit_log": []}
 
     def save(self):
-        """Atomic write: temp file in the same dir, then os.replace."""
+        """Atomic write: temp file in the same dir, then os.replace. Only this
+        nature's store is written from memory; the other's is taken from the
+        file as it is now, so a save on one filing never puts back an older
+        copy of the other's decisions.
+        # ponytail: no lock — two saves of the SAME nature at once still race
+        # (as before natures); a file lock if two people work one filing."""
+        disk = self._load()
+        if self.nature == STANDALONE:
+            root = {k: v for k, v in self._root.items() if k not in NATURES}
+            root.update({n: disk[n] for n in NATURES if n in disk and n != STANDALONE})
+        else:
+            root = {**disk, self.nature: self._data}
+        self._root = root
+        if self.nature == STANDALONE:
+            self._data = root            # the same dict: later writes land in what is saved
         os.makedirs(self.dir, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=self.dir, suffix=".tmp")
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump(self._data, f, indent=2, ensure_ascii=False)
+                json.dump(root, f, indent=2, ensure_ascii=False)
                 f.write("\n")
             os.replace(tmp, self.path)
         except BaseException:
