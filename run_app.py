@@ -2,7 +2,7 @@
 
 Local by default. To let a colleague on the same network use it, set in .env:
     XBRL_BIND_HOST=0.0.0.0
-    XBRL_TRUSTED_HOSTS=localhost,127.0.0.1,<this machine's address>:5001
+    XBRL_TRUSTED_HOSTS=localhost,127.0.0.1,<this machine's network address>
     XBRL_ACCESS_PASSWORD=<a shared password>
 and restart. It refuses to listen beyond this machine without a password.
 """
