@@ -855,6 +855,29 @@ Note breakdowns (10 Nov 2026):
       the same sheet, not the layout itself.
 - [ ] Without a layout the rule reader ties notes only on Syeds.
 
+Standalone / consolidated split (11 Nov 2026; 765 passed, 1 skipped;
+accuracy 91/121, 0 wrong greens):
+- [x] Nature chosen on Start; one filing per (CIN, FY, nature). Consolidated
+      folder <fy>-consolidated/, own store under "consolidated" in
+      mappings.json, own report-read values under profile["consolidated"]
+      (disclosures, caro, note_textblocks, carry_forward_settled); company
+      details shared. NatureOfReport filed from the filing, never the profile.
+- [x] app.db migrate(): filings UNIQUE(cin, fy, nature), audit_log.nature;
+      one transaction, re-checked under the lock.
+- [x] Twin source: the other filing's HAND confirmation of a non-positional
+      line, one supporting source only.
+- [x] Each page carries cin|fy|nature; a POST for another filing -> 409.
+      A POST with no token is still allowed (non-JS / test client).
+- [x] Last-year XML / compare reference of the other nature refused; one
+      stating no nature is accepted for either.
+- [ ] DEPLOY: first start of this code migrates data/app.db and the old
+      live code then fails on Start. Copy app.db, move xbrl-live and restart
+      in one step — only when the owner says.
+- [ ] Consolidated notes not built: subsidiary information [202800*],
+      consolidated statements [202600*], goodwill on consolidation in the
+      intangibles note (subtotals withheld when present). Needs a real
+      consolidated workbook + accepted XML.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
