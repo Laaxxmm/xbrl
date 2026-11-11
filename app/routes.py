@@ -1155,7 +1155,9 @@ def confirm():
         from decimal import Decimal
         sums = []                                # "A + B = C" per year, as shown
         for key, year in (("cy_value", "This year"), ("py_value", "Last year")):
-            vals = [Decimal(r[key]) for r in others + [row] if r.get(key)]
+            # one part per line, in the same order every year: a blank cell
+            # shows as 0, or "A = A" reads as if the other line were dropped
+            vals = [Decimal(r.get(key) or 0) for r in others + [row]]
             if any(vals):
                 sums.append({"year": year, "parts": " + ".join(f"{v:,.0f}" for v in vals),
                              "total": f"{sum(vals):,.0f}",

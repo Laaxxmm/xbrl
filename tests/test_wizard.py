@@ -16,6 +16,7 @@ which shows generation blocks on missing mandatory facts (Guardrail 7).
 
 import json
 import os
+import re
 
 import pytest
 
@@ -788,7 +789,6 @@ def test_generate_decisions_are_taken_in_one_click_and_regenerate(tmp_path):
         c.post("/upload", content_type="multipart/form-data", data={"financials": (fx, "fs.xlsx")})
     c.post("/process")
     _skynet_memory(tmp_path / "clients", app.taxonomy)
-    import re
     count = lambda h: int((re.search(r"(\d+) decisions? to settle", h) or [0, 0])[1])
     html = c.post("/generate").get_data(as_text=True)
     n = count(html)
@@ -823,6 +823,8 @@ def test_review_offers_to_add_a_line_to_an_element_already_used(tmp_path):
                                    "element": el}).get_data(as_text=True)
     assert "already filed" in ask and 'name="combine" value="1"' in ask
     assert " = <strong>" in ask                  # R4-4: the sum it would file, shown
+    for year in re.findall(r"(?:This|Last) year: ([^=]*) =", ask):   # both lines, every year
+        assert year.count(" + ") == 1, year
     mem = ClientMemory(CIN, clients_root=app.config["CLIENTS_ROOT"], db=app.taxonomy)
     assert mem.element_for(b["label"], "BS") is None                # not saved yet
     c.post("/confirm", data={"label": b["label"], "section": "BS", "element": el,
