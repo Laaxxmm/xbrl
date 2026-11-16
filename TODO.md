@@ -892,10 +892,19 @@ accuracy 91/121, 0 wrong greens):
 - [x] Skynet 2023-24 TaxExpense re-confirmed for its own year (4,244,000 /
       -256,000; the stored confirmation was 2024-25's): 0 errors, 439 facts,
       35 warnings.
+- [x] A workbook headed for another year now blocks generation
+      (WRONG_YEAR_WORKBOOK): HPL's 2024-25 filing holds a 31-03-2024 workbook
+      and Yuken's holds a 31-03-2026 one, both otherwise internally
+      consistent.
+- [x] Derived-total confirmations are kept per value-set, so confirming one
+      year no longer unconfirms another (TaxExpense for 2023-24 was invalidating
+      2024-25).
 - [ ] Syeds, HPL and Yuken 2024-25 are still wholly unconfirmed — no Review
-      decisions at all (17 / 17 / 18 errors, all MANDATORY_MISSING and
-      UNCONFIRMED_LINES). Confirm all green per statement, then decide the
-      amber/red rows. Nothing in the tool can file an unconfirmed line.
+      decisions at all (17 / 19 / 21 errors, all MANDATORY_MISSING,
+      UNCONFIRMED_LINES and, for HPL/Yuken, WRONG_YEAR_WORKBOOK). Confirm all
+      green per statement, then decide the amber/red rows. Nothing in the tool
+      can file an unconfirmed line, and HPL/Yuken need the right year's
+      workbook first.
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
