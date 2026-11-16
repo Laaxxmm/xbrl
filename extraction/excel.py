@@ -278,6 +278,31 @@ def _header_text(ws, header_row, col):
     return " ".join(parts)
 
 
+_STATED_YEAR = re.compile(r"31\s*(?:st)?\s*(?:March|Mar)\s*[,.]?\s*((?:19|20)\d{2})",
+                          re.IGNORECASE)
+_STATED_YEAR_NUM = re.compile(r"\b31[./-]0?3[./-]((?:19|20)\d{2})\b")
+
+
+def _statement_year(ws, header_row=None):
+    """The year a statement sheet says it is as at — '31 March 2025',
+    '31.03.2025', or a date cell — read from its title rows and header row.
+    The latest year wins (the current-year column); None when the sheet states
+    no full date (a bare 'FY 2024-25' is never guessed at)."""
+    rows = set(range(1, min(12, ws.max_row) + 1))
+    if header_row:
+        rows.add(header_row)
+    found = []
+    for r in sorted(rows):
+        for c in range(1, min(ws.max_column, 12) + 1):
+            v = ws.cell(r, c).value
+            if isinstance(v, str):
+                found += [int(y) for y in _STATED_YEAR.findall(v)]
+                found += [int(y) for y in _STATED_YEAR_NUM.findall(v)]
+            elif hasattr(v, "year"):
+                found.append(v.year)
+    return max(found) if found else None
+
+
 def _year_columns(ws, header_row):
     out = []
     for c in range(1, ws.max_column + 1):
@@ -381,6 +406,7 @@ def extract_statements(xlsx_path: str, overrides=None) -> ExtractionResult:
     document = os.path.basename(xlsx_path)
     wb = open_book(xlsx_path)
     line_items, sections_found = [], {}
+    years = {}                                   # section -> the year it is headed
     picked = {}                                  # sheet title -> sections picked
     for sec, o in overrides.items():
         if o and o.get("sheet"):
@@ -427,11 +453,15 @@ def extract_statements(xlsx_path: str, overrides=None) -> ExtractionResult:
                             li.py_value *= scale
                 sections_found[section] = ws.title
                 headers[section] = hdr
+                year = _statement_year(ws, hdr[0] if hdr else None)
+                if year:
+                    years[section] = year
                 line_items.extend(items)
     finally:
         wb.close()
     return ExtractionResult(document=document, line_items=line_items,
-                            meta={"sections": sections_found, "headers": headers})
+                            meta={"sections": sections_found, "headers": headers,
+                                  "years": years})
 
 
 # Declared presentation scale -> factor to absolute rupees. XBRL must be filed

@@ -1345,6 +1345,12 @@ def _statement_sheets(xlsx_path, overrides=None) -> set:
     return set(extract_statements(xlsx_path, overrides).meta["sections"].values())
 
 
+def _statement_years(xlsx_path, overrides=None) -> dict:
+    """{section: the year its sheet is headed} — what the workbook says it is
+    as at, for the wrong-year gate (extraction.excel._statement_year)."""
+    return extract_statements(xlsx_path, overrides).meta.get("years") or {}
+
+
 def _intangible_sub_class_note(db) -> str:
     """What a CS must know when the intangible schedule is filed: the
     sub-class every row goes under is the binding's, not the workbook's."""
@@ -2564,6 +2570,18 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
+    # the workbook must be for THIS filing's year. An internally consistent
+    # 2023-24 workbook tagged into a 2024-25 filing passes every arithmetic
+    # check and files the wrong year — the one thing validation cannot see.
+    for section, year in sorted(_statement_years(xlsx_path, overrides).items()):
+        if year == rp.cy_end.year:
+            continue
+        report.add("WRONG_YEAR_WORKBOOK", Severity.ERROR,
+                   f"The {SECTION_TITLE.get(section, section)} sheet is headed "
+                   f"31 March {year}, but this filing is for the year ending "
+                   f"{rp.cy_end:%d %B %Y}. That is a different year's workbook: "
+                   f"upload the {fy} workbook, or start the {year - 1}-"
+                   f"{str(year)[-2:]} filing and tag it there.", element=None)
     for d in structural:
         years = {"I_CY": "current year", "D_CY": "current year",
                  "I_PY": "previous year", "D_PY": "previous year"}

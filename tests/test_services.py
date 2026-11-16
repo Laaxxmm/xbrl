@@ -975,6 +975,22 @@ def test_derived_total_files_the_subtotals_it_rests_on_and_binds_to_its_value(db
     assert not mem.derived_confirmed("NoncurrentAssets", {"I_CY": "900"})   # changed
 
 
+def test_a_derived_total_confirmed_for_one_year_survives_the_next_year(db, tmp_path):
+    """Skynet 2024-25's TaxExpense (0 this year, 4,244,000 last year) and
+    2023-24's (4,244,000 / -256,000) are different value-sets for one element.
+    Confirming the second must not unconfirm the first, or the year already
+    finished goes back to TOTAL_NOT_CONFIRMED."""
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    y2425 = {"D_CY": "0", "D_PY": "4244000"}
+    y2324 = {"D_CY": "4244000", "D_PY": "256000"}
+    mem.confirm_derived("TaxExpense", confirmed_by="cs", values=y2425)
+    mem.confirm_derived("TaxExpense", confirmed_by="cs", values=y2324)
+    assert mem.derived_confirmed("TaxExpense", y2425)
+    assert mem.derived_confirmed("TaxExpense", y2324)
+    assert mem._data["derived"]["TaxExpense"]["values"] == y2324   # latest shown
+    assert not mem.derived_confirmed("TaxExpense", {"D_CY": "1", "D_PY": "2"})
+
+
 def test_a_filed_totals_missing_subtotal_is_filled_from_its_parts(db):
     """A filed total whose children don't add up is a calc inconsistency for
     any XBRL processor. Skynet maps its printed 'fixed assets' row into

@@ -242,7 +242,17 @@ class ClientMemory:
             raise LookupError(f"refusing to derive {element!r}: not in taxonomy.db")
         rec = {"source": "manual", "confirmed_by": confirmed_by,
                "timestamp": timestamp or _utc_now_iso(), "values": values or {}}
-        self._data.setdefault("derived", {})[element] = rec
+        derived = self._data.setdefault("derived", {})
+        # the latest confirmation is what the screens show; every value-set
+        # stays confirmed for the year it was made in (a second year's
+        # confirmation must not unconfirm the first — Skynet 2023-24/2024-25)
+        hist = self._data.setdefault("derived_history", {}).setdefault(element, [])
+        if derived.get(element) and not any(
+                h.get("values") == derived[element].get("values") for h in hist):
+            hist.append(derived[element])
+        derived[element] = rec
+        if not any(h.get("values") == rec["values"] for h in hist):
+            hist.append(rec)
         self._data["audit_log"].append({"action": "confirm_derived",
                                         "element": element, "provenance": rec})
         if save:
@@ -251,9 +261,16 @@ class ClientMemory:
 
     def derived_confirmed(self, element: str, values: dict = None) -> bool:
         """Confirmed — and, given the values computed now, for exactly those
-        values (a derived total that changed needs confirming again)."""
+        values (a derived total that changed needs confirming again). Each
+        year's confirmed value-set stays valid, so confirming the next year
+        does not unconfirm the last."""
         rec = self._data.get("derived", {}).get(element)
-        return rec is not None and (values is None or rec.get("values") == values)
+        if rec is None:
+            return False
+        if values is None or rec.get("values") == values:
+            return True
+        return any(h.get("values") == values
+                   for h in self._data.get("derived_history", {}).get(element, []))
 
     def is_excluded(self, label: str, section: str = None) -> bool:
         ex = self._data.get("excluded", {})

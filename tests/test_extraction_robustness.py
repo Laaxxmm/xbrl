@@ -199,6 +199,36 @@ def test_tieout_reports_skipped_section_as_missing(tmp_path):
     assert rep["complete"] is True
 
 
+def test_the_statement_sheet_says_which_year_it_is(tmp_path):
+    """HPL's 2024-25 filing holds a workbook headed 31 March 2024 and Yuken's
+    holds one headed 31 March 2026. Read the year off the statement sheet so
+    generation can refuse to tag a different year's figures (the arithmetic
+    all ties — only the date betrays it)."""
+    import openpyxl
+    from extraction.excel import extract_statements
+    wb = openpyxl.Workbook(); wb.remove(wb.active)
+    ws = wb.create_sheet("Balance Sheet")
+    ws["A1"] = "Balance Sheet as at 31st March, 2024"
+    ws["A2"] = "Particulars"; ws["B2"] = "31.03.2024"; ws["C2"] = "31.03.2023"
+    ws["A3"] = "Share capital"; ws["B3"] = 1000000; ws["C3"] = 1000000
+    p = tmp_path / "y.xlsx"; wb.save(str(p))
+    assert extract_statements(str(p)).meta["years"] == {"BS": 2024}
+
+
+def test_a_bare_fy_label_is_not_a_statement_date(tmp_path):
+    """'FY 2024-25' is a label, not a date: never guessed into 2024 (which
+    would wrongly flag a correct 31-03-2025 workbook)."""
+    import openpyxl
+    from extraction.excel import extract_statements
+    wb = openpyxl.Workbook(); wb.remove(wb.active)
+    ws = wb.create_sheet("Balance Sheet")
+    ws["A1"] = "Balance Sheet FY 2024-25"
+    ws["A2"] = "Particulars"; ws["B2"] = "Current Year"; ws["C2"] = "Previous Year"
+    ws["A3"] = "Share capital"; ws["B3"] = 1000000; ws["C3"] = 1000000
+    p = tmp_path / "fy.xlsx"; wb.save(str(p))
+    assert extract_statements(str(p)).meta["years"].get("BS") is None
+
+
 def test_tieout_reports_missing_statement_sections(tmp_path):
     """A workbook with only a Balance Sheet must report PL + CFS as not
     detected — a blind spot is surfaced, never silent."""
