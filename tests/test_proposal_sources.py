@@ -165,6 +165,56 @@ def test_last_year_outranks_a_disagreeing_ai_and_both_are_offered(db, xlsx):
     assert any("the AI chose ReservesAndSurplus instead" in x for x in r.reasons)
 
 
+# ------------------------------------------- the accepted filing for THIS year
+def test_this_years_unique_figure_settles_the_line_over_a_disagreeing_ai(db, xlsx):
+    """The filing MCA accepted for the very year being filed carried the
+    line's own figure under one element: green on its own, and the AI naming
+    another element is said, not a blocker (Syeds: 5 greens -> 55)."""
+    ai = FakeMapper({"Owners money": "ReservesAndSurplus"})
+    r = _row(process_filing(xlsx, db, same_map={7654321: {"ShareCapital"}},
+                            statement_mapper=ai), "Owners money")
+    assert r.proposed_element == "ShareCapital" and r.confidence == "green"
+    assert r.sources["same_year"] == ["ShareCapital"]
+    assert any("accepted filing for this year used ShareCapital" in x
+               for x in r.reasons)
+    assert any("the AI chose ReservesAndSurplus, but" in x for x in r.reasons)
+
+
+def test_this_years_figure_under_unrelated_elements_does_not_settle(db, xlsx):
+    ai = FakeMapper({"Share capital": "ReservesAndSurplus"})
+    r = _row(process_filing(
+        xlsx, db, same_map={1234567: {"ShareCapital", "ReservesAndSurplus"}},
+        statement_mapper=ai), "Share capital")
+    assert r.proposed_element == "ReservesAndSurplus"
+    assert r.confidence == "amber"           # one opinion among two candidates
+
+
+def test_a_generic_others_line_stays_amber_even_when_this_year_settles_it(db, xlsx):
+    """'(ii) Others' under trade payables: the figure names TradePayables in
+    the accepted filing, but a generic bucket is always checked by eye."""
+    r = _row(process_filing(xlsx, db, same_map={222333: {"TradePayables"}}),
+             "(ii) Others")
+    assert r.proposed_element == "TradePayables" and r.confidence == "amber"
+    assert any("generic 'Others'" in x for x in r.reasons)
+
+
+def test_accepted_elements_reads_both_years_from_one_instance(db, tmp_path):
+    from engine.facts import Fact
+    from app.services import accepted_elements, reporting_period_from_fy
+    from tests.test_services import _instance
+    rp = reporting_period_from_fy(FY)
+    p, _, _ = _instance(tmp_path, db, FY, [
+        Fact("ShareCapital", "I_CY", "7654321", "INR", "-1"),
+        Fact("ShareCapital", "I_PY", "6543210", "INR", "-1")], "same.xml")
+    this_year, last_year = accepted_elements(p, rp)
+    assert this_year[7654321] == {"ShareCapital"} and 6543210 not in this_year
+    assert last_year[6543210] == {"ShareCapital"} and 7654321 not in last_year
+    # a filing for some other pair of years says nothing about this one
+    old, _, _ = _instance(tmp_path, db, "2021-22", [
+        Fact("ShareCapital", "I_CY", "7654321", "INR", "-1")], "old.xml")
+    assert accepted_elements(old, rp) == ({}, {})
+
+
 # ------------------------------------------------------------ the green rule
 def test_green_needs_two_sources_ai_alone_is_amber(db, xlsx):
     ai = FakeMapper({"Owners money": "ShareCapital",

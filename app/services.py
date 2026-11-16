@@ -564,20 +564,14 @@ def propose_for_line(matcher, db, li, lab=None, prior=None):
     return m, level, reasons
 
 
-def last_year_elements(last_year_xml: str, rp) -> dict:
-    """{rounded figure: {elements}} from last year's accepted filing, when it
-    IS the previous year's (its current year == our prior year): a line whose
-    prior-year figure appears there tells us the element used for it."""
+def _figures_at(nondim: dict, facts, end) -> dict:
+    """{exact figure, '000-rounded figure: {elements}} for one period end."""
     from engine.profile import _round_thousands
     from validators.util import to_decimal
-    _, ctx, _, facts, _ = parse_instance(last_year_xml)
-    nondim = {c.id: c for c in ctx if not c.dims}
-    if not nondim or max(c.period[-1] for c in nondim.values()) != rp.py_end:
-        return {}
     out = {}
     for f in facts:
         c = nondim.get(f.context_id)
-        v = to_decimal(f.value) if c and c.period[-1] == rp.py_end else None
+        v = to_decimal(f.value) if c and c.period[-1] == end else None
         if v not in (None, 0):
             for key in (int(v), _round_thousands(v)):
                 if key:                   # under 500 rounds to 0: every small
@@ -585,21 +579,56 @@ def last_year_elements(last_year_xml: str, rp) -> dict:
     return out
 
 
-def _prior_for(li, prior_map):
+def accepted_elements(accepted_xml: str, rp) -> tuple:
+    """(this year's figures, last year's figures) from an uploaded accepted
+    filing — {exact or '000-rounded figure: {elements}}, one instance parsed.
+
+    Both maps are built when the file carries both years (a client often
+    uploads the filing MCA accepted for the very year being filed, as Skynet
+    and Syeds did); each map is empty when its period is not in the file. An
+    instance for some other year yields two empty maps: the only evidence a
+    figure gives is for the period it is filed in."""
+    _, ctx, _, facts, _ = parse_instance(accepted_xml)
+    nondim = {c.id: c for c in ctx if not c.dims}
+    if not nondim:
+        return {}, {}
+    ends = {c.period[-1] for c in nondim.values()}
+    if not ends & {rp.cy_end, rp.py_end}:
+        return {}, {}
+    return (_figures_at(nondim, facts, rp.cy_end),
+            _figures_at(nondim, facts, rp.py_end))
+
+
+def last_year_elements(last_year_xml: str, rp) -> dict:
+    """{rounded figure: {elements}} from last year's accepted filing, when it
+    IS the previous year's (its current year == our prior year): a line whose
+    prior-year figure appears there tells us the element used for it."""
+    _, ctx, _, facts, _ = parse_instance(last_year_xml)
+    nondim = {c.id: c for c in ctx if not c.dims}
+    if not nondim or max(c.period[-1] for c in nondim.values()) != rp.py_end:
+        return {}
+    return _figures_at(nondim, facts, rp.py_end)
+
+
+def _figure_for(value, section, figure_map):
+    """The elements an accepted filing carried this figure under, or None.
+    Either sign on the cash flow only: the accounts print an outflow as a
+    negative, the filing carries it as a positive “purchase of…” /
+    “repayment of…” element. Elsewhere a sign is part of the figure.
+    A note prints a deduction in brackets; the filing carries its amount."""
     from engine.profile import _round_thousands
     from decimal import ROUND_HALF_UP
-    v = li.py_value
-    if not prior_map or v in (None, 0):
+    if not figure_map or value in (None, 0):
         return None
-    # either sign on the cash flow only: the accounts print an outflow as a
-    # negative, the filing carries it as a positive "purchase of…" /
-    # "repayment of…" element. Elsewhere a sign is part of the figure.
-    # A note prints a deduction in brackets; the filing carries its amount.
-    signs = (1, -1) if li.section == "CFS" or _is_note(li.section) else (1,)
-    at = lambda k: set().union(*(prior_map.get(s * k, set()) for s in signs)) if k else set()
+    signs = (1, -1) if section == "CFS" or _is_note(section) else (1,)
+    at = lambda k: set().union(*(figure_map.get(s * k, set()) for s in signs)) if k else set()
     # the exact rupee figure first; the '000-rounded one only when that misses
-    return (at(int(Decimal(v).quantize(Decimal(1), ROUND_HALF_UP)))
-            or at(_round_thousands(v)) or None)
+    return (at(int(Decimal(value).quantize(Decimal(1), ROUND_HALF_UP)))
+            or at(_round_thousands(value)) or None)
+
+
+def _prior_for(li, prior_map):
+    return _figure_for(li.py_value, li.section, prior_map)
 
 
 def _descendants(db, element, _seen=None):
@@ -699,9 +728,11 @@ def _map_statements(db, items, mapper) -> tuple:
     return picks, runs
 
 
-def _line_sources(db, li, lab, m, prior, ai, firm, twin=None) -> dict:
+def _line_sources(db, li, lab, m, prior, ai, firm, twin=None, same=None) -> dict:
     """What each independent source says this line's element is (JSON-ready,
-    ReviewRow.sources): last year's accepted filing — the elements that
+    ReviewRow.sources): the accepted filing for THIS year, when the uploaded
+    instance carries it — the elements that carried this line's own figure
+    and can sit on this row; last year's accepted filing — the elements that
     carried this line's prior-year figure and can sit on this row; the AI's
     whole-statement choice; what this company's CS confirmed for the line on
     its other statements (twin: standalone <-> consolidated); other clients'
@@ -716,6 +747,10 @@ def _line_sources(db, li, lab, m, prior, ai, firm, twin=None) -> dict:
             and element_fits_row(
                 db, rec["element"], li.section, li.side) is None):
         out["twin"] = {"element": rec["element"], "nature": twin.nature}
+    this_year = sorted(e for e in same or ()
+                       if element_fits_row(db, e, li.section, li.side) is None)
+    if this_year:
+        out["same_year"] = this_year
     last = sorted(e for e in prior or ()
                   if element_fits_row(db, e, li.section, li.side) is None)
     if last:
@@ -752,34 +787,38 @@ def _caption_match(db, element, caption) -> float:
 
 def _choose(db, li, m, src) -> tuple:
     """(element, origin, how) — the first proposal source that yields one:
-    the client's own confirmed memory; last year's accepted filing; the AI's
-    whole-statement choice; firm memory; today's search proposal. When last
-    year's filing carried the figure under several elements, the AI's pick
-    among them, else the firm's, else the one reading most like the caption
-    (ties: search rank, then name)."""
+    the client's own confirmed memory; the accepted filing for THIS year;
+    last year's accepted filing; the AI's whole-statement choice; firm
+    memory; today's search proposal. When an accepted filing carried the
+    figure under several elements, the AI's pick among them, else the firm's,
+    else the one reading most like the caption (ties: search rank, then
+    name)."""
     if m is not None and m.source == "memory":
         return m.element, "memory", None
+    same = src.get("same_year", [])
     last = src.get("last_year", [])
     ai = src.get("ai")
     if ai and element_fits_row(db, ai, li.section, li.side):
         ai = None                   # wrong side of the balance sheet: unfileable
     firm = src.get("firm", {}).get("element")
     twin = src.get("twin", {}).get("element")
-    if len(last) == 1:
-        return last[0], "last_year", None
-    if last:
-        if ai in last:
-            return ai, "last_year", "the AI's choice among them"
-        if twin in last:
-            return twin, "last_year", (f"what you confirmed for the "
-                                       f"{src['twin']['nature']} statements")
-        if firm in last:
-            return firm, "last_year", "what other clients filed"
+    for found, origin in ((same, "same_year"), (last, "last_year")):
+        if len(found) == 1:
+            return found[0], origin, None
+        if not found:
+            continue
+        if ai in found:
+            return ai, origin, "the AI's choice among them"
+        if twin in found:
+            return twin, origin, (f"what you confirmed for the "
+                                  f"{src['twin']['nature']} statements")
+        if firm in found:
+            return firm, origin, "what other clients filed"
         rank = [c.element for c in m.candidates] if m is not None else []
         caption = li.heading if is_generic_bucket(li.label) and li.heading else li.label
-        return (min(last, key=lambda e: (-_caption_match(db, e, caption),
-                                         rank.index(e) if e in rank else len(rank), e)),
-                "last_year", "the closest to this caption" if (caption or "").strip()
+        return (min(found, key=lambda e: (-_caption_match(db, e, caption),
+                                          rank.index(e) if e in rank else len(rank), e)),
+                origin, "the closest to this caption" if (caption or "").strip()
                 else "listed first, with no caption to tell them apart")
     if ai:
         return ai, "ai", None
@@ -796,39 +835,60 @@ def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
     sources behind the SAME element and nothing against it (thresholds:
     matcher.confidence.GREEN_SOURCES / GREEN_MIN_SOURCES); a proposal that is
     only the search hit keeps every downgrade propose_for_line gave it and
-    can no longer be green on its score alone."""
+    can no longer be green on its score alone.
+
+    One exception, because it is not an opinion: when the accepted filing for
+    THIS year carries this line's own figure under exactly one element that
+    can sit on this row, that settles the line — the AI naming another
+    element cannot outrank the filing MCA accepted for the same year."""
     level, reasons = base
     if origin == "memory" or not element:
         return level, reasons
     ok, why = rollup or (None, None)
     last, ai, firm = src.get("last_year", []), src.get("ai"), src.get("firm")
     twin = src.get("twin")
+    same = src.get("same_year", [])
     differs = None                      # the AI named another fileable element
-    # last year's filing backs the element only when its figure identifies
+    # an accepted filing backs the element only when its figure identifies
     # ONE line (a single element, or one total with the breakdowns that sum
     # into it) and is large enough not to collide at the filing's rounding —
     # otherwise the AI's pick among unrelated elements would count twice
     prior_ok = (element in last and _one_line(db, last)
                 and abs(li.py_value or 0) >= PRIOR_MIN_FIGURE)
+    same_ok = (element in same and _one_line(db, same)
+               and abs(li.cy_value or 0) >= PRIOR_MIN_FIGURE)
+    settled = same_ok and len(same) == 1
     backing = {name for name, yes in (
-        ("last_year", prior_ok), ("ai", ai == element),
+        ("same_year", same_ok), ("last_year", prior_ok), ("ai", ai == element),
         ("firm", bool(firm) and firm["element"] == element
          and firm["clients"] >= FIRM_MIN_CLIENTS),
         ("twin", bool(twin) and twin["element"] == element),
         ("rollup", ok is True)) if yes}
     said = []
+    if len(same) == 1:
+        said.append(f"the accepted filing for this year used {element} for "
+                    f"this figure")
+    elif same:
+        said.append(f"the accepted filing for this year used "
+                    f"{' / '.join(same)} for this figure — {element} is {how}")
     if len(last) == 1:
         said.append(f"last year's filing used {element} for this figure")
     elif last:
         said.append(f"last year's filing used {' / '.join(last)} for this "
                     f"figure — {element} is {how}")
     if ai == element:
-        said.append("the AI chose it too" if last else f"the AI chose {element}")
+        said.append("the AI chose it too" if (last or same)
+                    else f"the AI chose {element}")
     elif ai and element_fits_row(db, ai, li.section, li.side):
         said.append(f"the AI chose {ai}, which belongs on the other side of "
                     "this statement")
-    elif ai:                            # only last year's filing outranks it
-        differs = (f"the AI chose {ai} instead — last year's filing was "
+    elif ai and settled:
+        # the accepted filing for this year is not a second opinion to weigh
+        # against the model's: its figure identifies this one line exactly
+        said.append(f"the AI chose {ai}, but the accepted filing for this "
+                    f"year used {element} for the same figure")
+    elif ai:                            # only an accepted filing outranks it
+        differs = (f"the AI chose {ai} instead — the accepted filing was "
                    f"accepted, so {element} is proposed")
         said.append(differs)
     elif ai_asked:
@@ -855,7 +915,8 @@ def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
         ("a generic 'Others' sub-line — check the element by eye"
          if is_generic_bucket(li.label) else None)) if b]
     reasons = said + [b for b in blockers if b not in said]
-    level = source_confidence(backing, blockers)
+    level = ("green" if settled and not blockers
+             else source_confidence(backing, blockers))
     if (level == "green" and li.section == "CFS"
             and db.element(element)["period_type"] == "instant"):
         level = "amber"
@@ -875,6 +936,7 @@ def _say(reasons) -> str:
 def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                    overrides=None, fy: str = None,
                    last_year_xml: str = None, prior_map: dict = None,
+                   same_map: dict = None,
                    statement_mapper=None, note_lines=None,
                    note_report: dict = None, _lines=None) -> List[ReviewRow]:
     """Extract primary statements and propose an element for each valued line
@@ -882,9 +944,10 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     sheet/scale picks (see extraction.excel.extract_statements).
 
     A line's proposal is the first source that yields one (see _choose): the
-    client's confirmed memory; last year's accepted filing (fy +
-    last_year_xml, or prior_map — {figure: {elements}}, the shape
-    last_year_elements returns — to supply it directly); the AI mapping each
+    client's confirmed memory; the accepted filing for THIS year (fy +
+    last_year_xml when that instance carries this year's periods, or same_map
+    — {figure: {elements}}, the shape accepted_elements returns); last year's
+    accepted filing (prior_map, the same shape); the AI mapping each
     statement in one call (statement_mapper, default
     matcher.statement_map.map_statement when ANTHROPIC_API_KEY is set); what
     the firm's other clients confirmed for the caption; then search. A
@@ -902,13 +965,17 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     rows = []
     items = _lines if _lines is not None else statement_items(xlsx_path, db, overrides)
     labels = review_labels(items)
-    if prior_map is None:
-        prior_map = {}
+    if prior_map is None or same_map is None:
         if fy and last_year_xml:
             try:
-                prior_map = last_year_elements(last_year_xml, reporting_period_from_fy(fy))
+                this_year, last_year = accepted_elements(
+                    last_year_xml, reporting_period_from_fy(fy))
+                same_map = same_map if same_map is not None else this_year
+                prior_map = prior_map if prior_map is not None else last_year
             except Exception:             # unreadable upload: signal just absent
-                logging.exception("last-year XML unreadable: %s", last_year_xml)
+                logging.exception("accepted XML unreadable: %s", last_year_xml)
+        prior_map = {} if prior_map is None else prior_map
+        same_map = {} if same_map is None else same_map
     if statement_mapper is None and os.environ.get("ANTHROPIC_API_KEY"):
         from matcher import statement_map       # lazy: only with the AI on
         statement_mapper = statement_map.map_statement
@@ -931,11 +998,12 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     lines = []
     for i, (li, lab) in enumerate(zip(items, labels)):
         prior = _prior_for(li, prior_map)
+        same = _figure_for(li.cy_value, li.section, same_map)
         m, level, reasons = (
             propose_for_line(search if li.section in asked else matcher,
                              db, li, lab, prior)
             if li.label and li.label.strip() else (None, "red", []))
-        src = _line_sources(db, li, lab, m, prior, ai.get(i), firm, twin)
+        src = _line_sources(db, li, lab, m, prior, ai.get(i), firm, twin, same)
         lines.append((m, (level, reasons), src) + _choose(db, li, m, src))
     # an unnamed total's proposal (from last year's filing) is a suggestion
     # for the CS, not evidence about its neighbours: keep it out of the runs
@@ -986,7 +1054,8 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
             note_ref=li.note_ref,
             prompt_hash=run.prompt_hash if by_ai else prov.get("prompt_hash"),
             model=run.model if by_ai else prov.get("model"),
-            hint=(_say(reasons) if origin in ("last_year", "ai", "twin", "firm")
+            hint=(_say(reasons) if origin in ("same_year", "last_year", "ai",
+                                              "twin", "firm")
                   and level == "amber"
                   else _hint(level, status, reasons, has_label, from_memory)),
             is_unlabelled=not has_label, from_memory=from_memory,
@@ -1001,6 +1070,7 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                 xlsx_path, db, items, labels, [ln[3] for ln in lines], memory, note_lines,
                 lambda found: process_filing(xlsx_path, db, memory, matcher,
                                              prior_map=prior_map,
+                                             same_map=same_map,
                                              statement_mapper=statement_mapper, _lines=found),
                 note_report)
         except Exception as exc:          # the notes are an extra: never lose the statements

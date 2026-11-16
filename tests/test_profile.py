@@ -182,11 +182,17 @@ def test_share_capital_schedule_emits_cleanly(full_profile, db):
     assert b"ClassesOfShareCapitalAxis" in xml and b"EquityShares1Member" in xml
 
 
-def test_forward_generation_closes_identity_mandatory_gap(db):
+def test_forward_generation_closes_identity_mandatory_gap(db, tmp_path):
     """With the profile wired in but no financial mappings confirmed, forward
     generation must satisfy the company-identity mandatory checks while still
     (correctly) flagging the unmapped financial totals."""
-    mem = ClientMemory(CIN, clients_root=CLIENTS, db=db)   # reads real profile.json
+    # the real profile.json, but none of the client's live confirmations:
+    # the premise is "nothing confirmed", whatever the CS has done since
+    os.makedirs(tmp_path / CIN)
+    with open(PROFILE, encoding="utf-8") as src, \
+            open(tmp_path / CIN / "profile.json", "w", encoding="utf-8") as dst:
+        dst.write(src.read())
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
     out = generate_from_confirmed(XLSX, FY, CIN, mem, db)
     missing = {f.element for f in out["report"].errors
                if f.code == "MANDATORY_MISSING"}

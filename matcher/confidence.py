@@ -31,6 +31,10 @@ GREEN, AMBER, RED = "green", "amber", "red"
 # --- statement lines: the green rule (app.services.process_filing) ---------
 # A proposal is green only when at least GREEN_MIN_SOURCES of GREEN_SOURCES
 # independently back the SAME element and nothing contradicts it:
+#   same_year  the accepted filing for THIS year carried this line's own
+#              figure under the element (when the uploaded instance holds
+#              this year's periods). Its figure identifying exactly one line
+#              settles the row on its own (app.services._grade)
 #   last_year  last year's accepted filing carried this line's prior-year
 #              figure under the element
 #   ai         the AI's whole-statement choice (matcher.statement_map)
@@ -40,7 +44,7 @@ GREEN, AMBER, RED = "green", "amber", "red"
 #              like firm memory: never a green on its own
 #   rollup     the line ties with the rows it totals (calc linkbase)
 # Tune here after measuring against accepted filings.
-GREEN_SOURCES = ("last_year", "ai", "firm", "twin", "rollup")
+GREEN_SOURCES = ("same_year", "last_year", "ai", "firm", "twin", "rollup")
 GREEN_MIN_SOURCES = 2
 # "firm" counts only when this many OTHER clients each confirmed the caption
 # by hand (a bulk "confirm all green" is the model's own pick, not a second
