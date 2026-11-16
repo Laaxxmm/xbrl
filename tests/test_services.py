@@ -458,6 +458,29 @@ def test_element_fits_row_keeps_note_elements_off_statement_rows(db):
     assert statement_family(db, "NOTES") is None     # unconfigured: no restriction
 
 
+def test_cash_flow_rows_refuse_pnl_lines_re_presented_by_the_notes_elr(db):
+    """Skynet 2024-25 CFS (16 Nov): Other Income, InterestIncome and
+    MiscellaneousOtherNonoperatingIncome had been confirmed onto cash-flow
+    rows because the notes cash-flow ELR re-presents them. The cash flow's
+    calculation tree borrows the P&L's, so its family is its own presented
+    movement lines (plus the cash components and taxes paid the MCA-accepted
+    filings file there) — not every P&L line that sums into profit."""
+    from app.services import element_fits_row, statement_family
+    for el in ("InterestIncome", "MiscellaneousOtherNonoperatingIncome",
+               "OtherIncome", "ProfitBeforeTax", "DepreciationExpense",
+               "NoncurrentInvestments", "TradePayables"):
+        why = element_fits_row(db, el, "CFS")
+        assert why and "note or another statement" in why, el
+    for el in ("CashAndCashEquivalents", "CashOnHand", "BalanceWithBanks",
+               "IncomeTaxesPaidRefund", "Others",
+               "ProfitBeforeExtraordinaryItemsAndTax",
+               "OtherAdjustmentsToReconcileProfitLoss",
+               "OtherInflowsOutflowsOfCashClassifiedAsInvestingActivities"):
+        assert element_fits_row(db, el, "CFS") is None, el
+    family = statement_family(db, "CFS")
+    assert "InterestIncome" not in family and "CashAndCashEquivalents" in family
+
+
 def test_mandatory_statement_totals_fit_their_statement(db):
     """The family rule never refuses a mandatory statement total."""
     from app.services import element_fits_row

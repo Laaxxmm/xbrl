@@ -59,6 +59,18 @@ def test_rules_file_fails_closed_on_bad_element(db, tmp_path):
         load_rules(str(bad), db)
 
 
+def test_rules_file_fails_closed_on_a_bad_extra_statement_element(db, tmp_path):
+    """statement_extra_elements widens a statement's family; a typo there
+    must not silently widen nothing (or, worse, file an element that isn't
+    in the taxonomy)."""
+    import json
+    bad = tmp_path / "rules.json"
+    bad.write_text(json.dumps(
+        {"statement_extra_elements": {"CFS": ["NotARealElement"]}}))
+    with pytest.raises(LookupError):
+        load_rules(str(bad), db)
+
+
 # ---------------------------------------------------------------- 10 injected errors
 def test_inject_mandatory_missing(db, golden):
     def m(facts, ctx):

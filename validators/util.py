@@ -30,6 +30,8 @@ def load_rules(path: str, db) -> dict:
     for bi in rules.get("balance_identities", []):
         names.update(bi.get("left", []))
         names.update(bi.get("right", []))
+    for els in rules.get("statement_extra_elements", {}).values():
+        names.update(els)
     bad = sorted(n for n in names if db.element(n) is None)
     if bad:
         raise LookupError(

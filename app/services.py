@@ -1256,18 +1256,24 @@ def statement_family(db, section: str):
     if _is_note(section):               # a note section's family is its candidate set
         from app import note_lines
         return note_lines.family(db, section)
-    elrs = load_rules(DEFAULT_RULES, db).get("statement_elrs", {}).get(section)
+    rules = load_rules(DEFAULT_RULES, db)
+    elrs = rules.get("statement_elrs", {}).get(section)
     if not elrs:
         return None
     marks = ",".join("?" * len(elrs))
     family = {r[0] for r in db.con.execute(
         f"SELECT child FROM presentation WHERE elr IN ({marks})", elrs)}
-    todo = list(family)
-    while todo:
-        for r in db.calc_children(todo.pop()):
-            if r["child"] not in family:
-                family.add(r["child"])
-                todo.append(r["child"])
+    if section not in rules.get("statement_no_calc_descendants", ()):
+        todo = list(family)
+        while todo:
+            for r in db.calc_children(todo.pop()):
+                if r["child"] not in family:
+                    family.add(r["child"])
+                    todo.append(r["child"])
+    # a few elements (cash components, taxes paid) live only in the notes
+    # cash-flow ELR but are filed on the cash flow's face; nothing else from
+    # that ELR may reach a statement row (validator_rules.json).
+    family.update(rules.get("statement_extra_elements", {}).get(section, ()))
     return frozenset(family)
 
 

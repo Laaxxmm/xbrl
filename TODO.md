@@ -878,6 +878,25 @@ accuracy 91/121, 0 wrong greens):
       intangibles note (subtotals withheld when present). Needs a real
       consolidated workbook + accepted XML.
 
+## 16 Nov — cash-flow family accuracy + Skynet 2024-25
+- [x] A cash-flow row may carry the statement's presented movement lines,
+      plus the cash components and taxes paid the MCA-accepted filings file
+      there (`statement_extra_elements` in validator_rules.json). The notes
+      cash-flow ELR is no longer a family, and the CFS calculation closure is
+      off (`statement_no_calc_descendants`): InterestIncome, OtherIncome,
+      DepreciationExpense and every other P&L line that sums into profit no
+      longer fit a cash-flow row.
+- [x] Skynet 2024-25 CFS matched to the accepted filing's structure (the five
+      printed lines folded into OtherAdjustmentsToReconcileProfitLoss; three
+      printed subtotals not filed): 0 errors, 466 facts, 27 warnings.
+- [x] Skynet 2023-24 TaxExpense re-confirmed for its own year (4,244,000 /
+      -256,000; the stored confirmation was 2024-25's): 0 errors, 439 facts,
+      35 warnings.
+- [ ] Syeds, HPL and Yuken 2024-25 are still wholly unconfirmed — no Review
+      decisions at all (17 / 17 / 18 errors, all MANDATORY_MISSING and
+      UNCONFIRMED_LINES). Confirm all green per statement, then decide the
+      amber/red rows. Nothing in the tool can file an unconfirmed line.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
