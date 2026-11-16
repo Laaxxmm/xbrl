@@ -906,6 +906,27 @@ accuracy 91/121, 0 wrong greens):
       can file an unconfirmed line, and HPL/Yuken need the right year's
       workbook first.
 
+16 Nov — accepted same-year filing as a proposal source (199420b):
+- [x] `same_year` source: a figure the accepted filing for THIS year carried
+      under exactly one fileable element settles the row green. Syeds 2024-25
+      greens 5 -> 55.
+- [x] Syeds 2024-25 generates with 0 errors (532 facts, 26 warnings). Every
+      fact both filings carry matches MCA's accepted XML; the 9 that differ
+      are ₹1,000 '000-rounding. CFS now follows the accepted structure:
+      borrowing proceeds combined; odd operating / investing lines combined
+      into OtherInflowsOutflows…; printed subtotals ("Operating profit before
+      WC changes", "Cash generated from operations") and opening/closing cash
+      rows marked not filed; TaxExpense derived total confirmed. Mappings
+      recorded as source=matcher under Kiran (not "manual", so they don't feed
+      firm/twin memory).
+- [ ] Syeds: the workbook's "Cash at end of period" (26,636,095) does not
+      equal balance-sheet cash (22,664,851) — workbook error, ask the client.
+- [ ] Syeds: accepted filing also carries derived CFS subtotals
+      (AdjustmentsForWorkingCapital, AdjustmentsToProfitLoss,
+      CashFlowsFromUsedInOperations, …BeforeExtraordinaryItems) and note
+      breakdowns (OtherExpenses lines) that we don't file yet — not errors,
+      but less complete than MCA's version.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression
