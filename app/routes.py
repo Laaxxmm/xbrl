@@ -1012,6 +1012,24 @@ def _load_rows(cin, fy):
         return json.load(fh)
 
 
+def _excluded_lines(cin, fy, mem):
+    """Every line the CS marked 'not filed', with the reason they gave — shown
+    on the Generate screen so a decision taken in Review (or recorded for a
+    workbook error) is read back before sign-off, not silently absent."""
+    out = []
+    for r in _load_rows(cin, fy) or []:
+        rec = mem.exclusion(r["label"], r["section"])
+        if not rec:
+            continue
+        out.append({
+            "section": services.section_title(r["section"], current_app.taxonomy),
+            "label": r["label"],
+            "reason": rec.get("reason") or "—",
+            "by": (rec.get("provenance") or {}).get("confirmed_by") or "",
+        })
+    return out
+
+
 @bp.route("/review", methods=["GET"])
 def review():
     cin, fy = _require_filing()
@@ -1026,7 +1044,9 @@ def review():
     for r in rows:
         rec = mem.lookup(r["label"], r["section"])
         r["confirmed_element"] = rec["element"] if rec else None
-        r["excluded"] = mem.is_excluded(r["label"], r["section"])
+        excluded = mem.exclusion(r["label"], r["section"])
+        r["excluded"] = excluded is not None
+        r["excluded_reason"] = (excluded or {}).get("reason") or ""
         sections.setdefault(r["section"], []).append(r)
     ordered = sorted(sections.items(),
                      key=lambda kv: services.SECTION_ORDER.get(kv[0], 99))
@@ -1281,7 +1301,7 @@ def exclude():
            confirmed_by=who)
     con.close()
     return render_template("partials/confirm_badge.html", label=label,
-                           excluded=True)
+                           excluded=True, reason=reason)
 
 
 @bp.route("/confirm-section", methods=["POST"])
@@ -1360,11 +1380,12 @@ def _run_generate(cin, fy):
     """Build, validate and show the filing — the POST /generate body, also
     reached after a decision taken on the Generate screen (/decide)."""
     db = current_app.taxonomy
+    mem = _memory(cin)
     # Always this year's workbook + the CS's confirmed mappings. An
     # uploaded prior-year instance is NEVER a generation source: re-emitting
     # it would file last year's figures as this year's.
     out = services.generate_from_confirmed(
-        _financials_path(cin, fy), fy, cin, _memory(cin), db,
+        _financials_path(cin, fy), fy, cin, mem, db,
         report_docx=_report_docx(cin, fy),
         overrides=_sheet_config(cin, fy),
         last_year_xml=_last_year_xml(cin, fy),
@@ -1399,6 +1420,7 @@ def _run_generate(cin, fy):
                            coverage=out.get("coverage", []),
                            decisions=out.get("decisions", []),
                            absorbed=out.get("absorbed", []),
+                           excluded_lines=_excluded_lines(cin, fy, mem),
                            friendly=services.FRIENDLY_ERRORS)
 
 

@@ -419,6 +419,9 @@
             <span class="badge green">✓ {{ r.confirmed_element }}</span>
           {% elif r.excluded %}
             <span class="badge neutral">⊘ Not filed</span>
+            {% if r.excluded_reason %}
+            <p class="hint" style="margin:4px 0 0">{{ r.excluded_reason }}</p>
+            {% endif %}
           {% endif %}
         </div>
       </td>

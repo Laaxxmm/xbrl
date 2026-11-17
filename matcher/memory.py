@@ -272,9 +272,15 @@ class ClientMemory:
         return any(h.get("values") == values
                    for h in self._data.get("derived_history", {}).get(element, []))
 
-    def is_excluded(self, label: str, section: str = None) -> bool:
+    def exclusion(self, label: str, section: str = None):
+        """The CS's 'not filed' record — reason and who recorded it — or None.
+        Shown on Review and at sign-off: a line left out of the filing is a
+        decision the CS must be able to read back, with why."""
         ex = self._data.get("excluded", {})
-        return (self._key(label, section) if section else normalize_label(label)) in ex
+        return ex.get(self._key(label, section) if section else normalize_label(label))
+
+    def is_excluded(self, label: str, section: str = None) -> bool:
+        return self.exclusion(label, section) is not None
 
     def remove(self, label: str, *, confirmed_by: str = None,
                timestamp: str = None, save: bool = True,

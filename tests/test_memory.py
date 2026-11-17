@@ -148,6 +148,8 @@ def test_same_caption_on_two_statements_is_two_decisions(tmp_path, db):
 
     m.exclude("Trade payables", confirmed_by="cs", section="BS")
     assert m.element_for("Trade payables", "BS") is None
+    assert m.exclusion("Trade payables", "BS")["reason"] == ""
+    assert m.exclusion("Trade payables", "CFS") is None
     assert m.element_for("Trade payables", "CFS") == "AdjustmentsForIncreaseDecreaseInTradePayables"
     rec = m.lookup("Trade payables", "CFS")
     assert rec["section"] == "CFS"

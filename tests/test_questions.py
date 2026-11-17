@@ -316,6 +316,23 @@ def test_not_filed_excludes_the_line(filing):
     assert "(ii) Others" not in {q.get("label") for q in filing.questions(generated=False)}
 
 
+def test_review_reads_back_why_a_line_is_not_filed(filing):
+    """'Not filed' is a decision, not a disappearance: the reason the CS gave
+    is shown on Review (and on Generate, before sign-off). Syeds' cash row was
+    excluded because the workbook figure didn't equal the balance sheet."""
+    why = "workbook cash 26,636,095 does not equal the balance-sheet cash"
+    filing.memory().exclude("(ii) Others", confirmed_by=CS, reason=why, section="BS")
+    html = filing.c.get("/review").get_data(as_text=True)
+    assert "Not filed" in html and why in html
+    from app.routes import _excluded_lines
+    from flask import session as flask_session
+    with filing.app.test_request_context("/generate"):
+        flask_session["cin"], flask_session["fy"] = CIN, FY
+        flask_session["nature"] = "standalone"
+        shown = _excluded_lines(CIN, FY, filing.memory())
+    assert any(x["label"] == "(ii) Others" and x["reason"] == why for x in shown)
+
+
 def test_an_element_that_cannot_sit_on_the_row_is_refused_with_the_reason(filing):
     for element, reason in (
             ("DateOfBoardMeetingWhenFinalAccountsWereApproved", "not an amount"),

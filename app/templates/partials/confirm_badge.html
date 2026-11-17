@@ -2,6 +2,7 @@
 <span class="badge red" role="alert">✗ Not saved — {{ error }}</span>
 {% elif excluded %}
 <span class="badge neutral">⊘ Not filed</span>
+{% if reason %}<p class="hint" style="margin:4px 0 0">{{ reason }}</p>{% endif %}
 {% elif already %}
 <div class="callout warning" role="alert" style="margin:8px 0 0">
   <span class="ico" aria-hidden="true">!</span>

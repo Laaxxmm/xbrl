@@ -215,6 +215,74 @@ def test_accepted_elements_reads_both_years_from_one_instance(db, tmp_path):
     assert accepted_elements(old, rp) == ({}, {})
 
 
+def test_accepted_figures_maps_both_years_to_this_filings_contexts(db, tmp_path):
+    """One accepted instance carries this year's and last year's column: each
+    figure is offered for the period it is filed in, under this filing's own
+    contexts, so the same upload serves as 'this year' and 'last year'."""
+    from engine.facts import Fact
+    from app.services import accepted_figures, reporting_period_from_fy
+    from tests.test_services import _instance
+    rp = reporting_period_from_fy(FY)
+    p, _, _ = _instance(tmp_path, db, FY, [
+        Fact("ShareCapital", "I_CY", "7654321", "INR", "-1"),
+        Fact("ShareCapital", "I_PY", "6543210", "INR", "-1"),
+        Fact("RevenueFromOperations", "D_CY", "1000000", "INR", "-1"),
+        Fact("RevenueFromOperations", "D_PY", "900000", "INR", "-1")], "acc.xml")
+    got = accepted_figures(p, rp)
+    assert got[("ShareCapital", "I_CY")] == 7654321
+    assert got[("ShareCapital", "I_PY")] == 6543210
+    assert got[("RevenueFromOperations", "D_CY")] == 1000000
+    assert got[("RevenueFromOperations", "D_PY")] == 900000
+    old, _, _ = _instance(tmp_path, db, "2021-22", [
+        Fact("ShareCapital", "I_CY", "7654321", "INR", "-1")], "old-acc.xml")
+    assert accepted_figures(old, rp) == {}
+
+
+def test_accepted_subtotals_adds_only_what_our_own_parts_compute(db):
+    """The accepted filing's optional CFS subtotals are filed when — and only
+    when — our confirmed parts add up to the same figure: no invention, and a
+    filing as complete as the one MCA accepted. Adding one unlocks the next."""
+    from decimal import Decimal
+    from app.services import accepted_subtotals
+    filed = {("AdjustmentsForDepreciationAndAmortisationExpense", "D_CY"): "50000",
+             ("AdjustmentsForFinanceCosts", "D_CY"): "20000",
+             ("AdjustmentsForDecreaseIncreaseInInventories", "D_CY"): "3000"}
+    accepted = {("AdjustmentsToProfitLoss", "D_CY"): Decimal("70000"),
+                ("AdjustmentsForWorkingCapital", "D_CY"): Decimal("3000"),
+                ("AdjustmentsForReconcileProfitLoss", "D_CY"): Decimal("73000")}
+    got = {d["element"]: d for d in accepted_subtotals(filed, db, accepted)}
+    assert set(got) == {"AdjustmentsToProfitLoss", "AdjustmentsForWorkingCapital",
+                        "AdjustmentsForReconcileProfitLoss"}
+    assert got["AdjustmentsForReconcileProfitLoss"]["value"] == 73000
+    assert {c for c, _ in got["AdjustmentsForReconcileProfitLoss"]["parts"]} == {
+        "AdjustmentsToProfitLoss", "AdjustmentsForWorkingCapital"}
+
+
+def test_accepted_subtotals_refuses_a_figure_our_parts_dont_compute(db):
+    from decimal import Decimal
+    from app.services import accepted_subtotals
+    filed = {("AdjustmentsForDepreciationAndAmortisationExpense", "D_CY"): "50000",
+             ("AdjustmentsForFinanceCosts", "D_CY"): "20000"}
+    # accepted says 90,000 where our parts say 70,000: file neither the total
+    # nor anything chained on it (the difference is not rounding)
+    assert accepted_subtotals(filed, db, {("AdjustmentsToProfitLoss", "D_CY"):
+                                          Decimal("90000")}) == []
+    # nothing accepted for the total: nothing to complete
+    assert accepted_subtotals(filed, db, {}) == []
+
+
+def test_accepted_subtotals_respects_the_filings_rounding_band(db):
+    from decimal import Decimal
+    from app.services import accepted_subtotals
+    filed = {("AdjustmentsForDepreciationAndAmortisationExpense", "D_CY"): "50000",
+             ("AdjustmentsForFinanceCosts", "D_CY"): "20000"}
+    # a '000 filing rounds each line, so ±1,000 per present fact is honest
+    got = accepted_subtotals(filed, db, {("AdjustmentsToProfitLoss", "D_CY"):
+                                         Decimal("71000")})
+    assert [d["element"] for d in got] == ["AdjustmentsToProfitLoss"]
+    assert got[0]["value"] == 71000          # the accepted figure is filed
+
+
 # ------------------------------------------------------------ the green rule
 def test_green_needs_two_sources_ai_alone_is_amber(db, xlsx):
     ai = FakeMapper({"Owners money": "ShareCapital",

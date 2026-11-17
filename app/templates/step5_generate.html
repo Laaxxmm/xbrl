@@ -121,6 +121,26 @@
   {% endif %}
 </div>
 
+{% if excluded_lines %}
+<div class="card">
+  <h2 style="margin-top:0">Lines left out of this filing
+    <span class="muted" style="font-weight:400">— {{ excluded_lines|length }} decision{{ 's' if excluded_lines|length != 1 }}</span></h2>
+  <p class="hint" style="margin-top:0">Each was marked “not filed” on Review. Read them before
+    signing off: a figure left out here is not in the XML.</p>
+  <table>
+    <caption class="sr-only">Lines marked not filed, with the reason</caption>
+    <thead><tr><th scope="col">Section</th><th scope="col">Line</th>
+      <th scope="col">Why it isn't filed</th><th scope="col">Recorded by</th></tr></thead>
+    <tbody>
+    {% for x in excluded_lines %}
+      <tr><td>{{ x.section }}</td><td>{{ x.label }}</td>
+          <td class="hint">{{ x.reason }}</td><td class="hint">{{ x.by }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
 {% if report.is_clean %}
 <div class="card">
   <div class="callout success">

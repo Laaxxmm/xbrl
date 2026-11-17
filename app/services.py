@@ -610,6 +610,82 @@ def last_year_elements(last_year_xml: str, rp) -> dict:
     return _figures_at(nondim, facts, rp.py_end)
 
 
+def accepted_figures(accepted_xml: str, rp) -> dict:
+    """{(element, context): figure} for the non-dimensional monetary facts an
+    accepted filing carries in the two years this filing covers. The context is
+    the filing's own (I_CY, D_PY, …), so the same parsed instance serves as
+    this year's accepted filing, last year's, or both (each column is taken
+    from the period it is filed in — never from the other)."""
+    from validators.util import to_decimal
+    _, ctx, _, facts, _ = parse_instance(accepted_xml)
+    nondim = {c.id: c for c in ctx if not c.dims}
+    out = {}
+    for f in facts:
+        c = nondim.get(f.context_id)
+        if c is None or f.unit_id != "INR":
+            continue
+        p = c.period
+        if p[0] == "instant":
+            key = "I_CY" if p[1] == rp.cy_end else ("I_PY" if p[1] == rp.py_end else None)
+        else:
+            key = "D_CY" if p[2] == rp.cy_end else ("D_PY" if p[2] == rp.py_end else None)
+        v = to_decimal(f.value) if key else None
+        if v is not None:
+            out[(f.element, key)] = v
+    return out
+
+
+def accepted_subtotals(filed: dict, db, accepted: dict) -> list:
+    """Optional primary-statement subtotals the accepted filing carries that
+    this filing's own confirmed parts compute to the same figure (within the
+    filing's rounding band) — so a filing is as complete as the one MCA
+    accepted without inventing a value.
+
+    Only intermediates can qualify: a total needs at least one present child
+    in the calculation linkbase, and the accepted filing must carry the total
+    for that context. Adding one can unlock the next (working capital ->
+    reconcile profit or loss -> cash from operations), so the pass repeats.
+    Required totals are not this path's business (Review derives those).
+    Returns [{element, context, value, section, parts}]."""
+    from engine.rounding import current_quantum
+    from validators.util import to_decimal
+    groups = _primary_calc_groups(db)
+    section_of = {}
+    for section in SECTION_ORDER:
+        for el in statement_family(db, section) or ():
+            section_of.setdefault(el, section)
+    half = current_quantum() / 2
+    work, out = dict(filed), []
+    for _ in range(24):
+        added = 0
+        for parent, by_elr in groups.items():
+            section = section_of.get(parent)
+            if not section:
+                continue
+            for kids in by_elr.values():
+                for ctx in _BASE["instant"] + _BASE["duration"]:
+                    slot = (parent, ctx)
+                    want = accepted.get(slot)
+                    if slot in work or want is None:
+                        continue
+                    present = [(c, w) for c, w in kids if (c, ctx) in work]
+                    if not present:
+                        continue
+                    total = sum((w * to_decimal(work[(c, ctx)]) for c, w in present),
+                                Decimal(0))
+                    if abs(want - total) > half * (len(present) + 1):
+                        continue
+                    work[slot] = want
+                    out.append({"element": parent, "context": ctx, "value": want,
+                                "section": section,
+                                "parts": [(c, to_decimal(work[(c, ctx)]))
+                                          for c, _ in present]})
+                    added += 1
+        if not added:
+            break
+    return out
+
+
 def _figure_for(value, section, figure_map):
     """The elements an accepted filing carried this figure under, or None.
     Either sign on the cash flow only: the accounts print an outflow as a
@@ -2582,6 +2658,35 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                                   value=format(Decimal(val).normalize(), "f"),
                                   unit_id=unit_id, decimals=decimals))
 
+    # optional primary-statement subtotals the ACCEPTED filing carries, when
+    # our own confirmed parts compute the same figure: the filing is then as
+    # complete as the one MCA accepted (Syeds: working-capital and reconcile
+    # subtotals, cash from operations) without inventing a value. Every figure
+    # is the accepted filing's, and only where our parts agree with it. A
+    # required total never takes this path (Review derives it).
+    completion = []
+    accepted = {}
+    if last_year_xml:
+        try:
+            accepted = accepted_figures(last_year_xml, rp)
+            if accepted:
+                filed = {(f.element, f.context_id): f.value for f in facts}
+                for d in accepted_subtotals(filed, db, accepted):
+                    if (d["element"], d["context"]) in emitted:
+                        continue
+                    if d["element"] in skip:
+                        continue
+                    emitted.add((d["element"], d["context"]))
+                    unit_id, decimals = derive_unit(
+                        db.element(d["element"])["data_type"])
+                    facts.append(Fact(
+                        element=d["element"], context_id=d["context"],
+                        value=format(Decimal(d["value"]).normalize(), "f"),
+                        unit_id=unit_id, decimals=decimals))
+                    completion.append(d)
+        except Exception:              # unreadable upload: the filing is unaffected
+            logging.exception("accepted subtotals could not be used: %s", last_year_xml)
+
     # the parts of each statement line that its note breaks it into, as the
     # CS confirmed them on Review (app/note_lines.py)
     from app import note_lines as breakdowns
@@ -2666,6 +2771,24 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                    f"into it. Filed it automatically as the sum of its "
                    f"confirmed parts: {made}. Check those parts on Preview.",
                    element=d["element"])
+    if completion:
+        by_section = {}
+        for d in completion:
+            by_section.setdefault(d["section"], {}).setdefault(
+                d["element"], []).append(d)
+        for section, found in sorted(by_section.items(),
+                                     key=lambda kv: SECTION_ORDER.get(kv[0], 9)):
+            names = sorted(found)
+            shown = ", ".join(names[:6]) + (" …" if len(names) > 6 else "")
+            contexts = sorted({d["context"] for ds in found.values() for d in ds},
+                              key=("I_CY", "I_PY", "D_CY", "D_PY").index)
+            report.add("ACCEPTED_SUBTOTAL_FILLED", Severity.WARNING,
+                       f"{SECTION_TITLE.get(section, section)}: filed {len(names)} "
+                       f"subtotal{'s' if len(names) != 1 else ''} the accepted "
+                       f"filing carries and your confirmed lines add up to — "
+                       f"{shown} ({', '.join(contexts)}). They aren't printed in "
+                       f"the workbook; the figures are the accepted filing's. "
+                       f"Check Preview.", element=None)
     report.extend(fidelity_findings(xml, facts))
     for code, msg in note_issues + skel["findings"]:
         report.add(code, Severity.WARNING, msg)

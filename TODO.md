@@ -919,13 +919,38 @@ accuracy 91/121, 0 wrong greens):
       rows marked not filed; TaxExpense derived total confirmed. Mappings
       recorded as source=matcher under Kiran (not "manual", so they don't feed
       firm/twin memory).
-- [ ] Syeds: the workbook's "Cash at end of period" (26,636,095) does not
-      equal balance-sheet cash (22,664,851) — workbook error, ask the client.
-- [ ] Syeds: accepted filing also carries derived CFS subtotals
-      (AdjustmentsForWorkingCapital, AdjustmentsToProfitLoss,
-      CashFlowsFromUsedInOperations, …BeforeExtraordinaryItems) and note
-      breakdowns (OtherExpenses lines) that we don't file yet — not errors,
-      but less complete than MCA's version.
+- [x] Item: workbook cash disagreement is now visible at sign-off. Review and
+      Generate show every line marked "not filed" with the reason and who
+      recorded it (Syeds: "workbook figure 26,636,095 does not equal the
+      balance-sheet cash 22,664,851"). No new heuristic; the client question
+      stays: ask why the cash-flow closing cash differs from the balance sheet.
+- [x] Item: accepted-filing subtotals are filed when our own confirmed parts
+      compute the same figure (new `accepted_figures` / `accepted_subtotals`,
+      warning ACCEPTED_SUBTOTAL_FILLED). Syeds gains 20 facts (CFS
+      AdjustmentsForWorkingCapital / AdjustmentsToProfitLoss /
+      AdjustmentsForReconcileProfitLoss / CashFlowsFromUsedInOperations /
+      …BeforeExtraordinaryItems / IncreaseDecrease…BeforeEffectOfExchangeRate
+      and PL ProfitLossForPeriodBeforeMinorityInterest): 552 facts, still 0
+      errors. Every common accepted fact matches but the same 9 ₹1,000
+      rounding differences.
+- [x] The same completion pass is safe for the other clients: Skynet 2024-25
+      regenerates with 0 errors (482 facts, was 466) and 2023-24 with 0 errors
+      (440 facts). Warnings say ACCEPTED_SUBTOTAL_FILLED once per statement.
+- [ ] Syeds: note-breakdown detail remains incomplete (Rent, Insurance,
+      Electricity, Bank charges, MiscellaneousExpenses parts …): our
+      OtherExpenses total matches, but the accepted filing carries the note's
+      individual lines too. Those figures exist in the workbook; the CS must
+      confirm the note lines on Review (NOTE_BREAKDOWN_OPEN). Not derivable
+      from the calc linkbase, so never auto-filled.
+- [ ] HPL 2023-24: the correct workbook and accepted same-year XML are both
+      present; /process now reads it (78 lines: 15 green / 60 amber / 3 red)
+      and generation reports 17 errors — 14 mandatory totals + 3 unconfirmed
+      sections. Next: confirm the greens per statement, then decide amber
+      rows against the accepted filing. HPL 2024-25 still needs its real
+      workbook (the upload is headed 31 March 2024 and blocks).
+- [ ] Yuken 2025-26 reads but is an Ind-AS workbook in a C&I filing: 107
+      unmapped lines and TIEOUT_INCOMPLETE (18 errors). Decide the taxonomy
+      (Ind-AS) or supply a C&I-format workbook. Yuken 2024-25 has no workbook.
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
