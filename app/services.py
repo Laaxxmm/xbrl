@@ -103,6 +103,17 @@ FRIENDLY_ERRORS = {
                 "filed as the sum of those parts, so every level adds up.",
         "fix": "Nothing to do unless the sub-total looks wrong — then check "
                "the note lines beneath it on Review."},
+    "ACCEPTED_SUBTOTAL_FILLED": {
+        "what": "A subtotal the MCA-accepted filing carries was filed because "
+                "your own confirmed lines add up to the same figure. The value "
+                "filed is the accepted filing's.",
+        "fix": "Check the subtotal and the lines beneath it on Preview. "
+               "Nothing to do if they match the accounts."},
+    "CALC_SUBTOTAL_ADDED": {
+        "what": "A missing sub-total was filed as the sum of its confirmed "
+                "parts so a filed total adds up in the taxonomy's calculation.",
+        "fix": "Check the named parts on Preview. Re-pick a line on Review if "
+               "one of them is wrong."},
     "NOTE_LINES_COMBINED": {
         "what": "Several lines of a note are confirmed as the same element and "
                 "are filed as one figure, their sum.",
