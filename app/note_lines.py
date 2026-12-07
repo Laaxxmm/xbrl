@@ -451,7 +451,7 @@ def _dropped(db, memory, items, labels, confirmed, orphaned, live) -> list:
 
 
 def confirmed_facts(xlsx_path: str, db, memory, items, labels, confirmed, signs, facts,
-                    layout_lines=None) -> tuple:
+                    layout_lines=None, open_parents: list = None) -> tuple:
     """(facts to add, [(code, message, severity)]) — the note parts the CS
     confirmed.
 
@@ -492,6 +492,8 @@ def confirmed_facts(xlsx_path: str, db, memory, items, labels, confirmed, signs,
                 if S._has_figure(li) and not el and not memory.is_excluded(lab, t.section)]
         if todo:
             waiting.append(f"“{t.title}” ({len(todo)} of {len(t.lines)})")
+            if open_parents is not None:
+                open_parents.append(t.parent)    # its parts wait for the CS
             continue
         ctxs = S._BASE[db.element(t.parent)["period_type"]]
         sign = signs.get(t.index, (1, None))[0] * t.sign

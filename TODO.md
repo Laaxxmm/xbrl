@@ -991,11 +991,22 @@ accuracy 91/121, 0 wrong greens):
       (dd86daf2…) belongs to the 1000x XML; the app shows it unsigned. Do not
       click "Regenerate from this workbook" unless the generic disclosures and
       tables (phases B/C) are complete.
-- [ ] MCA V5.1 phase B/C for the generic generator: mandatory zero/false/date
-      disclosures, cash/bank, inventories, receivables, provisions, loans &
-      advances, share capital classes, KMP, signing directors, >5% holders,
-      products, PPE and intangible roll-forwards. Plan:
+- [x] MCA V5.1 phases B/C/D for the generic generator (8 Dec 2026). The V5.1
+      rules are config (`data/mca_v51_rules.json`), a local mirror checks them
+      before sign-off (`validators/mca_v51.py`: 0 findings on MCA's accepted
+      Skynet XML, 240 on the one V5.1 rejected), and `engine/mca_required.py`
+      fills what can be filled — board's report section by section, the
+      accounting-policy note split by Accounting Standard, last year's accepted
+      answers, the period's dates, the signing date, the shareholding note —
+      each reported by source. A required amount is filed as 0 only where the
+      filed figures prove it; everything else is listed for the CS. Asset
+      tables file the whole movement grid. Skynet workbook-only: 686 → 2,084
+      facts, 0 internal errors. Plan and measurements:
       docs/MCA_V5_1_CORRECTIONS.md.
+- [ ] Screens for the above: a "V5.1 pre-check" card on Generate (the
+      `MCA_V51_*` groups) and an entry on Disclosures for every
+      `MCA_REQUIRED_UNANSWERED` / `MCA_WAITS_FOR_NOTE` item, so the CS can
+      answer them without reading warning text.
 - [x] Generic MCA structure built: CFS grouping parents, residual detail
       buckets, cash/bank components, trade-receivables security table,
       share-capital class type/zeros, >5% TypeOfShare, prior-year asset
@@ -1004,10 +1015,10 @@ accuracy 91/121, 0 wrong greens):
       (was 505). Remaining: P&L note detail, KMP/signing/products/provisions/
       loans tables, narrative text blocks.
 - [ ] P&L note detail (`SalariesAndWages`, `PowerAndFuel`, `Rent`,
-      `RepairsToBuilding/Machinery`, `Insurance`, …): the workbook's Other
-      Expenses note has 36 lines and the layout reads them, but review_notes
-      was empty at the last process — re-process and confirm/auto-map the note
-      lines. This is the next generic build.
+      `RepairsToBuilding/Machinery`, `Insurance`, …) comes from the workbook's
+      note once the CS confirms its lines on Review. For Skynet 16 lines are
+      still open, so those elements are reported `MCA_WAITS_FOR_NOTE` and are
+      deliberately NOT filed as 0 (the earlier build did, which was wrong).
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad

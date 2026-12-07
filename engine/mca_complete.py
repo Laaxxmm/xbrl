@@ -51,6 +51,7 @@ DETAIL_FALLBACK = {
     "OtherCurrentLiabilities": "OtherCurrentLiabilitiesOthers",
     "OtherCurrentAssets": "OtherCurrentAssetsOthers",
     "CashAndCashEquivalents": "BalanceWithBanks",
+    "BalanceWithBanks": "OtherBalancesWithBanks",
     "RevenueFromOperations": "RevenueFromOperationsOtherThanFinanceCompany",
     "EmployeeBenefitExpense": "OtherEmployeeRelatedExpenses",
     "OtherIncome": "OtherNonoperatingIncome",
@@ -64,48 +65,6 @@ DETAIL_GROUP = {
     "CashAndCashEquivalents": {"BalanceWithBanks", "ChequesDraftsOnHand",
                                "CashOnHand", "Others"},
 }
-
-# A parent whose table also expects these cells; when the workbook gives no
-# figure, they are filed as zero beside the residual bucket (a company with no
-# cash on hand / no doubtful-debt allowance). A note that does carry them
-# replaces the zero.
-ZERO_WITH = {
-    "CashAndCashEquivalents": ("CashOnHand",),
-    "TradeReceivables": ("AllowanceForBadAndDoubtfulDebts",),
-}
-
-# Mandatory line MCA requires when a P&L is filed; a service company carries 0.
-ZERO_IF_MISSING = (
-    "CostOfMaterialsConsumed",
-    "InterestAccruedButNotDueOnBorrowings",
-    "InterestAccruedAndDueOnBorrowings",
-    "DebenturesClaimedButNotPaid",
-    "UnpaidDividends",
-    "PublicDepositPayableCurrent",
-    "CurrentLiabilitiesPortionOfShareApplicationMoneyPendingAllotment",
-    "UnpaidMaturedDepositsAndInterestAccruedThereon",
-    "UnpaidMaturedDebenturesAndInterestAccruedThereon",
-    "DepositsAcceptedOrRenewedDuringPeriod",
-    "DepositsMaturedAndClaimedButNotPaidDuringPeriod",
-    "DepositsMaturedAndClaimedButNotPaid",
-    "DepositsMaturedButNotClaimed",
-    "InterestOnDepositsAccruedAndDueButNotPaid",
-    "ShareApplicationMoneyReceivedDuringYear",
-    "ShareApplicationMoneyPaidDuringYear",
-    "AmountOfShareApplicationMoneyReceivedBackDuringYear",
-    "AmountOfShareApplicationMoneyRepaidReturnedBackDuringYear",
-    "NumberOfPersonShareApplicationMoneyPaidDuringYear",
-    "NumberOfPersonShareApplicationMoneyReceivedDuringYear",
-    "NumberOfPersonShareApplicationMoneyPaidAsAtEndOfYear",
-    "NumberOfPersonShareApplicationMoneyReceivedAsAtEndOfYear",
-    "UnclaimedShareApplicationRefundMoney",
-    "UnclaimedMaturedDebentures",
-    "UnclaimedMaturedDeposits",
-    "InterestUnclaimedAmount",
-    "AmountOfDividendsProposedToBeDistributedToEquityShareholders",
-    "AmountOfPerShareDividendProposedToBeDistributedToEquityShareholders",
-    "ContingentLiabilitiesAndCommitments",
-)
 
 # mandatory even when other children are present
 FORCE_DETAIL = {"ProfitLossForPeriodFromContinuingOperations":
@@ -185,16 +144,19 @@ def _best_role(by_elr, ctx, by_key):
     return choices[0][1], choices[0][2]
 
 
-def complete_mca_structure(facts: list, contexts: list, db, rp) -> tuple:
+def complete_mca_structure(facts: list, contexts: list, db, rp,
+                           open_parents=frozenset()) -> tuple:
     """Return (facts, added) after filing the structural parents and residual
     detail buckets above. `added` is a list of dicts for the caller's warning.
+    open_parents: statement lines whose workbook note still waits for the CS —
+    their detail is the note's to file, so no residual is put under them.
     """
     by_key = {(f.element, f.context_id): f for f in facts}
     groups = _groups(db, primary=True)
     all_groups = _groups(db, primary=False)
     added = []
 
-    def put(parent, ctx, value, note, prior_nil=False, nil_default=False):
+    def put(parent, ctx, value, note, prior_nil=False, nil_default=False, residual=False):
         el = db.element(parent)
         if el is None:
             return False
@@ -205,7 +167,7 @@ def complete_mca_structure(facts: list, contexts: list, db, rp) -> tuple:
         by_key[(parent, ctx)] = fact
         added.append({"element": parent, "context": ctx, "value": _fmt(value),
                       "note": note, "prior_nil": prior_nil,
-                      "nil_default": nil_default})
+                      "nil_default": nil_default, "residual": residual})
         return True
 
     # 1. missing grouping parents, repeatedly: reconcile-profit needs the two
@@ -237,6 +199,8 @@ def complete_mca_structure(facts: list, contexts: list, db, rp) -> tuple:
     #    (or a mapping error): leave it to the calculation validator/Review
     #    rather than hide it in "Miscellaneous".
     for parent, fallback in DETAIL_FALLBACK.items():
+        if parent in open_parents:
+            continue                     # the workbook's note has the detail
         calc_kids = dict(_all_children(all_groups, parent))
         if parent in DETAIL_GROUP:
             group = set(DETAIL_GROUP[parent])
@@ -255,7 +219,8 @@ def complete_mca_structure(facts: list, contexts: list, db, rp) -> tuple:
             if present:
                 continue                 # real detail exists: do not hide a gap
             put(fallback, ctx, pv,
-                f"no detail for {parent}; the whole line is filed as {fallback}")
+                f"no detail for {parent}; the whole line is filed as {fallback}",
+                residual=True)
 
     # 3. profit before minority is mandatory on the continuing-operations row
     for parent, fallback in FORCE_DETAIL.items():
@@ -269,36 +234,9 @@ def complete_mca_structure(facts: list, contexts: list, db, rp) -> tuple:
             put(fallback, ctx, val,
                 f"required on the continuing-operations row; equal to it")
 
-    # 4. zero cells the same tables expect beside the residual bucket
-    for parent, zeros in ZERO_WITH.items():
-        for ctx in {ctx for (e, ctx) in by_key if e == parent}:
-            for child in zeros:
-                if (child, ctx) not in by_key:
-                    put(child, ctx, Decimal(0),
-                        f"no figure in the workbook; filed as nil beside {parent}")
-
-    # 5. mandatory disclosures the workbook does not print: nil cells for the
-    #    deposit / dividend / share-application / contingent-liability items a
-    #    private company commonly has none of. The caller warns; the CS can
-    #    replace any that are not nil on the Disclosures screen.
+    # (nil cells MCA requires — cash on hand, deposits, dividends, … — are
+    # engine.mca_required's: it files a nil only where the filed lines prove it)
     by_ctx = {c.id: c for c in contexts}
-    for element in ZERO_IF_MISSING:
-        el = db.element(element)
-        if el is None:
-            continue
-        bases = ("I_CY", "I_PY") if el["period_type"] == "instant" \
-            else ("D_CY", "D_PY")
-        for base in bases:
-            if base not in by_ctx or (element, base) in by_key:
-                continue
-            if element.startswith("InterestAccrued"):
-                borrowings = [by_key.get((b, base)) for b in
-                              ("LongTermBorrowings", "ShortTermBorrowings")]
-                if any(b is not None and (_dec(b.value) or 0) != 0
-                       for b in borrowings):
-                    continue        # a borrowing exists: do not call its interest nil
-            put(element, base, Decimal(0),
-                "not printed in this workbook; filed as nil", nil_default=True)
 
     # 6. share-capital class cells MCA requires: the type of share and the
     #    nil partly-paid / no-movement cells when the class is fully paid and

@@ -1,0 +1,338 @@
+{
+  "_comment": "Board's report (Section 134) and auditor's report sections -> the AOC-4 XBRL elements that carry them. Headings are matched case-insensitively against a section's heading line (regex). The first matching section wins. 'start' marks where the report proper begins in a document that also holds an AGM notice or cover pages. Elements are checked against taxonomy.db at load.",
+  "directors_report": {
+    "start": [
+      "^(board'?s|directors'?)\\s+report",
+      "^financial\\s+summary",
+      "^to\\s+the\\s+members"
+    ],
+    "end": [
+      "^annexure"
+    ],
+    "sections": [
+      {
+        "element": "DisclosureOfFinancialSummaryOrHighlightsTextBlock",
+        "headings": [
+          "financial\\s+(summary|highlights|results)"
+        ]
+      },
+      {
+        "element": "DescriptionOfStateOfCompaniesAffair",
+        "headings": [
+          "state\\s+of\\s+(the\\s+)?compan(y|ies)['’]?s?\\s+affairs",
+          "review\\s+of\\s+operations"
+        ],
+        "text": true
+      },
+      {
+        "element": "DisclosureOfChangeInNatureOfBusinessTextBlock",
+        "headings": [
+          "change\\s+in\\s+(the\\s+)?nature\\s+of\\s+(the\\s+)?business"
+        ]
+      },
+      {
+        "element": "DisclosureRelatingToAmountsIfAnyWhichIsProposedToCarryToAnyReserves",
+        "headings": [
+          "transfer\\s+to\\s+(general\\s+)?reserves?",
+          "dividend\\s+and\\s+transfer\\s+to\\s+reserves",
+          "^reserves"
+        ],
+        "text": true
+      },
+      {
+        "element": "DisclosuresRelatingToAmountRecommendedToBePaidAsDividend",
+        "headings": [
+          "dividend"
+        ],
+        "text": true
+      },
+      {
+        "element": "DetailsOfDirectorsOrKeyManagerialPersonnelsWhoWereAppointedOrHaveResignedDuringYearTextBlock",
+        "headings": [
+          "directors\\s*(&|and)\\s*key\\s+managerial",
+          "directors\\s+and\\s+kmp",
+          "appointment.*resignation.*director"
+        ]
+      },
+      {
+        "element": "DetailsOnPolicyDevelopmentAndImplementationByCompanyOnCorporateSocialResponsibilityInitiativesTakenDuringYearTextBlock",
+        "headings": [
+          "corporate\\s+social\\s+responsibility",
+          "^csr\\b"
+        ]
+      },
+      {
+        "element": "DisclosuresInDirectorsResponsibilityStatement",
+        "headings": [
+          "directors['’]?\\s+responsibility\\s+statement"
+        ],
+        "text": true
+      },
+      {
+        "element": "ParticularsOfLoansGuaranteeInvestmentUnderSection186TextBlock",
+        "headings": [
+          "section\\s+186",
+          "loans,?\\s+guarantees?\\s+(or|and)\\s+investments"
+        ]
+      },
+      {
+        "element": "ParticularsOfContractsArrangementsWithRelatedPartiesUnderSubSection1OfSection188TextBlock",
+        "headings": [
+          "related\\s+part(y|ies)",
+          "section\\s+188"
+        ]
+      },
+      {
+        "element": "DetailsRegardingEnergyConservation",
+        "headings": [
+          "^conservation\\s+of\\s+energy\\W*$"
+        ],
+        "text": true
+      },
+      {
+        "element": "DetailsRegardingTechnologyAbsorption",
+        "headings": [
+          "^technology\\s+absorption"
+        ],
+        "text": true
+      },
+      {
+        "element": "DetailsRegardingForeignExchangeEarningsAndOutgo",
+        "headings": [
+          "^foreign\\s+exchange\\s+earnings"
+        ],
+        "text": true
+      },
+      {
+        "element": "DisclosureOfCompaniesWhichHaveBecomeOrCeasedToBeItsSubsidiariesJointVenturesOrAssociateCompaniesDuringYearTextBlock",
+        "headings": [
+          "subsidiar(y|ies).*(joint\\s+ventures?|associate)",
+          "holding.*joint\\s+ventures?"
+        ]
+      },
+      {
+        "element": "DetailsRelatingToDepositsCoveredUnderChapterVOfCompaniesActTextBlock",
+        "headings": [
+          "^deposits?\\b",
+          "public\\s+deposits"
+        ]
+      },
+      {
+        "element": "DetailsOfDepositsWhichAreNotInComplianceWithRequirementsOfChapterVOfCompaniesActTextBlock",
+        "headings": [
+          "^deposits?\\b",
+          "public\\s+deposits"
+        ]
+      },
+      {
+        "element": "DetailsOfSignificantAndMaterialOrdersPassedByRegulatorsOrCourtsOrTribunalsImpactingGoingConcernStatusAndCompanysOperationsInFutureTextBlock",
+        "headings": [
+          "significant\\s+(and\\s+)?material\\s+orders",
+          "orders\\s+passed\\s+by"
+        ]
+      },
+      {
+        "element": "DetailsRegardingAdequacyOfInternalFinancialControlsWithReferenceToFinancialStatementsTextBlock",
+        "headings": [
+          "internal\\s+financial\\s+controls?",
+          "internal\\s+control\\s+systems?"
+        ]
+      },
+      {
+        "element": "DisclosureOfStatementOnDevelopmentAndImplementationOfRiskManagementPolicyTextBlock",
+        "headings": [
+          "risk\\s+management"
+        ]
+      },
+      {
+        "element": "DisclosureOfStatementOnDeclarationGivenByIndependentDirectorsUnderSubSection6OfSection149TextBlock",
+        "headings": [
+          "declaration.*independent\\s+directors",
+          "independent\\s+directors"
+        ]
+      },
+      {
+        "element": "DisclosureForCompaniesCoveredUnderSubSection1OfSection178OnDirectorsAppointmentAndRemunerationIncludingOtherMattersProvidedUnderSubSection3OfSection178TextBlock",
+        "headings": [
+          "section\\s+178",
+          "nomination\\s+and\\s+remuneration"
+        ]
+      },
+      {
+        "element": "DisclosureOfAppointmentAndRemunerationOfManagerialPersonnelsTextBlock",
+        "headings": [
+          "particulars\\s+of\\s+employees",
+          "remuneration\\s+of\\s+(managerial|directors)"
+        ]
+      },
+      {
+        "element": "DisclosureOfExtractOfAnnualReturnAsProvidedUnderSubSection3OfSection92TextBlock",
+        "headings": [
+          "annual\\s+return"
+        ]
+      },
+      {
+        "element": "DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany",
+        "headings": [
+          "material\\s+changes"
+        ],
+        "text": true
+      }
+    ],
+    "numbers": [
+      {
+        "element": "NumberOfMeetingsOfBoard",
+        "headings": [
+          "meetings?\\s+of\\s+the\\s+board",
+          "board\\s+meetings?"
+        ],
+        "pattern": "met\\s+(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\s+times?"
+      }
+    ],
+    "annexures": [
+      {
+        "element": "DetailsCSRPolicyTextBlock",
+        "headings": [
+          "brief\\s+outline\\s+on\\s+csr\\s+policy",
+          "csr\\s+policy"
+        ]
+      },
+      {
+        "element": "DisclosureOfCompositionOfCSRCommitteeTextBlock",
+        "headings": [
+          "composition\\s+of\\s+(the\\s+)?csr\\s+committee"
+        ]
+      }
+    ],
+    "boundaries": [
+      "meetings?\\s+of\\s+the\\s+board",
+      "board\\s+meetings?",
+      "internal\\s+complaints",
+      "bankers",
+      "acknowledg",
+      "auditors?\\b",
+      "statutory\\s+auditors?",
+      "secretarial\\s+audit",
+      "cost\\s+(records|audit)",
+      "sexual\\s+harassment",
+      "research\\s+and\\s+development",
+      "particulars\\s+of\\s+employees",
+      "explanations?\\s+or\\s+comments",
+      "independent\\s+auditors?\\s+report",
+      "re-?appointment",
+      "share\\s+capital",
+      "vigil\\s+mechanism",
+      "insolvency",
+      "one\\s+time\\s+settlement",
+      "detailed\\s+reasons\\s+for\\s+revision",
+      "review\\s+of\\s+operations",
+      "the\\s+state\\s+of",
+      "dividend",
+      "transfer\\s+to\\s+reserves",
+      "conservation\\s+of\\s+energy",
+      "technology\\s+absorption",
+      "foreign\\s+exchange",
+      "deposits?\\b",
+      "subsidiar",
+      "risk\\s+management",
+      "internal\\s+financial",
+      "material\\s+changes",
+      "annual\\s+return",
+      "directors\\s*(&|and)\\s*key",
+      "corporate\\s+social",
+      "directors['’]?\\s+responsibility",
+      "related\\s+part",
+      "loans,?\\s+guarantees",
+      "change\\s+in\\s+(the\\s+)?nature",
+      "financial\\s+(summary|highlights|results)",
+      "the\\s+reasons\\s+for\\s+the\\s+board",
+      "vigil",
+      "disclosure\\s+on\\s+sexual"
+    ],
+    "not_present": "Not applicable",
+    "not_present_elements": [
+      "DisclosureOfChangeInNatureOfBusinessTextBlock",
+      "DisclosureOfCompaniesWhichHaveBecomeOrCeasedToBeItsSubsidiariesJointVenturesOrAssociateCompaniesDuringYearTextBlock",
+      "DetailsRelatingToDepositsCoveredUnderChapterVOfCompaniesActTextBlock",
+      "DetailsOfDepositsWhichAreNotInComplianceWithRequirementsOfChapterVOfCompaniesActTextBlock",
+      "DetailsOfSignificantAndMaterialOrdersPassedByRegulatorsOrCourtsOrTribunalsImpactingGoingConcernStatusAndCompanysOperationsInFutureTextBlock",
+      "DisclosureOfStatementOnDeclarationGivenByIndependentDirectorsUnderSubSection6OfSection149TextBlock",
+      "DisclosureForCompaniesCoveredUnderSubSection1OfSection178OnDirectorsAppointmentAndRemunerationIncludingOtherMattersProvidedUnderSubSection3OfSection178TextBlock",
+      "DisclosureOfExtractOfAnnualReturnAsProvidedUnderSubSection3OfSection92TextBlock",
+      "ParticularsOfLoansGuaranteeInvestmentUnderSection186TextBlock",
+      "ParticularsOfContractsArrangementsWithRelatedPartiesUnderSubSection1OfSection188TextBlock",
+      "DetailsOfMaterialChangesAndCommitmentOccurredDuringPeriodAffectingFinancialPositionOfCompany",
+      "DisclosureOfAppointmentAndRemunerationOfManagerialPersonnelsTextBlock",
+      "DisclosureOfStatementOnDevelopmentAndImplementationOfRiskManagementPolicyTextBlock"
+    ]
+  },
+  "auditors_report": {
+    "start": [
+      "independent\\s+auditors?['’]?\\s+report",
+      "^auditors?['’]?\\s+report\\s+to\\s+the\\s+members"
+    ],
+    "end": []
+  },
+  "accounting_policies": {
+    "_comment": "The accounting-policy note, cut at each Accounting Standard's heading ('AS 9: Revenue Recognition'); each standard's policy is the text block MCA asks for it. Source: the note the CS accepted (profile note_textblocks), never last year's figures.",
+    "source": "DisclosureOfAccountingPoliciesExplanatoryTextBlock",
+    "heading": "^\\s*AS\\s*-?\\s*(\\d+)\\b",
+    "standards": {
+      "2": [
+        "DisclosureOfNotesOnInventoriesExplanatoryTextBlock",
+        "AccountingPolicyOnInventoriesTextBlock"
+      ],
+      "3": [
+        "DisclosureOfCashFlowStatementExplanatoryTextBlock"
+      ],
+      "4": [
+        "DisclosureOfContingentLiabilitiesExplanatoryTextBlock"
+      ],
+      "9": [
+        "DisclosureOfRevenueExplanatoryTextBlock"
+      ],
+      "10": [
+        "DisclosureOfAccountingPolicyOnTangibleAssetsTextBlock",
+        "DisclosureOfNotesOnTangibleAssetsExplanatoryTextBlock"
+      ],
+      "11": [
+        "DisclosureOfNotesOnEffectOfChangesInForeignExchangeRatesExplanatoryTextBlock"
+      ],
+      "12": [
+        "DisclosureOfNotesOnGovernmentGrantsExplanatoryTextBlock",
+        "AccountingPolicyAdoptedForGovernmentGrantsTextBlock"
+      ],
+      "13": [
+        "AccountingPolicyForDeterminationOfCarryingAmountOfInvestmentsTextBlock"
+      ],
+      "15": [
+        "DisclosureOfEmployeeBenefitsExplanatoryTextBlock"
+      ],
+      "16": [
+        "DisclosureOfNotesOnBorrowingCostsExplanatoryTextBlock"
+      ],
+      "17": [
+        "DisclosureOfEnterprisesReportableSegmentsExplanatoryTextBlock"
+      ],
+      "18": [
+        "DisclosureOfNotesOnRelatedPartyExplanatoryTextBlock"
+      ],
+      "19": [
+        "DisclosureOfLeasesExplanatoryTextBlock"
+      ],
+      "20": [
+        "DisclosureOfEarningsPerShareExplanatoryTextBlock"
+      ],
+      "22": [
+        "DisclosureOfNotesOnIncomeTaxesExplanatoryTextBlock"
+      ],
+      "26": [
+        "DisclosureOfNotesOnIntangibleAssetsExplanatoryTextBlock"
+      ],
+      "29": [
+        "DisclosureOfNotesOnOtherProvisionsContingentLiabilitiesAndContingentAssetsExplanatoryTextBlock",
+        "DisclosureOfOtherProvisionsExplanatoryTextBlock"
+      ]
+    }
+  }
+}

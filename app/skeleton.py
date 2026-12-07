@@ -252,13 +252,20 @@ def prior_year_carry(facts, contexts, rp, cin, last, db, rules, level) -> dict:
     own prior-year column, other than opening balances; "typed_skipped"}."""
     from app.services import _descendants
     out = {"add": [], "contexts": [], "dropped": [], "ours": 0, "ours_differ": 0,
-           "restated": 0, "earlier": 0, "typed_skipped": 0, "note": None}
-    if last["level"] != level:
-        # converting between levels loses precision — never done
-        out["note"] = (f"Last year's filing is in {last['level'] or 'an undeclared rounding'}"
-                       f", this one in {level} — prior-year figures were not carried "
-                       f"from it (they cannot be converted without losing precision).")
-        return out
+           "restated": 0, "earlier": 0, "typed_skipped": 0, "imprecise": 0,
+           "note": None}
+    # Another declared level is not itself a conversion: a figure that is
+    # already an exact multiple of THIS filing's unit is carried as it stands
+    # (Skynet: last year declared Lakhs, its figures were exact thousands).
+    # A figure that would need rounding to this level is never carried.
+    exact_only = last["level"] != level
+    if exact_only:
+        from engine.rounding import is_valid_level, level_quantum
+        quantum = level_quantum(level) if is_valid_level(level) else None
+        if quantum is None:
+            out["note"] = (f"Last year's filing is in {last['level'] or 'an undeclared rounding'}"
+                           f", this one in {level} — prior-year figures were not carried.")
+            return out
     by_id = {c.id: c for c in contexts}
     ours = {}
     for f in facts:
@@ -281,6 +288,9 @@ def prior_year_carry(facts, contexts, rp, cin, last, db, rules, level) -> dict:
         key = (f.element, lc.signature())
         if unit is None or key in seen or not _dims_ok(db, lc.dims):
             continue                         # text, a date, or not in this taxonomy
+        if exact_only and unit[0] == "INR" and value % quantum != 0:
+            out["imprecise"] += 1            # would need rounding: never carried
+            continue
         seen.add(key)
         theirs.append((f, lc, value, unit, key))
 
@@ -542,6 +552,10 @@ def complete(facts, contexts, *, rp, cin, db, last_year_xml=None, answers=None,
         left += (f" {_n(got['typed_skipped'], 'figure')} about numbered parties "
                  f"(directors, shareholders, related parties) not carried: this "
                  f"filing numbers them itself.")
+    if got.get("imprecise"):
+        left += (f" {_n(got['imprecise'], 'figure')} not carried: last year's filing "
+                 f"declared another rounding level and these would need rounding "
+                 f"to this one.")
     _settle(
         out, CARRY, got["add"], got["contexts"], answers, db,
         lambda f, c: ("opening balance in last year's filing"

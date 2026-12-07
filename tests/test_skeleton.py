@@ -303,13 +303,19 @@ def test_a_member_that_is_not_on_its_axis_is_not_rebuilt(tmp_path, db, tx):
     assert got["add"] == [] and got["contexts"] == []
 
 
-def test_another_rounding_level_carries_nothing_and_says_why(tmp_path, db, tx):
+def test_another_rounding_level_carries_only_what_needs_no_rounding(tmp_path, db, tx):
+    # last year declared Lakhs, this filing is in Thousands: a figure that is
+    # already an exact multiple of a thousand is carried as it stands; one that
+    # would have to be rounded to get there is never carried, and is counted
+    a, b = tx["lines"][0], tx["lines"][1]
     _, ctxs, _, _ = _contexts(db, LAST_FY, tx)
     with rounding_level(LEVEL):
-        xml = _write(tmp_path, db, ctxs, [_fact(db, tx["lines"][0], "I_CY", 400000)],
+        xml = _write(tmp_path, db, ctxs, [_fact(db, a, "I_CY", 400000),
+                                          _fact(db, b, "I_CY", 400500)],
                      level="Lakhs")
     got, _ = _carry(db, tx, xml)
-    assert got["add"] == [] and "Lakhs" in got["note"] and LEVEL in got["note"]
+    assert [(f.element, f.value) for f, _ in got["add"]] == [(a, "400000")]
+    assert got["imprecise"] == 1
 
 
 def test_a_carried_line_that_breaks_a_filed_prior_year_total_is_dropped(tmp_path, db, tx):
@@ -612,7 +618,13 @@ def test_generate_offers_then_files_what_the_cs_accepts(tmp_path, db, tx):
     zeros = next(d for d in out["decisions"] if d["kind"] == skeleton.ZEROS)
     services.answer_skeleton(mem, FY, skeleton.ZEROS, zeros["key"], "yes", confirmed_by="Test CS")
     out = gen(last_year_xml=last)
-    assert out["fact_count"] == plain["fact_count"] + 5
+    # the zero cell is already filed: its prior year was carried above and MCA's
+    # year pairing makes this year nil too, so saying yes adds nothing twice
+    assert out["fact_count"] == plain["fact_count"] + 4
+    _, ctxs2, _, facts2, _ = parse_instance(io.BytesIO(out["xml"]))
+    ends = {c.id: c.period[-1] for c in ctxs2 if not c.dims}
+    assert {ends[f.context_id] for f in facts2
+            if f.element == tx["lines"][2] and f.context_id in ends} == {rp.cy_end, rp.py_end}
     assert not [d for d in out["decisions"] if d.get("optional")]
     assert {f.code for f in out["report"].findings} >= {"PY_CARRIED", "ZEROS_FILED"}
     with pytest.raises(ValueError):                 # not a decision, or nobody's
@@ -625,7 +637,8 @@ def test_generate_offers_then_files_what_the_cs_accepts(tmp_path, db, tx):
     # again as a question that blocks until it is answered
     other = _last_year_for_workbook(tmp_path, db, tx, cell=56000)
     out = gen(last_year_xml=other)
-    assert out["fact_count"] == plain["fact_count"] + 1              # the zero still stands
+    # the zero still stands, and MCA's year pairing files its other year too
+    assert out["fact_count"] == plain["fact_count"] + 2
     warned = [f for f in out["report"].findings if f.code == "PY_CARRY_CHANGED"]
     assert len(warned) == 1 and warned[0].severity == Severity.WARNING
     assert "yes to 4 prior-year figures" in warned[0].message

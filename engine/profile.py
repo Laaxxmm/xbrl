@@ -380,14 +380,29 @@ def textblock_facts(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS,
     """Build textblock disclosure facts from report DOCX files. report_docx
     maps a source key (e.g. 'directors_report') to a .docx path; each bound
     element gets a fact whose value is the report's HTML (textBlockItemType is
-    non-numeric, so no unit). Text is read deterministically (Guardrail 6)."""
+    non-numeric, so no unit). Text is read deterministically (Guardrail 6).
+
+    Each report is taken from where it actually starts (extraction.
+    report_sections): an AGM notice before the board's report, or cover pages
+    before the auditor's report, are not part of either. The report is looked
+    for in its own slot first, then in the other upload (the two are often
+    swapped or combined); only when neither holds its start is the whole
+    document filed, as before."""
     from extraction.docx_text import extract_docx
+    from extraction.report_sections import report_html
     facts = []
+    paths = [p for p in (report_docx or {}).values() if p and os.path.exists(p)]
     for g in load_textblock_bindings(fields_path, db):
-        path = report_docx.get(g["source"])
-        if not path or not os.path.exists(path):
+        own = report_docx.get(g["source"])
+        if not own or not os.path.exists(own):
             continue
-        html = extract_docx(path).to_html()
+        html = ""
+        for path in [own] + [p for p in paths if p != own]:
+            html = report_html(path, g["source"])
+            if html:
+                break
+        if not html:
+            html = extract_docx(own).to_html()
         if html:
             facts.append(Fact(element=g["element"], context_id=context_id,
                               value=html))
@@ -403,6 +418,11 @@ def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
     for g in load_dimensional_groups(fields_path, db):
         axis_qname = db.element(g["axis"])["qname"]   # resolve prefix from DB
         entities = profile.get(g["source"], [])
+        # a table whose rows need a field (directors signing: a DIN) holds
+        # only the entities that have it — a company secretary signs without
+        # a DIN and is no row of a directors' signing table
+        if g.get("require"):
+            entities = [e for e in entities if str(e.get(g["require"]) or "").strip()]
         for i, entity in enumerate(entities, start=1):
             ctx = generate_typed_dim_contexts(
                 db, axis_qname, "D_CY", period,
@@ -667,7 +687,8 @@ def _ppe_cfg(db, fields_path: str = DEFAULT_FIELDS, schedule: str = "ppe_schedul
     if not cfg:
         raise LookupError(f"profile_fields.json has no {schedule} binding")
     names = ([v for k, v in cfg.items() if isinstance(v, str) and k != "class_members"]
-             + list(cfg.get("movement_elements", {}).values()))
+             + list(cfg.get("movement_elements", {}).values())
+             + [n for ns in cfg.get("zero_grid", {}).values() for n in ns])
     bad = sorted(n for n in names if db.element(n) is None)
     if bad:
         raise LookupError(f"{schedule} names absent from taxonomy.db: {bad}")
@@ -684,6 +705,9 @@ def _ppe_cfg(db, fields_path: str = DEFAULT_FIELDS, schedule: str = "ppe_schedul
         "GROSS": q(cfg["gross_member"]), "ACC": q(cfg["accumulated_member"]),
         "element": cfg["element"], "roles": roles,
         "movement": cfg.get("movement_elements", {}),
+        "grid": {"GROSS": cfg.get("zero_grid", {}).get("gross", []),
+                 "ACC": cfg.get("zero_grid", {}).get("accumulated", []),
+                 None: cfg.get("zero_grid", {}).get("net", [])},
     }
 
 
@@ -735,6 +759,7 @@ def asset_schedule_facts(rows: list, db, rp, cin: str = "",
     tree = domain_parents(db, split_qname(c["CLASS"])[1], c["roles"])
     D0 = Decimal(0)
     cells, short = {}, set()         # (level, carry, base, element) -> figure
+    grid_cells = set()               # (carry, element) MCA's table files even at 0
     issues = issues if issues is not None else []
 
     def put(ok, levels, carry, base, element, value):
@@ -768,16 +793,38 @@ def asset_schedule_facts(rows: list, db, rp, cin: str = "",
             put(acc is not None, levels, "ACC", base, bal, acc)
             put(g is not None and acc is not None, levels, None, base, bal,
                 None if g is None or acc is None else g - acc)
-        for key, v in (("additions", add), ("disposals", disp), ("disposals_others", disp)):
+        for key, v in (("additions", add), ("additions_total", add),
+                       ("disposals", disp), ("disposals_others", disp)):
             if key in mv:
                 put(True, levels, "GROSS", "D_CY", mv[key], v)
         if "depreciation" in mv:
             put(True, levels, "ACC", "D_CY", mv["depreciation"], dep)
         both = g_ties and a_ties
-        for key, v in (("additions", add), ("disposals", disp - back),
+        for key, v in (("additions", add), ("additions_total", add),
+                       ("disposals", disp - back),
                        ("disposals_others", disp - back), ("depreciation", -dep)):
             if key in mv:
                 put(both, levels, None, "D_CY", mv[key], v)
+        # every other movement MCA's table expects: the roll-forward proves it
+        # nil (opening + the movements read = closing, on both sides), so
+        # each is filed as 0 at the levels it belongs to. A class that does
+        # not tie files none of them, and nothing above it does either.
+        filed_here = {
+            "GROSS": {mv.get(k) for k in ("additions", "additions_total", "disposals",
+                                          "disposals_others", "changes")},
+            "ACC": {mv.get(k) for k in ("depreciation", "changes")},
+            None: {mv.get(k) for k in ("additions", "additions_total", "disposals",
+                                       "disposals_others", "depreciation", "changes")},
+        }
+        written_back = {mv.get("disposals"), mv.get("disposals_others")}
+        for carry, grid in c["grid"].items():
+            ties = {"GROSS": g_ties, "ACC": a_ties, None: both}[carry]
+            for element in grid:
+                if element in filed_here[carry]:
+                    continue             # filed above from the schedule's figure
+                ok = ties and not (carry == "ACC" and back and element in written_back)
+                put(ok, levels, carry, "D_CY", element, D0)
+                grid_cells.add((carry, element))
         if "changes" in mv:
             put(g_ties, levels, "GROSS", "D_CY", mv["changes"], add - disp)
             put(a_ties and not back, levels, "ACC", "D_CY", mv["changes"], dep)
@@ -798,8 +845,15 @@ def asset_schedule_facts(rows: list, db, rp, cin: str = "",
     unit_id, decimals = derive_unit("monetaryItemType")
     sub_tag = re.sub(r"(Assets)?Member$", "", split_qname(c["OWNED"])[1])
     contexts, facts = {}, []
+    # a movement the schedule read (additions, disposals, the charge, the
+    # total change) is part of the grid too: filed even at 0 when the class
+    # ties, as the accepted filings carry it
+    for carry, grid in c["grid"].items():
+        for element in grid:
+            grid_cells.add((carry, element))
     for (lv, carry, base, element), v in cells.items():
-        if (lv, carry, base, element) in short or (element != bal and not v) \
+        if (lv, carry, base, element) in short \
+                or (element != bal and not v and (carry, element) not in grid_cells) \
                 or (lv is None and carry is None and element == bal):
             continue
         dims = ((ExplicitDim(c["CLASS"], db.element(lv)["qname"]), ExplicitDim(c["SUB"], c["OWNED"]))

@@ -131,8 +131,10 @@ def test_textblock_facts_from_reports(db):
     assert "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock" in by_el
     assert "DisclosureInAuditorsReportExplanatoryTextBlock" in by_el
     bod = by_el["DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"]
-    assert bod.unit_id is None and "<p>" in bod.value      # non-numeric HTML
-    assert len(bod.value) > 200
+    # non-numeric HTML, in the tags MCA's checker accepts, and the report is
+    # taken from where it actually starts (no AGM notice or cover pages)
+    assert bod.unit_id is None and bod.value.startswith("<span>")
+    assert "<br />" in bod.value and len(bod.value) > 200
 
 
 def test_textblock_facts_emit_under_d_cy(db):

@@ -215,6 +215,62 @@ FRIENDLY_ERRORS = {
         "fix": "Correct it where it was entered (Company details, the "
                "disclosures, or the line's element on Review), then generate "
                "again."},
+    "MCA_V51_REQUIRED": {
+        "what": "MCA's validation tool requires these elements and the filing "
+                "does not carry them.",
+        "fix": "Most are filled once every note line is confirmed on Review. "
+               "What is left is answered on Disclosures."},
+    "MCA_V51_DETAIL": {
+        "what": "A line is filed with none of its detail. MCA needs at least "
+                "one detail line under each of these.",
+        "fix": "Confirm that line's note on Review so its breakdown is filed."},
+    "MCA_V51_REQUIRES": {
+        "what": "MCA requires another element beside one that is filed.",
+        "fix": "Confirm the statement line it belongs to, or answer it on "
+               "Disclosures."},
+    "MCA_V51_TABLE": {
+        "what": "A table row is missing something MCA requires of every row "
+                "(a date of birth, a shareholding, a turnover).",
+        "fix": "Fill the missing details on Company details or Disclosures."},
+    "MCA_V51_MOVEMENT": {
+        "what": "An asset balance is filed at a year end without that year's "
+                "movement, which MCA rejects.",
+        "fix": "Check the fixed-asset schedule has both years' columns."},
+    "MCA_V51_PAIR": {
+        "what": "A figure is filed for one year only. MCA wants both years.",
+        "fix": "Check the workbook's prior-year column for that line."},
+    "MCA_V51_HTML": {
+        "what": "A text block uses HTML tags MCA's checker rejects.",
+        "fix": "Report this — the tool cleans report HTML and should have "
+               "caught it."},
+    "MCA_REQUIRED_UNANSWERED": {
+        "what": "MCA requires these and they are not in the workbook, the "
+                "reports or last year's filing. Nothing was guessed.",
+        "fix": "Answer them on Disclosures, or confirm the note line that "
+               "carries the figure on Review."},
+    "MCA_WAITS_FOR_NOTE": {
+        "what": "MCA requires these and the workbook's note for their line "
+                "still has lines to confirm, so nothing was filed for them "
+                "(filing 0 could be wrong).",
+        "fix": "Confirm the note's lines on Review; they are then filed from "
+               "the workbook."},
+    "MCA_NIL_DISCLOSURE": {
+        "what": "Required by MCA, not printed in the workbook, and the filed "
+                "figures prove them nil, so they are filed as 0.",
+        "fix": "Nothing to do unless one of them is not nil — then confirm "
+               "its line on Review."},
+    "MCA_PROFILE_DIFFERS": {
+        "what": "A person's details differ between Company details and last "
+                "year's accepted filing. Nothing was overwritten.",
+        "fix": "Check which is right on Company details."},
+    "MCA_NOT_IN_BOARD_REPORT": {
+        "what": "The board's report makes no such disclosure, so each is "
+                "filed as 'Not applicable'.",
+        "fix": "If one does apply to the company, enter it on Disclosures."},
+    "MCA_COMPLETION_FAILED": {
+        "what": "The MCA completion step could not run. The rest of the "
+                "filing is unaffected.",
+        "fix": "Report this."},
     "NIL_UNKNOWN": {
         "what": "Some note disclosures (e.g. quoted/unquoted investments, "
                 "receivables over six months) weren't filed because the "
@@ -2831,9 +2887,11 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # the parts of each statement line that its note breaks it into, as the
     # CS confirmed them on Review (app/note_lines.py)
     from app import note_lines as breakdowns
+    open_note_parents = []            # statement lines whose note waits for the CS
     try:
         breakdown_facts, breakdown_issues = breakdowns.confirmed_facts(
-            xlsx_path, db, memory, items, labels, confirmed, signs, facts, note_lines)
+            xlsx_path, db, memory, items, labels, confirmed, signs, facts, note_lines,
+            open_parents=open_note_parents)
     except Exception as exc:              # the filing is then exactly as without notes
         logging.exception("note breakdowns could not be filed: %s", xlsx_path)
         breakdown_facts, breakdown_issues = [], [breakdowns.failed(exc)]
@@ -2886,7 +2944,38 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # detail under several statement lines. Fill only what the filed facts
     # already prove: a parent as the sum of its present children, a line's
     # total in its residual "other" bucket when the workbook gives no detail.
-    facts, mca_added = complete_mca_structure(facts, contexts, db, rp)
+    facts, mca_added = complete_mca_structure(facts, contexts, db, rp,
+                                              open_parents=set(open_note_parents))
+
+    # what MCA V5.1 requires that the statements do not carry: the board's
+    # report section by section, last year's accepted answers, the period's own
+    # dates, nil for a required amount the workbook has no line for — each
+    # reported by its source (engine/mca_required.py)
+    from validators import mca_v51
+    from engine.mca_required import complete_required, last_year_view
+    from extraction.report_sections import sections as read_report_sections
+    from extraction.notes import extract_shareholders
+    required_notes = {}
+    try:
+        v51_rules = mca_v51.rules(db)
+        found_sections = read_report_sections(list((report_docx or {}).values()))
+        last_view = None
+        if last_year_xml:
+            _, lctx, _, lfacts, _ = parse_instance(last_year_xml)
+            last_view = last_year_view(lctx, lfacts, rp)
+        holders = [{"name": h.name, "shares": h.shares, "percentage": h.percentage}
+                   for h in extract_shareholders(xlsx_path, stmts)]
+        facts, contexts, required_notes = complete_required(
+            facts, contexts, db, rp, cin=cin, rules=v51_rules, profile=profile,
+            report=found_sections, last_year=last_view, shareholders=holders,
+            statement_elements={e for e in confirmed if e},
+            carried={id(f) for f in skel["facts"]},
+            open_parents=set(open_note_parents),
+            never_nil=set(nil_unknown),
+            derived={(a["element"], a["context"]) for a in mca_added if a.get("residual")})
+    except Exception as exc:          # never let it stop a filing
+        logging.exception("MCA required-element completion failed")
+        required_notes = {"failed": [type(exc).__name__]}
 
     # XBRL needs one fact per (element, context, unit); a cash balance shown on
     # both the balance sheet and the cash flow is the same fact. Then MCA's
@@ -2965,6 +3054,64 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                        f"so MCA's tangible/intangible table is complete. Check "
                        f"them on Preview; enter last year's movement on the "
                        f"fixed-assets schedule if it was not nil.", element=None)
+    said = {
+        "report": ("MCA_FROM_BOARD_REPORT", "read from the board's report"),
+        "policies": ("MCA_FROM_ACCOUNTING_POLICIES",
+                     "cut from the accounting-policy note by Accounting Standard"),
+        "not_in_report": ("MCA_NOT_IN_BOARD_REPORT",
+                          "filed as 'Not applicable' because the board's report makes no "
+                          "such disclosure — correct any that applies on Disclosures"),
+        "last_year": ("MCA_FROM_LAST_YEAR",
+                      "taken from last year's accepted filing (its current year is this "
+                      "filing's prior year; a director's standing details by DIN)"),
+        "period": ("MCA_FROM_PERIOD", "the prior year's own dates"),
+        "signing": ("MCA_FROM_SIGNING",
+                    "the board meeting that approved the accounts, dated the day the "
+                    "directors signed them"),
+        "nil": ("MCA_NIL_DISCLOSURE",
+                "required by MCA, not printed in the workbook, filed as nil"),
+        "pairing": ("MCA_PAIRED_NIL", "filed for one year only; the other year is nil"),
+        "pairing_calc": ("MCA_PAIRED_FROM_CALC",
+                         "filed for one year only; the other year is what the taxonomy's "
+                         "calculation makes it from the filed lines"),
+        "single_product": ("MCA_SINGLE_PRODUCT",
+                           "the only principal product: its turnover is revenue from "
+                           "operations"),
+        "workbook": ("MCA_FROM_WORKBOOK_NOTE", "read from the workbook's shareholding note"),
+        "dropped": ("MCA_CARRIED_DROPPED",
+                    "carried from last year with no figure this year, so left out (MCA "
+                    "rejects one year without the other)"),
+        "conflicts": ("MCA_PROFILE_DIFFERS",
+                      "the profile disagrees with last year's accepted filing — check "
+                      "which is right on Company details"),
+        "unanswered": ("MCA_REQUIRED_UNANSWERED",
+                       "required by MCA and not found in the workbook, the reports or "
+                       "last year's filing — answer on Disclosures"),
+        "failed": ("MCA_COMPLETION_FAILED", "could not be completed — report this"),
+        "note_open": ("MCA_WAITS_FOR_NOTE",
+                      "required by MCA and held back because the workbook's note for its "
+                      "line still has lines to confirm on Review — confirm the note and "
+                      "they are filed from it"),
+    }
+    for source, entries in sorted(required_notes.items()):
+        if not entries or source not in said:
+            continue
+        code, what = said[source]
+        shown = "; ".join(dict.fromkeys(entries))
+        report.add(code, Severity.WARNING,
+                   f"{len(set(entries))} {what}: {shown[:900]}"
+                   + (" …" if len(shown) > 900 else ""), element=None)
+    # the V5.1 pre-check: one finding per rule, not one per element, so the
+    # Generate screen stays readable when a filing is far from complete
+    try:
+        for code, found in mca_v51.by_rule(mca_v51.check(facts, contexts, db, rp)).items():
+            shown = "; ".join(dict.fromkeys(f.message for f in found))
+            report.add(code, Severity.WARNING,
+                       f"{len(found)} {mca_v51.RULE_TITLES.get(code, 'MCA V5.1 finding')}"
+                       f" — {shown[:900]}" + (" …" if len(shown) > 900 else ""),
+                       element=found[0].element)
+    except Exception:
+        logging.exception("MCA V5.1 pre-check failed")
     if last_year_taxonomy == "ind-as":
         report.add("LAST_YEAR_TAXONOMY", Severity.WARNING,
                    "The uploaded last-year XML is an Ind-AS filing, but this "

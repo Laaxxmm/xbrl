@@ -91,7 +91,8 @@
           "field": "date_signing_board_report",
           "element": "DateOfSigningBoardReport"
         }
-      ]
+      ],
+      "require": "din"
     },
     {
       "id": "directors_signing_fs",
@@ -114,7 +115,8 @@
           "field": "date_signing_fs",
           "element": "DateOfSigningOfFinancialStatementsByDirector"
         }
-      ]
+      ],
+      "require": "din"
     },
     {
       "id": "kmp",
@@ -1085,7 +1087,46 @@
     "roles": [
       "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesTangibleAssets"
     ],
-    "class_members": "ppe_class_members"
+    "class_members": "ppe_class_members",
+    "zero_grid": {
+      "gross": [
+        "AcquisitionsThroughBusinessCombinationsTangibleAssets",
+        "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
+        "ChangesInTangibleAssets",
+        "DisposalsTangibleAssets",
+        "DisposalsTangibleAssetsOthers",
+        "DisposalsTangibleAssetsThroughDemergers",
+        "IncreaseDecreaseThroughNetExchangeDifferencesTangibleAssets",
+        "OtherAdjustmentsTangibleAssets",
+        "OtherAdjustmentsTangibleAssetsOthers",
+        "RevaluationIncreaseDecreaseTangibleAssets"
+      ],
+      "accumulated": [
+        "ChangesInTangibleAssets",
+        "DepreciationTangibleAssets",
+        "DisposalsTangibleAssets",
+        "DisposalsTangibleAssetsOthers",
+        "ImpairmentLossRecognisedInProfitOrLossTangibleAssets",
+        "OtherAdjustmentsTangibleAssets",
+        "OtherAdjustmentsTangibleAssetsOthers",
+        "ReversalOfImpairmentLossRecognisedInProfitOrLossTangibleAssets"
+      ],
+      "net": [
+        "AcquisitionsThroughBusinessCombinationsTangibleAssets",
+        "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
+        "ChangesInTangibleAssets",
+        "DepreciationTangibleAssets",
+        "DisposalsTangibleAssets",
+        "DisposalsTangibleAssetsOthers",
+        "DisposalsTangibleAssetsThroughDemergers",
+        "ImpairmentLossRecognisedInProfitOrLossTangibleAssets",
+        "IncreaseDecreaseThroughNetExchangeDifferencesTangibleAssets",
+        "OtherAdjustmentsTangibleAssets",
+        "OtherAdjustmentsTangibleAssetsOthers",
+        "RevaluationIncreaseDecreaseTangibleAssets",
+        "ReversalOfImpairmentLossRecognisedInProfitOrLossTangibleAssets"
+      ]
+    }
   },
   "intangible_schedule": {
     "ties_to": "IntangibleAssets",
@@ -1096,11 +1137,63 @@
     "gross_member": "GrossCarryingAmountMember",
     "accumulated_member": "AccumulatedAmortizationAndImpairmentMember",
     "element": "IntangibleAssets",
-    "movement_elements": {},
+    "movement_elements": {
+      "additions": "AdditionsOtherThanThroughBusinessCombinationsIntangibleAssets",
+      "additions_total": "AdditionsToIntangibleAssets",
+      "disposals": "DisposalsIntangibleAssets",
+      "disposals_others": "DisposalsIntangibleAssetsOthers",
+      "depreciation": "AmortizationIntangibleAssets",
+      "changes": "ChangesInIntangibleAssets"
+    },
     "roles": [
       "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesIntangibleAssets"
     ],
-    "class_members": "intangible_class_members"
+    "class_members": "intangible_class_members",
+    "zero_grid": {
+      "gross": [
+        "AcquisitionsThroughBusinessCombinationsIntangibleAssets",
+        "AdditionsOtherThanThroughBusinessCombinationsIntangibleAssets",
+        "AdditionsThroughInternalDevelopment",
+        "AdditionsToIntangibleAssets",
+        "ChangesInIntangibleAssets",
+        "DisposalsIntangibleAssets",
+        "DisposalsIntangibleAssetsOthers",
+        "DisposalsIntangibleAssetsThroughDemergers",
+        "IncreaseDecreaseThroughNetExchangeDifferencesIntangibleAssets",
+        "OtherAdjustmentsIntangibleAssets",
+        "OtherAdjustmentsIntangibleAssetsOthers",
+        "RetirementsOfIntangibleAssets",
+        "RevaluationIncreaseDecreaseIntangibleAssets"
+      ],
+      "accumulated": [
+        "AmortizationIntangibleAssets",
+        "ChangesInIntangibleAssets",
+        "DisposalsIntangibleAssets",
+        "DisposalsIntangibleAssetsOthers",
+        "ImpairmentLossRecognisedInProfitOrLossIntangibleAssets",
+        "OtherAdjustmentsIntangibleAssets",
+        "OtherAdjustmentsIntangibleAssetsOthers",
+        "ReversalOfImpairmentLossRecognisedInProfitOrLossIntangibleAssets"
+      ],
+      "net": [
+        "AcquisitionsThroughBusinessCombinationsIntangibleAssets",
+        "AdditionsOtherThanThroughBusinessCombinationsIntangibleAssets",
+        "AdditionsThroughInternalDevelopment",
+        "AdditionsToIntangibleAssets",
+        "AmortizationIntangibleAssets",
+        "ChangesInIntangibleAssets",
+        "DisposalsIntangibleAssets",
+        "DisposalsIntangibleAssetsOthers",
+        "DisposalsIntangibleAssetsThroughDemergers",
+        "ImpairmentLossRecognisedInProfitOrLossIntangibleAssets",
+        "IncreaseDecreaseThroughNetExchangeDifferencesIntangibleAssets",
+        "OtherAdjustmentsIntangibleAssets",
+        "OtherAdjustmentsIntangibleAssetsOthers",
+        "RetirementsOfIntangibleAssets",
+        "RevaluationIncreaseDecreaseIntangibleAssets",
+        "ReversalOfImpairmentLossRecognisedInProfitOrLossIntangibleAssets"
+      ]
+    }
   },
   "company_identity_note": "Company-details screen: 'from: filing' fields are injected from the filing (CIN, period dates, and the nature of report - standalone or consolidated, chosen on Start and shown read-only), not typed; 'fixed' fields are set by the engine (every amount is filed in INR rounded to '000) and shown read-only; 'prefill: client_name' seeds the Step-1 company name. 'format_as' borrows a taxonomy type's format facets for an element the taxonomy types as plain text (the entity PAN); 'label' replaces an awkward taxonomy label.",
   "company_entities": [

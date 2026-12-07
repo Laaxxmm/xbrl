@@ -94,6 +94,58 @@ reference has Assets 5,090,163,000; the signed XML has 5,090,163,075,000.
 | HTML in text blocks | 45 | `<b>` (and other unsupported inline tags) inside the auditor's report text block | sanitize every text block: one outer `span`, keep `span/br/table/tr/td`, strip/convert unsupported tags; test against the MCA HTML rules |
 | Year-pair consistency | 112–127, 291–300, 353 etc. | a fact filed for one year has no counterpart | emit both years for every paired element (0 where nil), and both reporting-period dates |
 
+## 1a. Phases B, C and D, built generically (8 Dec 2026)
+
+No reference adoption, no element names in code: every list is config checked
+against `taxonomy.db` at load, and every added fact is reported by its source.
+
+- [x] **The V5.1 rules as data** — `data/mca_v51_rules.json`, transcribed from
+      a real V5.1 report: required elements by year, "at least one of" parents,
+      parent-requires-child pairs, table mandatory elements, year pairing, and
+      the memo lines no calculation can prove nil.
+- [x] **A local V5.1 mirror** — `validators/mca_v51.py`, run on the final facts
+      before sign-off. Calibrated against the two files we have: MCA's accepted
+      Skynet XML raises **0** findings; the XML V5.1 rejected raises **240**.
+      Findings are grouped one per rule on the Generate screen.
+- [x] **Required-element completion** — `engine/mca_required.py`. Sources, each
+      reported separately: the board's report section by section; the
+      accounting-policy note split by Accounting Standard; last year's accepted
+      answers (its current year is this filing's prior year, a director's
+      standing details by DIN); the period's own dates; the board meeting from
+      the signing date; the workbook's shareholding note; and nil.
+- [x] **The provable-zero rule.** A required amount is filed as 0 only when the
+      figures already filed prove it: every total it adds into is explained by
+      the non-residual parts beside it. A total nothing explains, a residual
+      bucket the tool itself filed, a line whose note still waits for the CS, a
+      cell the statements cannot vouch for (`NIL_UNKNOWN`), and a memo line
+      whose amount also sits inside another line are each never nil-filled —
+      they are listed for the CS instead. The blanket nil lists are gone.
+- [x] **The asset tables in full** — the whole movement grid for both years,
+      every movement type at the levels it belongs to, filed as 0 when the
+      class ties (`zero_grid` in `data/profile_fields.json`, PPE and
+      intangible).
+- [x] **Prior-year carry across rounding levels** — a figure that is already an
+      exact multiple of this filing's unit is carried as it stands (Skynet's
+      last year declared Lakhs, its figures were exact thousands); one that
+      would need rounding is never carried, and is counted.
+- [x] **The reports read properly** — `extraction/report_sections.py` finds
+      where each report actually starts (the Skynet uploads are an AGM notice
+      before the board's report and cover pages before the auditor's report),
+      cuts it at its headings, and maps each Section 134 section to its
+      element. Tables in the report become tables in the text block.
+- [x] **Signing tables take directors only** — a row needs a DIN, so the
+      company secretary is no longer filed as a director signing.
+
+Measured on Skynet 2024-25 from the workbook alone (no reference adopted):
+686 → **2,084 facts**, 0 internal errors. The remaining V5.1 findings are
+honest: 16 note lines the CS has not confirmed yet, and the company
+secretary's own details, which are in no document.
+
+Two false zeros the comparison against MCA's accepted file caught, both now
+impossible: the Other-expenses detail (Rent, Insurance, …) while the note was
+open, and CSR expenditure, which MCA's accepted filing carries at 213,000
+while the P&L total still ties.
+
 ## 2. Build order
 
 ### Phase A — make the XML internally exact (highest value, small surface)

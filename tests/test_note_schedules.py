@@ -122,8 +122,13 @@ def test_a_class_files_its_movement_total_and_the_net_level(db):
     assert by[(f"{veh}_Gross_D_CY", "DisposalsTangibleAssetsOthers")] == "100000"
     assert by[(f"{veh}_Gross_D_CY", "ChangesInTangibleAssets")] == "-100000"
     assert by[(f"{veh}_D_CY", "ChangesInTangibleAssets")] == "-150000"
-    # a movement that is nil is not filed; no rollup was asked for
-    assert (f"{veh}_Gross_D_CY", ADD) not in by
+    # a nil movement of a class that ties is filed as 0 (MCA V5.1 requires the
+    # whole movement grid), as are the movement types the schedule has no
+    # column for; no rollup was asked for
+    assert by[(f"{veh}_Gross_D_CY", ADD)] == "0"
+    assert by[(f"{veh}_Gross_D_CY", "RevaluationIncreaseDecreaseTangibleAssets")] == "0"
+    assert by[(f"{veh}_Acc_D_CY", "ImpairmentLossRecognisedInProfitOrLossTangibleAssets")] == "0"
+    assert (f"{veh}_Gross_D_CY", "DepreciationTangibleAssets") not in by   # not a gross movement
     assert not any(c.startswith(("VehiclesMember", "PlantAndEquipmentMember", "TangibleAssets_"))
                    or c in ("D_CY", "I_CY") for c, _ in by)
     # one context per class x carrying amount x period, every member from the DB
@@ -299,7 +304,13 @@ def test_a_schedule_that_ties_files_parents_totals_and_its_intangible_section(tm
     assert by[(f"{soft}_I_PY", "IntangibleAssets")] == "50000"
     assert by[("IntangibleAssets_Gross_I_CY", "IntangibleAssets")] == "90000"
     assert not any(c.startswith("GoodwillMember") for c, _ in by)       # a class with no figure
-    assert not any(e.endswith("IntangibleAssets") and e != "IntangibleAssets" for _, e in by)
+    # the intangible movement grid (MCA V5.1): the year's amortisation from the
+    # schedule, every other movement type nil because the class ties
+    assert by[(f"{soft}_Acc_D_CY", "AmortizationIntangibleAssets")] == "10000"
+    assert by[(f"{soft}_D_CY", "AmortizationIntangibleAssets")] == "-10000"
+    assert by[(f"{soft}_D_CY", "ChangesInIntangibleAssets")] == "-10000"
+    assert by[(f"{soft}_Gross_D_CY", "RevaluationIncreaseDecreaseIntangibleAssets")] == "0"
+    assert (f"{soft}_Gross_D_CY", "AmortizationIntangibleAssets") not in by
     # nothing the validators object to in what was added
     assert not [f for f in out["report"].errors
                 if f.element in ("ChangesInTangibleAssets", "DisposalsTangibleAssets")]
