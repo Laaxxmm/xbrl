@@ -11,6 +11,58 @@ import os
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAXONOMY_DB = os.path.join(REPO_ROOT, "data", "taxonomy.db")
 
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def local_addresses() -> set:
+    """This machine's own IPv4 names/addresses. A colleague reaching the app
+    by LAN address sends that address in the Host header; Flask's trusted-host
+    check refuses it unless the address is listed, which is why a static .env
+    list goes stale when DHCP moves the machine (seen 7 Dec: .env named
+    172.16.1.97, the machine was 172.16.2.170 — every LAN request got 400)."""
+    import socket
+    found = set()
+    try:
+        host = socket.gethostname()
+        found.update({host, host.split(".")[0]})
+        found.update(socket.gethostbyname_ex(host)[2])
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.add(info[4][0])
+    except OSError:
+        pass
+    try:
+        # the address the default route would use; a UDP connect sends nothing
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect(("8.8.8.8", 80))
+            found.add(probe.getsockname()[0])
+        finally:
+            probe.close()
+    except OSError:
+        pass
+    return {h for h in found if h and h != "0.0.0.0"}
+
+
+def trusted_hosts(env=None) -> list:
+    """Host names/addresses Flask will answer. Always localhost; when the
+    server is bound beyond this machine, also this machine's current LAN
+    address and hostname, so a network colleague's Host header is accepted
+    without editing .env after every DHCP change."""
+    env = os.environ if env is None else env
+    hosts = [h.strip() for h in
+             (env.get("XBRL_TRUSTED_HOSTS") or "").split(",") if h.strip()]
+    hosts += ["localhost", "127.0.0.1", "::1"]
+    if (env.get("XBRL_BIND_HOST") or "127.0.0.1").strip() not in _LOCAL_HOSTS:
+        hosts += sorted(local_addresses())
+    out = []
+    for host in hosts:
+        if host not in out:
+            out.append(host)
+    return out
+
 
 def create_app(config=None):
     from flask import Flask
@@ -36,9 +88,10 @@ def create_app(config=None):
         CLIENTS_ROOT=os.path.join(REPO_ROOT, "data", "clients"),
         MAX_CONTENT_LENGTH=64 * 1024 * 1024,        # 64 MB uploads
         # a local tool: answer only to localhost (a DNS-rebinding page can't
-        # drive it), and keep the session cookie off cross-site requests
-        TRUSTED_HOSTS=os.environ.get("XBRL_TRUSTED_HOSTS",
-                                     "localhost,127.0.0.1").split(","),
+        # drive it), and keep the session cookie off cross-site requests. When
+        # bound to the LAN, this machine's current address is added at startup
+        # (app.trusted_hosts) so DHCP changes don't break colleagues' access.
+        TRUSTED_HOSTS=trusted_hosts(),
         SESSION_COOKIE_SAMESITE="Lax",
         # optional shared password for any non-local deployment; unset means
         # the single-user localhost tool behaves exactly as before

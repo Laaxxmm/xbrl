@@ -952,6 +952,19 @@ accuracy 91/121, 0 wrong greens):
       unmapped lines and TIEOUT_INCOMPLETE (18 errors). Decide the taxonomy
       (Ind-AS) or supply a C&I-format workbook. Yuken 2024-25 has no workbook.
 
+## 7 Dec — LAN access
+- [x] Colleagues got HTTP 400 on `http://172.16.2.170:5001`: the server was
+      bound to 0.0.0.0, but `XBRL_TRUSTED_HOSTS` still named the old DHCP
+      address 172.16.1.97, so Flask refused every request whose Host was the
+      current address. `app.trusted_hosts()` now adds this machine's current
+      LAN address + hostname automatically whenever `XBRL_BIND_HOST` is not
+      local; tests cover the DHCP change and a LAN Host header with a port.
+      Share `http://172.16.2.170:5001` (plain HTTP — `https://` on this port
+      fails; the dev server has no TLS).
+- [ ] The same HTTP-400 trap on a colleague's first visit should be visible:
+      Flask answers a bare 400 with no page. Consider a friendly 400 page when
+      the Host is a loopback/private address (never for a foreign domain).
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression

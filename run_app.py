@@ -2,9 +2,12 @@
 
 Local by default. To let a colleague on the same network use it, set in .env:
     XBRL_BIND_HOST=0.0.0.0
-    XBRL_TRUSTED_HOSTS=localhost,127.0.0.1,<this machine's network address>
     XBRL_ACCESS_PASSWORD=<a shared password>
-and restart. It refuses to listen beyond this machine without a password.
+and restart. This machine's current LAN address and hostname are trusted
+automatically (app.trusted_hosts), so a DHCP change does not break the link.
+XBRL_TRUSTED_HOSTS can still add other names. It refuses to listen beyond this
+machine without a password. Share the printed http://<lan-ip>:5001 link —
+https:// on this port fails because the dev server speaks plain HTTP.
 """
 import os
 
