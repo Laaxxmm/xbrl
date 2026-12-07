@@ -996,6 +996,18 @@ accuracy 91/121, 0 wrong greens):
       advances, share capital classes, KMP, signing directors, >5% holders,
       products, PPE and intangible roll-forwards. Plan:
       docs/MCA_V5_1_CORRECTIONS.md.
+- [x] Generic MCA structure built: CFS grouping parents, residual detail
+      buckets, cash/bank components, trade-receivables security table,
+      share-capital class type/zeros, >5% TypeOfShare, prior-year asset
+      movements nil, 22 carried boolean disclosures and 56 mandatory nil
+      disclosures. Skynet workbook-only output: 685+ facts, 0 internal errors
+      (was 505). Remaining: P&L note detail, KMP/signing/products/provisions/
+      loans tables, narrative text blocks.
+- [ ] P&L note detail (`SalariesAndWages`, `PowerAndFuel`, `Rent`,
+      `RepairsToBuilding/Machinery`, `Insurance`, …): the workbook's Other
+      Expenses note has 36 lines and the layout reads them, but review_notes
+      was empty at the last process — re-process and confirm/auto-map the note
+      lines. This is the next generic build.
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad

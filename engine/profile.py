@@ -80,6 +80,34 @@ def load_disclosure_bindings(path: str, db) -> list:
     return items
 
 
+def carry_disclosure_booleans(profile: dict, last_year_xml: str, db,
+                              fields_path: str = DEFAULT_FIELDS) -> list:
+    """Fill the boolean ('whether the company has …') disclosures the profile
+    has not answered from last year's accepted filing. These are standing
+    answers for a returning client, not figures; the caller warns so the CS can
+    change any that no longer apply. Never overwrites an answer in the profile.
+    Returns the element names carried."""
+    from engine.load import parse_instance
+    wanted = {m["element"] for m in load_disclosure_bindings(fields_path, db)
+              if db.element(m["element"])["data_type"] == "booleanItemType"}
+    _, contexts, _, facts, _ = parse_instance(last_year_xml)
+    nondim = {c.id for c in contexts if not c.dims}
+    found = {}
+    for f in facts:
+        if f.context_id not in nondim or f.element not in wanted:
+            continue
+        val = str(f.value).strip().lower()
+        if val in ("true", "false"):
+            found[f.element] = val == "true"
+    vals = profile.setdefault("disclosures", {})
+    carried = []
+    for element, value in found.items():
+        if element not in vals:
+            vals[element] = value
+            carried.append(element)
+    return carried
+
+
 def disclosure_facts(profile: dict, db, fields_path: str = DEFAULT_FIELDS) -> list:
     """Entity-level disclosure facts — the boolean applicability flags (CARO,
     CSR, related-party, subsidiary/JV/associate, cash-flow, >5% shareholders,

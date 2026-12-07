@@ -30,8 +30,42 @@ the individual messages.
       Compare screen. It validates and re-emits the reference, writes
       `generated.xml`, sets the status and records an audit row. The CS must
       tick the confirmation; it is never used silently.
-- [ ] The 300+ missing disclosure/table facts still need Phase B/C below; the
-      accepted reference adoption is the immediate valid filing for Skynet.
+- [x] **Generic structural completion** (`engine.mca_complete`): missing CFS
+      grouping parents and reconcile-profit/cash-before-FX/profit-before-tax
+      are the sum of their present children; a statement line with no detail
+      is filed whole under MCA's broad residual bucket (MiscellaneousExpenses,
+      OtherEmployeeRelatedExpenses, OtherNonoperatingIncome, OtherBorrowingCosts,
+      OtherCurrentLiabilitiesOthers, OtherCurrentAssetsOthers,
+      BalanceWithBanks, TradeReceivablesGross,
+      RevenueFromOperationsOtherThanFinanceCompany, ChangesInOtherInventories).
+      A partial detail is never hidden: the calculation finding stays for the
+      CS.
+- [x] **Trade-receivables security table** from the balance-sheet total when
+      the workbook gives no classification (unsecured considered good), with a
+      warning; `AllowanceForBadAndDoubtfulDebts` nil.
+- [x] **Share-capital class cells**: TypeOfShare, nil partly-paid cells,
+      AmountPerShareCalled…, IncreaseDecreaseInNumberOfSharesOutstanding and
+      IncreaseDecreaseInShareCapital for the years the class is actually filed;
+      the >5% shareholder table gets TypeOfShare too.
+- [x] **Prior-year asset movements**: ChangesInTangibleAssets /
+      ChangesInIntangibleAssets nil in the prior-year duration context when the
+      workbook has only current-year columns (warning MCA_PRIOR_MOVEMENT_NIL).
+- [x] **Boolean disclosures** for a returning client are carried from last
+      year's accepted filing when the profile has not answered them (22 on
+      Skynet; warning DISCLOSURES_CARRIED).
+- [x] **Mandatory nil disclosures** (deposits, unpaid dividends, share
+      application money, unclaimed amounts, contingent liabilities, …) are
+      filed as nil when the workbook does not print them (warning
+      MCA_NIL_DISCLOSURE); interest-accrued cells are skipped when borrowings
+      exist.
+- [x] **Code and tests**: 807 passed, 6 skipped.
+- [ ] Still to build for a fully workbook-only V5.1 pass: P&L note detail
+      (SalariesAndWages, PowerAndFuel, Rent, Repairs, Insurance, …), KMP /
+      signing-director tables, products/services turnover, provisions and
+      loans/advances tables, and the missing narrative text blocks.
+- [ ] The current Skynet generated.xml is still the adopted accepted reference
+      (the most complete, V5.1-clean file); the generic workbook output is a
+      separate candidate and is not filed over it.
 
 ## 0. First, the error V5.1 cannot see
 

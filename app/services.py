@@ -35,6 +35,7 @@ from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
 from matcher.firm_memory import FirmMemory, _POSITIONAL
 from engine.load import parse_instance, instance_taxonomy
 from engine.complete import dedupe_facts, tie_calculations, reference_scale_findings
+from engine.mca_complete import complete_mca_structure
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
 from engine.contexts import ReportingPeriod, generate_base_contexts
@@ -121,6 +122,39 @@ FRIENDLY_ERRORS = {
                 "to that sum.",
         "fix": "Check the affected totals on Preview; the change is at most the "
                "filing's rounding unit per component."},
+    "MCA_STRUCTURE_ADDED": {
+        "what": "MCA's table/calculation rules expect grouping sub-totals and "
+                "at least one detail under some statement lines. Missing ones "
+                "were completed from the filed lines (a sum) or by filing the "
+                "line whole under its residual 'other' bucket.",
+        "fix": "Check the named facts on Preview. If the workbook has a finer "
+               "split, confirm those note lines on Review and regenerate; the "
+               "residual bucket will then be replaced by the actual detail."},
+    "TRADE_RECEIVABLES_SECURITY_ASSUMED": {
+        "what": "The workbook does not classify trade receivables as secured, "
+                "unsecured or doubtful. The whole balance was filed as "
+                "unsecured considered good so MCA's table is complete.",
+        "fix": "If any receivable is secured or doubtful, reclassify it on "
+               "Review and regenerate."},
+    "MCA_PRIOR_MOVEMENT_NIL": {
+        "what": "MCA's tangible/intangible table asks for the prior year's "
+                "movement; this workbook has only the current year's movement "
+                "columns, so the prior-year cell was filed as nil.",
+        "fix": "Check the prior-year movement in the fixed-assets schedule. If "
+               "it was not nil, add it and regenerate."},
+    "DISCLOSURES_CARRIED": {
+        "what": "Some 'whether the company…' disclosures were not answered in "
+                "the profile, so last year's accepted filing's answer was "
+                "carried forward.",
+        "fix": "Check them on Disclosures and change any that no longer apply "
+               "(a new subsidiary, related-party transaction, CSR obligation, …)."},
+    "MCA_NIL_DISCLOSURE": {
+        "what": "Mandatory disclosures that the workbook does not print were "
+                "filed as nil — deposits, unpaid dividends, share-application "
+                "money, contingent liabilities and similar items a private "
+                "company commonly has none of.",
+        "fix": "Check them on Disclosures. If any is not nil, enter the figure "
+               "and regenerate."},
     "SCALE_AGAINST_REFERENCE": {
         "what": "The filing's figures are a power of ten off the same-year "
                 "accepted reference XML — usually the workbook is in rupees "
@@ -2367,6 +2401,17 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # 31 March file correctly; the default is the Indian FY.
     profile = load_profile(memory)
     rp = reporting_period_from_fy(fy, profile.get("financial_year_end"))
+    # boolean applicability disclosures a returning client answered last year:
+    # carry only what the profile has not answered, and warn so the CS can
+    # change any that no longer apply.
+    carried_disclosures = []
+    if last_year_xml:
+        from engine.profile import carry_disclosure_booleans
+        try:
+            carried_disclosures = carry_disclosure_booleans(
+                profile, last_year_xml, db)
+        except Exception:
+            logging.exception("disclosure carry could not be read")
     # an Ind-AS instance cannot supply C&I elements or figures. Classify it
     # from its namespaces and ignore it as a source, with a visible warning
     # (Yuken's 2025-26 upload is an Ind-AS filing next to a C&I workbook).
@@ -2429,6 +2474,14 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     if whole_of and "ppe" in scales and tied("ppe", "cy") is None:
         complete["ppe"] = proven("ppe", whole_of)
     note_issues = []
+    if carried_disclosures:
+        note_issues.append(("DISCLOSURES_CARRIED",
+                            f"{len(carried_disclosures)} 'whether the company…' "
+                            f"disclosures were carried from last year's filing: "
+                            + ", ".join(sorted(carried_disclosures)[:8])
+                            + (" …" if len(carried_disclosures) > 8 else "")
+                            + ". Check them on Disclosures; change any that no "
+                              "longer apply."))
     _TITLES = {"share_capital_classes": "Share capital", "reserves_components": "Reserves",
                "inventory_classes": "Inventories", "ppe": "Fixed assets",
                "intangible": "Intangible assets"}
@@ -2586,6 +2639,20 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     facts.extend(disclosure_facts(profile, db))
     # note explanatory textblocks (accounting policies, EPS, tax, …)
     facts.extend(note_textblock_facts(profile, db))
+    # trade-receivables security table: if the CS gave no classification, use
+    # the balance-sheet total as 'unsecured considered good' (the note's
+    # default) so MCA's mandatory classification table is present. A secured or
+    # doubtful balance must be reclassified on Review.
+    if not profile.get("trade_receivables"):
+        tr_cy = stmt_lines.get(("TradeReceivables", "I_CY"))
+        tr_py = stmt_lines.get(("TradeReceivables", "I_PY"))
+        if tr_cy is not None or tr_py is not None:
+            profile["trade_receivables"] = {"cy": tr_cy, "py": tr_py}
+            note_issues.append(("TRADE_RECEIVABLES_SECURITY_ASSUMED",
+                                "Trade receivables are filed as unsecured "
+                                "considered good because the workbook gives no "
+                                "security classification. Reclassify any secured "
+                                "or doubtful balance on Review."))
     for gen in (dimensional_facts, explicit_schedule_facts, shareholder_facts,
                 caro_disclosure_facts, trade_receivables_facts):
         gctx, gfacts = gen(profile, db, rp)
@@ -2815,6 +2882,12 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     _attach_footnote_notes(facts, xlsx_path, rp, db, note_lines)
     note_issues += classified_tie_issues(classified_notes, facts, db)
 
+    # MCA's table/calculation rules expect grouping parents and at least one
+    # detail under several statement lines. Fill only what the filed facts
+    # already prove: a parent as the sum of its present children, a line's
+    # total in its residual "other" bucket when the workbook gives no detail.
+    facts, mca_added = complete_mca_structure(facts, contexts, db, rp)
+
     # XBRL needs one fact per (element, context, unit); a cash balance shown on
     # both the balance sheet and the cash flow is the same fact. Then MCA's
     # calculation check demands every filed parent equal its present children
@@ -2859,6 +2932,39 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                    f"rounding amount and were set to that sum, as MCA's "
                    f"calculation check requires. Check the affected totals on "
                    f"Preview.", element=None)
+    if mca_added:
+        general = [a for a in mca_added
+                   if not a.get("prior_nil") and not a.get("nil_default")]
+        prior = [a for a in mca_added if a.get("prior_nil")]
+        nils = [a for a in mca_added
+                if a.get("nil_default") and not a.get("prior_nil")]
+        if general:
+            names = sorted({a["element"] for a in general})
+            shown = ", ".join(names[:10]) + (" …" if len(names) > 10 else "")
+            report.add("MCA_STRUCTURE_ADDED", Severity.WARNING,
+                       f"{len(general)} MCA-required grouping/detail fact"
+                       f"{'s' if len(general) != 1 else ''} were completed from "
+                       f"the filed lines: {shown}. A grouping is the sum of its "
+                       f"filed children; a line with no detail is filed whole under "
+                       f"its residual bucket. Check them on Preview.", element=None)
+        if nils:
+            names = sorted({a["element"] for a in nils})
+            shown = ", ".join(names[:10]) + (" …" if len(names) > 10 else "")
+            report.add("MCA_NIL_DISCLOSURE", Severity.WARNING,
+                       f"{len(nils)} mandatory disclosure"
+                       f"{'s' if len(nils) != 1 else ''} the workbook does not "
+                       f"print were filed as nil: {shown}. This is the common "
+                       f"position for a private company, but check them on "
+                       f"Disclosures before signing off.", element=None)
+        if prior:
+            names = sorted({a["element"] for a in prior})
+            report.add("MCA_PRIOR_MOVEMENT_NIL", Severity.WARNING,
+                       f"{len(prior)} prior-year asset-movement cell"
+                       f"{'s' if len(prior) != 1 else ''} ({', '.join(names)}) "
+                       f"have no column in this workbook and were filed as nil "
+                       f"so MCA's tangible/intangible table is complete. Check "
+                       f"them on Preview; enter last year's movement on the "
+                       f"fixed-assets schedule if it was not nil.", element=None)
     if last_year_taxonomy == "ind-as":
         report.add("LAST_YEAR_TAXONOMY", Severity.WARNING,
                    "The uploaded last-year XML is an Ind-AS filing, but this "
