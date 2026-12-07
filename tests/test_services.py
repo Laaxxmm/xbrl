@@ -34,6 +34,28 @@ def test_app_db_clients_filings_audit(tmp_path):
     assert len(log) == 1 and log[0]["element"] == "ShareCapital"
 
 
+def test_filing_status_follows_generated_xml_on_disk(tmp_path):
+    """Seen 7 Dec: Syeds 2025-26 said 'generated' with no generated.xml (its
+    workbook is the 2024-25 one), and Skynet 2024-25 had a file but said
+    'processed'. Startup reconciles the status with the file on disk."""
+    root = str(tmp_path / "clients")
+    con = appdb.connect(str(tmp_path / "app.db"))
+    appdb.init_db(con)
+    appdb.start_filing(con, CIN, FY)
+    appdb.set_filing_status(con, CIN, FY, "generated")
+    assert appdb.reconcile_generated(con, root) == 1
+    assert con.execute("SELECT status FROM filings WHERE cin=? AND fy=?",
+                       (CIN, FY)).fetchone()["status"] == "has_errors"
+    d = appdb.filing_dir(root, CIN, FY)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "generated.xml"), "wb") as fh:
+        fh.write(b"<xbrl/>")
+    assert appdb.reconcile_generated(con, root) == 1
+    assert con.execute("SELECT status FROM filings WHERE cin=? AND fy=?",
+                       (CIN, FY)).fetchone()["status"] == "generated"
+    assert appdb.reconcile_generated(con, root) == 0     # already consistent
+
+
 # ---------------------------------------------------------------- process
 @pytest.fixture(scope="module")
 def rows(db):
@@ -751,6 +773,24 @@ def test_prior_year_figures_cross_checked_against_last_years_filing(tmp_path, db
     wrong_year, _, _ = _instance(tmp_path, db, FY, same, "same_year.xml")
     assert [f.code for f in prior_year_findings(same, ctxs, rp, wrong_year)] == \
         ["LAST_YEAR_PERIOD"]
+
+
+def test_ind_as_last_year_xml_is_ignored_with_a_warning(tmp_path, db):
+    """Yuken's 2025-26 upload is an Ind-AS instance beside a C&I workbook.
+    It must not crash the build (typed dimensions raise KeyError deep in the
+    loader) and must say why its figures were not used."""
+    from app.services import generate_from_confirmed
+    p = tmp_path / "indas.xml"
+    p.write_text(
+        '<?xml version="1.0"?><xbrli:xbrl '
+        'xmlns:xbrli="http://www.xbrl.org/2003/instance" '
+        'xmlns:ind-as="http://www.icai.org/xbrl/taxonomy/2017-03-31/ind-as">'
+        '</xbrli:xbrl>')
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    out = generate_from_confirmed(XLSX, FY, CIN, mem, db,
+                                  last_year_xml=str(p))
+    assert any(f.code == "LAST_YEAR_TAXONOMY" and "Ind-AS" in f.message
+               for f in out["report"].warnings)
 
 
 def test_written_xml_must_read_back_as_built(tmp_path, db):

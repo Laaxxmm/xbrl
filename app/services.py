@@ -33,7 +33,7 @@ from extraction.notes import (SCALES as _SCALES,                     # noqa: F40
 from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
                                 source_confidence)
 from matcher.firm_memory import FirmMemory, _POSITIONAL
-from engine.load import parse_instance
+from engine.load import parse_instance, instance_taxonomy
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
 from engine.contexts import ReportingPeriod, generate_base_contexts
@@ -187,6 +187,12 @@ FRIENDLY_ERRORS = {
         "what": "The uploaded last-year XML isn't the previous year's filing.",
         "fix": "Upload the filing for the previous year to get the prior-year "
                "cross-check."},
+    "LAST_YEAR_TAXONOMY": {
+        "what": "The uploaded last-year XML is an Ind-AS filing; this filing "
+                "uses the C&I (Indian GAAP) taxonomy, so its figures and "
+                "elements cannot be used.",
+        "fix": "Upload this company's C&I filing, or start an Ind-AS filing "
+               "for this year. The rest of this filing is unaffected."},
     "XML_FIDELITY": {
         "what": "The XML written to disk doesn't read back exactly as built.",
         "fix": "Nothing is filed. This is a tool fault — report it."},
@@ -930,6 +936,31 @@ def _grade(db, li, base, src, element, origin, how, rollup, ai_asked) -> tuple:
     element cannot outrank the filing MCA accepted for the same year."""
     level, reasons = base
     if origin == "memory" or not element:
+        # a caption-only confirmation from before statement-aware memory is a
+        # PROPOSAL (Matcher marks it amber, "confirm again"), never a fact.
+        # The accepted filing for THIS year is not an opinion to weigh against
+        # it: when its figure names this element exactly, it settles the line
+        # (17 HPL 2023-24 lines were stuck amber only because of the old key).
+        same = src.get("same_year", [])
+        settled = (element in same and len(same) == 1
+                   and _one_line(db, same)
+                   and abs(li.cy_value or 0) >= PRIOR_MIN_FIGURE
+                   and not is_generic_bucket(li.label))
+        if origin == "memory" and level != "green" and settled:
+            reasons = [r for r in reasons
+                       if "before statement-aware" not in r]
+            reasons.append(f"the accepted filing for this year used {element} "
+                           f"for this figure — that settles the old "
+                           f"caption-only confirmation")
+            return "green", reasons
+        if origin == "memory" and same and level != "green":
+            if len(same) == 1 and same[0] != element:
+                reasons.append(f"the accepted filing for this year used "
+                               f"{same[0]} for this figure, not {element}")
+            elif len(same) > 1:
+                reasons.append("the accepted filing for this year used "
+                               f"{' / '.join(same)} for this figure — a human "
+                               f"decides among them")
         return level, reasons
     ok, why = rollup or (None, None)
     last, ai, firm = src.get("last_year", []), src.get("ai"), src.get("firm")
@@ -1052,6 +1083,10 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
     rows = []
     items = _lines if _lines is not None else statement_items(xlsx_path, db, overrides)
     labels = review_labels(items)
+    if fy and last_year_xml and instance_taxonomy(last_year_xml) == "ind-as":
+        logging.warning("last-year XML is an Ind-AS filing, not a C&I source: %s",
+                        last_year_xml)
+        last_year_xml = None
     if prior_map is None or same_map is None:
         if fy and last_year_xml:
             try:
@@ -1059,8 +1094,9 @@ def process_filing(xlsx_path: str, db, memory=None, matcher=None,
                     last_year_xml, reporting_period_from_fy(fy))
                 same_map = same_map if same_map is not None else this_year
                 prior_map = prior_map if prior_map is not None else last_year
-            except Exception:             # unreadable upload: signal just absent
-                logging.exception("accepted XML unreadable: %s", last_year_xml)
+            except Exception as exc:      # unreadable upload: signal just absent
+                logging.warning("accepted XML unreadable (%s): %s",
+                                type(exc).__name__, last_year_xml)
         prior_map = {} if prior_map is None else prior_map
         same_map = {} if same_map is None else same_map
     if statement_mapper is None and os.environ.get("ANTHROPIC_API_KEY"):
@@ -2312,6 +2348,13 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # 31 March file correctly; the default is the Indian FY.
     profile = load_profile(memory)
     rp = reporting_period_from_fy(fy, profile.get("financial_year_end"))
+    # an Ind-AS instance cannot supply C&I elements or figures. Classify it
+    # from its namespaces and ignore it as a source, with a visible warning
+    # (Yuken's 2025-26 upload is an Ind-AS filing next to a C&I workbook).
+    last_year_taxonomy = None
+    if last_year_xml and instance_taxonomy(last_year_xml) == "ind-as":
+        last_year_taxonomy = "ind-as"
+        last_year_xml = None
     contexts = generate_base_contexts(rp, cin)
     units = standard_units()
     facts, unmapped = [], 0
@@ -2695,8 +2738,9 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                         value=format(Decimal(d["value"]).normalize(), "f"),
                         unit_id=unit_id, decimals=decimals))
                     completion.append(d)
-        except Exception:              # unreadable upload: the filing is unaffected
-            logging.exception("accepted subtotals could not be used: %s", last_year_xml)
+        except Exception as exc:      # unreadable upload: the filing is unaffected
+            logging.warning("accepted subtotals not used (%s): %s",
+                            type(exc).__name__, last_year_xml)
 
     # the parts of each statement line that its note breaks it into, as the
     # CS confirmed them on Review (app/note_lines.py)
@@ -2756,6 +2800,12 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
+    if last_year_taxonomy == "ind-as":
+        report.add("LAST_YEAR_TAXONOMY", Severity.WARNING,
+                   "The uploaded last-year XML is an Ind-AS filing, but this "
+                   "is a C&I (Indian GAAP) filing. Its figures and elements "
+                   "were not used; upload the C&I filing, or start an Ind-AS "
+                   "filing for this company.", element=None)
     # the workbook must be for THIS filing's year. An internally consistent
     # 2023-24 workbook tagged into a 2024-25 filing passes every arithmetic
     # check and files the wrong year — the one thing validation cannot see.

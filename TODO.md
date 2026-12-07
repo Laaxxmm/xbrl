@@ -964,6 +964,24 @@ accuracy 91/121, 0 wrong greens):
 - [ ] The same HTTP-400 trap on a colleague's first visit should be visible:
       Flask answers a bare 400 with no page. Consider a friendly 400 page when
       the Host is a loopback/private address (never for a foreign domain).
+- [x] A caption-only confirmation from before statement-aware memory no longer
+      downgrades a line the accepted same-year filing settles (HPL 2023-24
+      greens 15 -> 31); when the two disagree the row stays amber and says so.
+- [x] Ind-AS last-year XML is classified from its namespace declaration and
+      ignored with LAST_YEAR_TAXONOMY instead of raising KeyError in the
+      loader (Yuken 2025-26's upload). No raw traceback in the log.
+- [x] Filing status is reconciled with `generated.xml` at startup: Syeds
+      2025-26 no longer claims 'generated' with no file (its upload is the
+      2024-25 workbook; status now has_errors), and Skynet 2024-25 now says
+      generated because its file is there.
+- [x] Automated all-client regression: `tests/test_client_filings.py` rebuilds
+      every filing in data/app.db from its own workbook. A filing marked
+      'generated' must still build with zero errors; open filings must not
+      crash. 7 passed, 2 skipped (no workbook) on this machine.
+- [ ] HPL 2023-24 still has 16 errors / 25 lines awaiting a CS decision after
+      the 31 greens were confirmed: the zero-value lines, multi-candidate
+      revenue/other-income rows, three unnamed CFS working totals, and the
+      mandatory totals they feed. TaxExpense and the totals need Review.
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad

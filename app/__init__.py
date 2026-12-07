@@ -157,6 +157,8 @@ def create_app(config=None):
     app.taxonomy = TaxonomyDB(app.config["TAXONOMY_DB"], check_same_thread=False)
     con = appdb.connect(app.config["APP_DB"])
     appdb.init_db(con)
+    # a status must match the file on disk (generated.xml present/absent)
+    appdb.reconcile_generated(con, app.config["CLIENTS_ROOT"])
     con.close()
 
     from app.routes import bp

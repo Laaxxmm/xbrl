@@ -164,6 +164,31 @@ def set_filing_status(con, cin, fy, status, nature=STANDALONE):
     con.commit()
 
 
+def reconcile_generated(con, clients_root: str) -> int:
+    """Keep a filing's status true to the file on disk. A filing marked
+    'generated' with no generated.xml (deleted, or a regeneration that was
+    blocked) would promise a download that isn't there; a filing with a
+    generated.xml is 'generated'. Called at app startup. Returns how many
+    rows changed."""
+    changed = 0
+    for r in con.execute("SELECT cin, fy, nature, status FROM filings").fetchall():
+        has_xml = os.path.exists(os.path.join(
+            filing_dir(clients_root, r["cin"], r["fy"], r["nature"]),
+            "generated.xml"))
+        if has_xml and r["status"] != "generated":
+            want = "generated"
+        elif not has_xml and r["status"] == "generated":
+            want = "has_errors"
+        else:
+            continue
+        con.execute("UPDATE filings SET status=? WHERE cin=? AND fy=? AND nature=?",
+                    (want, r["cin"], r["fy"], r["nature"]))
+        changed += 1
+    if changed:
+        con.commit()
+    return changed
+
+
 # ---- audit log ---------------------------------------------------------
 def log_audit(con, cin, fy, action, *, label=None, element=None, source=None,
               confidence=None, model=None, prompt_hash=None, confirmed_by=None,

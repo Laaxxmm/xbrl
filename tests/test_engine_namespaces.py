@@ -37,3 +37,27 @@ def test_constants():
     assert CIN_SCHEME == "http://www.mca.gov.in/CIN"
     assert DEFAULT_TAXONOMY_URL.endswith("in-ci-ent-2016-03-31.xsd")
     assert NAMESPACES["xbrldi"] == "http://xbrl.org/2006/xbrldi"
+
+
+def test_instance_taxonomy_flags_ind_as_without_parsing_facts(tmp_path):
+    """An Ind-AS instance uses namespaces and typed dimensions the C&I engine
+    doesn't know; classify it from the declarations so it is ignored with a
+    warning instead of raising KeyError from parse_instance."""
+    from engine.load import instance_taxonomy
+    indas = tmp_path / "indas.xml"
+    indas.write_text(
+        '<?xml version="1.0"?><xbrli:xbrl '
+        'xmlns:xbrli="http://www.xbrl.org/2003/instance" '
+        'xmlns:ind-as="http://www.icai.org/xbrl/taxonomy/2017-03-31/ind-as">'
+        '</xbrli:xbrl>')
+    assert instance_taxonomy(str(indas)) == "ind-as"
+    ci = tmp_path / "ci.xml"
+    ci.write_text(
+        '<?xml version="1.0"?><xbrli:xbrl '
+        'xmlns:xbrli="http://www.xbrl.org/2003/instance" '
+        'xmlns:in-gaap="http://www.icai.org/xbrl/taxonomy/2016-03-31/in-gaap">'
+        '</xbrli:xbrl>')
+    assert instance_taxonomy(str(ci)) is None
+    broken = tmp_path / "broken.xml"
+    broken.write_text("<not-xml")
+    assert instance_taxonomy(str(broken)) is None

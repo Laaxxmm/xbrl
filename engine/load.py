@@ -55,6 +55,24 @@ _SAFE_PARSER = etree.XMLParser(resolve_entities=False, no_network=True,
                                load_dtd=False, dtd_validation=False,
                                huge_tree=False)
 
+IND_AS_URI = "http://www.icai.org/xbrl/taxonomy/2017-03-31/ind-as"
+
+
+def instance_taxonomy(path: str):
+    """'ind-as' when the instance declares the Ind-AS taxonomy, else None.
+
+    Ind-AS (2017) and C&I (2016) are different taxonomies: an Ind-AS instance
+    can never supply elements or figures to a C&I filing. Read the document's
+    header for the namespace declaration (always in the root element) without
+    parsing the user's XML: Ind-AS uses typed dimensions this engine doesn't
+    know, and parsing it raises KeyError deep inside parse_instance."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(2_000_000)
+    except OSError:
+        return None
+    return "ind-as" if IND_AS_URI.encode("ascii") in head else None
+
 
 def parse_instance(path):
     """XBRL instance -> (cin, [Context], [Unit], [Fact], [footnote dict]).

@@ -215,6 +215,38 @@ def test_accepted_elements_reads_both_years_from_one_instance(db, tmp_path):
     assert accepted_elements(old, rp) == ({}, {})
 
 
+def test_a_legacy_caption_mapping_does_not_downgrade_this_years_accepted_figure(
+        db, xlsx, tmp_path):
+    """HPL 2023-24 kept 17 lines amber only because an old caption-only
+    confirmation (made before statement keys) outranked the accepted filing
+    for the same year. The old record is a proposal, not a fact; when the
+    accepted figure names the same element, the line is settled."""
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm("Owners money", "ShareCapital", source="matcher",
+                confirmed_by="old cs")                 # no section: legacy
+    r = _row(process_filing(xlsx, db, mem,
+                            same_map={7654321: {"ShareCapital"}}),
+             "Owners money")
+    assert r.proposed_element == "ShareCapital" and r.confidence == "green"
+    assert r.from_memory
+    assert not any("before statement-aware" in x for x in r.reasons)
+    assert any("accepted filing for this year used ShareCapital" in x
+               for x in r.reasons)
+
+
+def test_a_legacy_caption_mapping_that_disagrees_with_this_year_stays_amber(
+        db, xlsx, tmp_path):
+    mem = ClientMemory(CIN, clients_root=str(tmp_path), db=db)
+    mem.confirm("Owners money", "ReservesAndSurplus", source="matcher",
+                confirmed_by="old cs")
+    r = _row(process_filing(xlsx, db, mem,
+                            same_map={7654321: {"ShareCapital"}}),
+             "Owners money")
+    assert r.proposed_element == "ReservesAndSurplus" and r.confidence == "amber"
+    assert any("accepted filing for this year used ShareCapital for this "
+               "figure, not ReservesAndSurplus" in x for x in r.reasons)
+
+
 def test_accepted_figures_maps_both_years_to_this_filings_contexts(db, tmp_path):
     """One accepted instance carries this year's and last year's column: each
     figure is offered for the period it is filed in, under this filing's own
