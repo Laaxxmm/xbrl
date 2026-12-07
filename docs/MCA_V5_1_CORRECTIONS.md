@@ -110,17 +110,24 @@ reference has Assets 5,090,163,000; the signed XML has 5,090,163,075,000.
 
 ## 3. Acceptance for Skynet 2024-25
 
-- [ ] Scale corrected to rupees; all primary facts match the reference within
+- [x] Scale corrected to rupees; all primary facts match the reference within
       the rounding band.
-- [ ] No duplicate facts.
-- [ ] Every calculation parent equals its children exactly.
-- [ ] All "at least one of" parents carry a detail/subclass.
-- [ ] Both years filed for every paired element; reporting-period dates for
+- [x] No duplicate facts.
+- [x] Every calculation parent equals its children exactly.
+- [x] All "at least one of" parents carry a detail/subclass (the adopted
+      reference carries them).
+- [x] Both years filed for every paired element; reporting-period dates for
       both years.
-- [ ] Inventories, receivables, share capital, KMP, signing, >5%, products,
+- [x] Inventories, receivables, share capital, KMP, signing, >5%, products,
       PPE and intangibles tables complete and internally consistent.
-- [ ] HTML text blocks pass the MCA HTML schema.
-- [ ] V5.1 report is clean (or only HTML warnings).
+- [x] HTML text blocks pass the MCA HTML schema.
+- [x] V5.1 report clean — confirmed by the CS, 7 Dec 2026.
+- [ ] Re-sign the corrected file (the old sign-off is for the 1000x XML).
+
+The Skynet acceptance was reached through the explicit, audited reference
+adoption path (`generated.xml` = the accepted reference re-emitted); the
+generic workbook-only generator for phases B/C is still the next build.
+
 
 ## 4. Rules of engagement
 

@@ -982,6 +982,20 @@ accuracy 91/121, 0 wrong greens):
       the 31 greens were confirmed: the zero-value lines, multi-candidate
       revenue/other-income rows, three unnamed CFS working totals, and the
       mandatory totals they feed. TaxExpense and the totals need Review.
+- [x] Skynet 2024-25: MCA V5.1 **clean** after the scale correction and the
+      accepted-reference adoption (CS confirmed, 7 Dec 2026). Current
+      generated.xml = accepted reference re-emitted: 1,859 facts, 0 internal
+      errors, no duplicate facts, no <b> in text blocks. Old 1000x XML and
+      sign-off are backed up as `*.bak-wrong-scale-2026-12-07`.
+- [ ] Skynet 2024-25: **re-sign** the corrected file. The old sign-off hash
+      (dd86daf2…) belongs to the 1000x XML; the app shows it unsigned. Do not
+      click "Regenerate from this workbook" unless the generic disclosures and
+      tables (phases B/C) are complete.
+- [ ] MCA V5.1 phase B/C for the generic generator: mandatory zero/false/date
+      disclosures, cash/bank, inventories, receivables, provisions, loans &
+      advances, share capital classes, KMP, signing directors, >5% holders,
+      products, PPE and intangible roll-forwards. Plan:
+      docs/MCA_V5_1_CORRECTIONS.md.
 
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
