@@ -632,6 +632,30 @@ def _last_year_upload(cin, fy):
     return None
 
 
+def _reference_xml(cin, fy):
+    """The same-company/year reference instance on file (the Compare upload),
+    used only for the scale check and comparison — never as a source."""
+    updir = os.path.join(_filing_dir(cin, fy), "uploads")
+    for f in sorted(os.listdir(updir)) if os.path.isdir(updir) else []:
+        if f.startswith("reference_xml_") and f.lower().endswith(".xml"):
+            return os.path.join(updir, f)
+    return None
+
+
+def _adoption(cin, fy):
+    """The audit row if this filing's current XML is an adopted accepted
+    reference (and no workbook generation has replaced it since)."""
+    con = appdb.connect(current_app.config["APP_DB"])
+    try:
+        rows = appdb.audit_for(con, cin, fy, nature=_nature())
+    finally:
+        con.close()
+    for r in reversed(rows):
+        if r["action"] in ("adopt_reference", "generate"):
+            return r if r["action"] == "adopt_reference" else None
+    return None
+
+
 def _last_year_refusal(cin, fy):
     """Why the last-year XML on file is not used (it is the company's filing
     of the other nature), or None."""
@@ -1372,14 +1396,35 @@ def generate():
     if _sheet_choice_missing(cin, fy):         # gate: sheet step not settled
         return redirect(url_for("wizard.sheets"))
     if request.method == "POST":
-        return _run_generate(cin, fy)
+        return _run_generate(cin, fy, force=request.args.get("regenerate") == "1")
     return render_template("step5_generate.html", step=5, generated=False)
 
 
-def _run_generate(cin, fy):
+def _run_generate(cin, fy, force=False):
     """Build, validate and show the filing — the POST /generate body, also
     reached after a decision taken on the Generate screen (/decide)."""
     db = current_app.taxonomy
+    adopted = _adoption(cin, fy)
+    if adopted and not force:
+        # the adopted accepted reference is the filing; a workbook generation
+        # would replace it with the less complete generated set. Only an
+        # explicit ?regenerate=1 may do that.
+        xml_path = os.path.join(_filing_dir(cin, fy), "generated.xml")
+        if os.path.exists(xml_path):
+            from engine.load import parse_instance
+            from validators import validate_all
+            with open(xml_path, "rb") as fh:
+                raw = fh.read()
+            _, contexts, _, facts, _ = parse_instance(xml_path)
+            report = validate_all(facts, contexts, db)
+            return render_template(
+                "step5_generate.html", step=5, generated=True,
+                mode="adopted accepted reference",
+                report=report, fact_count=len(facts), unmapped=0,
+                digest=_sha256(raw), signed=_signed_off(cin, fy),
+                coverage=[], decisions=[], absorbed=[], excluded_lines=[],
+                adopted_reference=adopted,
+                friendly=services.FRIENDLY_ERRORS)
     mem = _memory(cin)
     # Always this year's workbook + the CS's confirmed mappings. An
     # uploaded prior-year instance is NEVER a generation source: re-emitting
@@ -1389,7 +1434,8 @@ def _run_generate(cin, fy):
         report_docx=_report_docx(cin, fy),
         overrides=_sheet_config(cin, fy),
         last_year_xml=_last_year_xml(cin, fy),
-        note_lines=_note_lines(cin, fy))
+        note_lines=_note_lines(cin, fy),
+        reference_xml=_reference_xml(cin, fy))
     # the two readings of the workbook disagree on a figure that is filed:
     # nothing is produced until the CS has seen it (Questions page)
     from validators.model import Severity
@@ -1421,6 +1467,7 @@ def _run_generate(cin, fy):
                            decisions=out.get("decisions", []),
                            absorbed=out.get("absorbed", []),
                            excluded_lines=_excluded_lines(cin, fy, mem),
+                           adopted_reference=None,
                            friendly=services.FRIENDLY_ERRORS)
 
 

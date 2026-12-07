@@ -64,6 +64,38 @@
   </form>
 </div>
 
+{% if reference_name %}
+<div class="card" style="border-left:4px solid var(--accent)">
+  <h2 style="margin-top:0">Use the accepted reference as this filing</h2>
+  <p class="hint" style="margin-top:0">Recovery path, not the normal generator:
+    this re-emits the reference XML fact for fact after validating it, and
+    replaces <span class="src">generated.xml</span>. Use it only when the file
+    above is the MCA-accepted filing for this exact company and year. The
+    current sign-off, if any, no longer matches the new file.</p>
+  <form method="post" action="{{ url_for('compare.adopt_reference') }}"
+        onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Writing…';">
+    <label style="font-weight:400;display:flex;gap:8px;align-items:flex-start">
+      <input type="checkbox" name="confirm" value="yes" required style="width:auto;margin-top:3px">
+      I have checked that this reference is the accepted filing for this company
+      and year, and I want it to replace the generated XML.</label>
+    <p class="actions" style="margin:12px 0 0">
+      <button class="btn" type="submit">Use this reference →</button>
+    </p>
+  </form>
+</div>
+{% endif %}
+
+{% if adopted %}
+<div class="callout success" role="status">
+  <span class="ico" aria-hidden="true">✓</span>
+  <div class="body">
+    <p><strong>The accepted reference is now this filing</strong> — {{ adopted }}
+    facts, re-validated before writing. Any earlier sign-off no longer matches;
+    review the file and sign it off again on the Generate screen.</p>
+  </div>
+</div>
+{% endif %}
+
 {% if result %}
 {% set h = result.headline %}
 {% set wrong = h.differs + h.opposite_sign + h.moved %}

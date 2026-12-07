@@ -1,0 +1,133 @@
+# MCA Validation Tool V5.1 — correction plan (Skynet 2024-25 first)
+
+Status: started 7 Dec 2026. The V5.1 report has 364 numbered errors. They are
+not 364 independent bugs: they collapse into a small number of generators,
+table builders and disclosure defaults. This plan fixes the generators, not
+the individual messages.
+
+## Done in this pass
+
+- [x] Global duplicate removal before emission (`engine.complete.dedupe_facts`).
+      Removes the Skynet duplicates on `CashAndCashEquivalents` (BS+CFS) and
+      `ProfitBeforeExtraordinaryItemsAndTax` (PL+CFS), which also caused the
+      doubled calculation expectations in V5.1 4, 5, 15 and 16.
+- [x] Exact calculation ties (`engine.complete.tie_calculations`) for every
+      filed primary-statement parent, repeated until stable. After this, no
+      parent differs from its present children; V5.1 rounding errors 9–12 and
+      19–20 are calculation-exact in our own check.
+- [x] MCA text-block HTML sanitizer (`engine.html_sanitize`): one outer
+      `span`, generic tags only, `<b>/<i>/<u>` converted, attributes stripped.
+      Applied to directors/auditor text blocks and note text blocks. V5.1
+      error 45 (`<b>`) is fixed.
+- [x] Scale guard (`engine.complete.reference_scale_findings`): if a
+      same-year reference is on file and ≥80% of common current-year figures
+      are ~1000x/100x/… it, generation is blocked with
+      `SCALE_AGAINST_REFERENCE` and names the examples. This catches the
+      Skynet 1000x mistake V5.1 cannot see.
+- [x] Skynet `sheet_config.json` corrected to **Rupees (as-is)** for BS, PL and
+      CFS (old config backed up beside it).
+- [x] Explicit, audited **“Use the accepted reference as this filing”** on the
+      Compare screen. It validates and re-emits the reference, writes
+      `generated.xml`, sets the status and records an audit row. The CS must
+      tick the confirmation; it is never used silently.
+- [ ] The 300+ missing disclosure/table facts still need Phase B/C below; the
+      accepted reference adoption is the immediate valid filing for Skynet.
+
+## 0. First, the error V5.1 cannot see
+
+The signed Skynet XML is **1,000x too large**: the workbook cells are in
+rupees but the Sheets step was set to Thousands (`scale: 1000`). The accepted
+reference has Assets 5,090,163,000; the signed XML has 5,090,163,075,000.
+
+- [ ] Set BS / PL / CFS to Rupees (as-is), regenerate, re-sign.
+- [ ] Add a scale guard: if a same-year reference XML is on file and most
+      current-year facts are ~10^n times it, block generation with a
+      `SCALE_AGAINST_REFERENCE` error naming the sheet and the scale.
+- [ ] Do not let a sign-off stand for a file whose figures are 10^n off the
+      reference.
+
+## 1. Error groups and their real cause
+
+| Group | V5.1 numbers | Real cause | Fix |
+|---|---|---|---|
+| Duplicate facts | 2, 14, 46–49 | one element filed from two statements (cash close on BS+CFS, PBT on PL+CFS) | dedupe equal `(element, context, unit)` globally before emission |
+| Calculation mismatch | 4–5, 9–12, 15–16, 19–20 | duplicates double a sum; rounded children vs printed parent | dedupe first, then tie each calc parent to its children within the rounding band (exactly, as MCA requires) |
+| Missing calculation sub-totals | 21–40 | structural CFS elements not filed (`AdjustmentsToProfitLoss`, `AdjustmentsForWorkingCapital`, `CashFlowsFromUsedInOperations`, `…BeforeExtraordinaryItems`, `…BeforeEffectOfExchangeRateChanges`) | compute and file the group subtotals from their children, both years |
+| "at least one of" detail elements | 1, 3, 6–8, 13, 41–44 | the parent is filed but its mandatory detail/subclass is not (`BalanceWithBanks`, `CashOnHand`, `TradeReceivablesGross`, `OtherCurrentLiabilitiesOthers`, `OtherCurrentAssetsOthers`, `RevenueFromOperationsOtherThanFinanceCompany`, `SalariesAndWages`, `InterestIncome`, `InterestExpense`, `MiscellaneousExpenses`, inventory-change components) | derive detail facts from notes/statement lines; file a zero only where the workbook/reference proves zero; never guess a non-zero |
+| Mandatory zero/false/date facts | 128–213, 236–364 | profile disclosures and nilable monetary facts are incomplete; dates only filed for one year | file every mandatory disclosure for both years from profile answers; default only evidence-backed zeros/false; add the missing reporting-period and board dates |
+| Dimensional tables | 50–111, 214–234, 330 | tables are incomplete: inventories, receivables, share capital, KMP, signing directors, >5% holders, products, PPE, intangibles, provisions, loans/advances | build each table from the workbook notes / profile, with the taxonomy's mandatory members; validate sums and cross-year pairs |
+| PPE/intangible roll-forward | 70–111, 134–136, 223–229 | `ChangesInTangibleAssets` / `ChangesInIntangibleAssets` missing on most members (mostly PY) and break-up does not equal gross − accumulated | emit the complete roll-forward for both years: opening + additions + disposals + depreciation = closing, per class and in total |
+| HTML in text blocks | 45 | `<b>` (and other unsupported inline tags) inside the auditor's report text block | sanitize every text block: one outer `span`, keep `span/br/table/tr/td`, strip/convert unsupported tags; test against the MCA HTML rules |
+| Year-pair consistency | 112–127, 291–300, 353 etc. | a fact filed for one year has no counterpart | emit both years for every paired element (0 where nil), and both reporting-period dates |
+
+## 2. Build order
+
+### Phase A — make the XML internally exact (highest value, small surface)
+1. Global duplicate removal before `InstanceBuilder`.
+2. Calc tie: after all facts are added, recompute each calc parent from its
+   present children when the difference is inside the filing's rounding band;
+   repeat until stable. A difference outside the band stays a validation error.
+3. Structural CFS sub-totals: ensure `AdjustmentsToProfitLoss`,
+   `AdjustmentsForWorkingCapital`, `AdjustmentsForReconcileProfitLoss`,
+   `CashFlowsFromUsedInOperations`, the three `…BeforeExtraordinaryItems`,
+   `IncreaseDecrease…BeforeEffectOfExchangeRateChanges` are present when their
+   children are.
+4. Add missing primary detail required by the "at least one of" rules:
+   cash components, receivables gross, other-current liabilities/assets
+   detail, revenue product/service split, employee benefit detail, other
+   income/finance cost/other expenses detail.
+5. Tests: duplicate, tie, CFS subtotals, cash components, exact V5.1-style
+   assertions.
+
+### Phase B — mandatory disclosures and defaults
+1. Build a curated `mca_mandatory` schema from the V5.1 list:
+   element, period type, data type, default (0/false), source (profile,
+   nilable, note, date), and year-pairing.
+2. File booleans and zero monetary facts for both years where the profile or
+   the reference/notes prove the default; leave judgmental ones as Questions.
+3. Ensure every text block and disclosure has a value or is explicitly
+   reported as missing before sign-off (no silent omission).
+4. Add all reporting-period/board/signing dates for both years.
+
+### Phase C — dimensional tables
+1. Generalise a table builder: table id, axes, mandatory members/elements,
+   source (note schedule / profile / workbook sheet), and a sum check.
+2. Build in this order: cash & bank, inventories, trade receivables,
+   provisions, loans & advances, share capital classes, >5% shareholders,
+   products/services, KMP/directors remuneration, signing directors,
+   PPE roll-forward, intangible roll-forward.
+3. Each table is checked for: every mandatory member/axis present, totals
+   equal the statement line, both years where the table requires it.
+
+### Phase D — HTML and final gate
+1. Text-block sanitizer (single outer `span`; allowed tags only).
+2. Local "MCA-lite" checker mirroring the V5.1 groups above, run before
+   sign-off; it cannot replace V5.1 but catches regressions without Windows.
+3. A final-gate screen: list any mandatory element/table still missing and
+   block sign-off until each is answered or explicitly marked not applicable.
+4. Re-run V5.1 on the corrected Skynet XML and add every remaining rule as a
+   permanent validator case.
+
+## 3. Acceptance for Skynet 2024-25
+
+- [ ] Scale corrected to rupees; all primary facts match the reference within
+      the rounding band.
+- [ ] No duplicate facts.
+- [ ] Every calculation parent equals its children exactly.
+- [ ] All "at least one of" parents carry a detail/subclass.
+- [ ] Both years filed for every paired element; reporting-period dates for
+      both years.
+- [ ] Inventories, receivables, share capital, KMP, signing, >5%, products,
+      PPE and intangibles tables complete and internally consistent.
+- [ ] HTML text blocks pass the MCA HTML schema.
+- [ ] V5.1 report is clean (or only HTML warnings).
+
+## 4. Rules of engagement
+
+- Do not invent a non-zero figure. A zero/false default is filed only when the
+  workbook, the profile answer, or the same-year accepted reference proves it.
+- A judgmental disclosure (related parties, remuneration, CSR narrative)
+  remains a CS answer; the tool must ask, not guess.
+- The same-year reference is a checklist and a comparison; it is not copied
+  wholesale into the filing.
+- Every generator gets a pytest regression case in the same session.

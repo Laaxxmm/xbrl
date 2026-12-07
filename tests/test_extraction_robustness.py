@@ -344,8 +344,11 @@ def test_real_skynet_workbook_matches_its_accepted_filing():
     from engine.profile import _round_thousands
     xlsx = next(os.path.join(SKYNET, f) for f in os.listdir(SKYNET)
                 if f.startswith("financials_") and f.endswith(".xlsx"))
-    xml = next(os.path.join(SKYNET, f) for f in os.listdir(SKYNET)
-               if f.startswith("last_year_xml_"))
+    xml = next((os.path.join(SKYNET, f) for f in os.listdir(SKYNET)
+                if f.startswith("reference_xml_") and f.endswith(".xml")), None)
+    if xml is None:                    # older layout: the accepted year was named last_year_xml_
+        xml = next(os.path.join(SKYNET, f) for f in os.listdir(SKYNET)
+                   if f.startswith("last_year_xml_"))
     cands = section_sheet_candidates(xlsx)
     pick = {sec: next(c for c in cands[sec] if 2025 in c["years"]) for sec in ("BS", "PL")}
     assert all(c["suggested"] == 1 for c in pick.values())

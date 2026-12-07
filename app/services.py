@@ -34,6 +34,7 @@ from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
                                 source_confidence)
 from matcher.firm_memory import FirmMemory, _POSITIONAL
 from engine.load import parse_instance, instance_taxonomy
+from engine.complete import dedupe_facts, tie_calculations, reference_scale_findings
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
 from engine.contexts import ReportingPeriod, generate_base_contexts
@@ -114,6 +115,19 @@ FRIENDLY_ERRORS = {
                 "parts so a filed total adds up in the taxonomy's calculation.",
         "fix": "Check the named parts on Preview. Re-pick a line on Review if "
                "one of them is wrong."},
+    "CALC_TIED": {
+        "what": "A filed total was a rounding amount off the sum of its filed "
+                "components. MCA requires exact addition, so the total was set "
+                "to that sum.",
+        "fix": "Check the affected totals on Preview; the change is at most the "
+               "filing's rounding unit per component."},
+    "SCALE_AGAINST_REFERENCE": {
+        "what": "The filing's figures are a power of ten off the same-year "
+                "accepted reference XML — usually the workbook is in rupees "
+                "but the Sheets step says Thousands (or the reverse).",
+        "fix": "Open Sheets and set each statement to the scale its cells are "
+               "actually in, then Process and Generate again. Never file this "
+               "XML."},
     "NOTE_LINES_COMBINED": {
         "what": "Several lines of a note are confirmed as the same element and "
                 "are filed as one figure, their sum.",
@@ -2314,21 +2328,26 @@ def filing_rounding_level(memory) -> str:
 
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                             report_docx: dict = None, overrides=None,
-                            last_year_xml: str = None, note_lines=None) -> dict:
+                            last_year_xml: str = None, note_lines=None,
+                            reference_xml: str = None) -> dict:
     """Forward path — see _generate_from_confirmed. The filing's rounding
     level (profile['level_of_rounding'], default Thousands) is applied to the
     whole build: values, decimals and calc tolerance all follow it.
     note_lines: the layout read's lines per generic note title, when the
-    workbook's layout was read (see note_lines_for); None = the rule reader."""
+    workbook's layout was read (see note_lines_for); None = the rule reader.
+    reference_xml: the same-year accepted instance on file, used only to
+    detect a scale (10^n) mistake, never as a source."""
     from engine.rounding import rounding_level
     with rounding_level(filing_rounding_level(memory)):
         return _generate_from_confirmed(xlsx_path, fy, cin, memory, db,
-                                        report_docx, overrides, last_year_xml, note_lines)
+                                        report_docx, overrides, last_year_xml,
+                                        note_lines, reference_xml)
 
 
 def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                              report_docx: dict = None, overrides=None,
-                             last_year_xml: str = None, note_lines=None) -> dict:
+                             last_year_xml: str = None, note_lines=None,
+                             reference_xml: str = None) -> dict:
     """Forward path: build an instance from the CONFIRMED (label -> element)
     mappings + extracted values, then validate. Only confirmed primary line
     items become facts (fail closed — Guardrail 7: unmapped items are not
@@ -2796,10 +2815,50 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     _attach_footnote_notes(facts, xlsx_path, rp, db, note_lines)
     note_issues += classified_tie_issues(classified_notes, facts, db)
 
+    # XBRL needs one fact per (element, context, unit); a cash balance shown on
+    # both the balance sheet and the cash flow is the same fact. Then MCA's
+    # calculation check demands every filed parent equal its present children
+    # exactly — our per-line rounding can leave a ±1,000 gap.
+    from engine.html_sanitize import sanitize_text_block
+    for f in facts:
+        if f.element and db.element(f.element).get("is_text_block"):
+            f.value = sanitize_text_block(f.value)
+    facts = dedupe_facts(facts)
+    facts, tied = tie_calculations(facts, db)
+
+    # a filing whose values are a power of ten off the same-year reference is
+    # a scale mistake, not an accounting one: block it while the CS can still
+    # change the Sheets scale (V5.1 cannot see this).
+    scale_findings = []
+    if reference_xml:
+        try:
+            scale_findings = reference_scale_findings(
+                facts, contexts, reference_xml, db, rp)
+        except Exception as exc:      # reference is a check only; never fatal
+            logging.warning("reference scale check skipped (%s): %s",
+                            type(exc).__name__, reference_xml)
+
     builder = InstanceBuilder(db)
     xml = builder.to_bytes(cin, contexts, units, facts)
     report = validate_all(facts, contexts, db)
     from validators.model import Severity
+    for finding in scale_findings:
+        made = "; ".join(f"{el} {ours:,.0f} vs reference {ref:,.0f}"
+                         for ours, ref, el in finding["examples"])
+        report.add("SCALE_AGAINST_REFERENCE", Severity.ERROR,
+                   f"{finding['near']} of {finding['total']} current-year figures "
+                   f"are about {finding['power']}x the accepted reference XML "
+                   f"({made}). The workbook and the Sheets step disagree on the "
+                   f"scale: open Sheets, set the statements to the scale the "
+                   f"workbook cells are actually in, then process and generate "
+                   f"again. Do not file this XML.", element=None)
+    if tied:
+        report.add("CALC_TIED", Severity.WARNING,
+                   f"{tied} calculated total{'s' if tied != 1 else ''} differed "
+                   f"from the sum of their filed components by the filing's "
+                   f"rounding amount and were set to that sum, as MCA's "
+                   f"calculation check requires. Check the affected totals on "
+                   f"Preview.", element=None)
     if last_year_taxonomy == "ind-as":
         report.add("LAST_YEAR_TAXONOMY", Severity.WARNING,
                    "The uploaded last-year XML is an Ind-AS filing, but this "

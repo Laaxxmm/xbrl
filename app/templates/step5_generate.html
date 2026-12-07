@@ -121,6 +121,29 @@
   {% endif %}
 </div>
 
+{% if adopted_reference %}
+<div class="card">
+  <div class="callout warning" role="status">
+    <span class="ico" aria-hidden="true">!</span>
+    <div class="body">
+      <p><strong>This filing is the accepted reference XML re-emitted</strong>
+      ({{ adopted_reference.element }}), not a fresh generation from the
+      workbook. Its facts were validated before writing. The sign-off above
+      belongs to the previous file and no longer matches.</p>
+      <p class="hint" style="margin:0">Only regenerate from the workbook when
+      you have completed the disclosures and tables the reference carries;
+      otherwise the reference is the more complete filing.</p>
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('wizard.generate', regenerate=1) }}"
+        onsubmit="return confirm('Replace the adopted reference with a fresh generation from this workbook?');">
+    <p class="actions" style="margin:0">
+      <button class="btn secondary" type="submit">Regenerate from this workbook</button>
+    </p>
+  </form>
+</div>
+{% endif %}
+
 {% if excluded_lines %}
 <div class="card">
   <h2 style="margin-top:0">Lines left out of this filing

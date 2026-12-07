@@ -480,3 +480,45 @@ def test_screen_without_a_filing_goes_to_start(tmp_path):
     c = app.test_client()
     assert c.get("/compare").status_code == 302
     assert c.get("/compare/download").status_code == 302
+
+
+def test_adopting_the_reference_writes_it_audits_and_invalidates_the_old_file(
+        client, pair, monkeypatch):
+    from types import SimpleNamespace
+    from app import db as appdb
+
+    with open(os.path.join(client.filing_dir, "generated.xml"), "wb") as fh:
+        fh.write(pair["ours"])
+    _post(client, pair["ref"], "accepted.xml")
+    written = b"<xbrli:xbrl xmlns:xbrli='http://www.xbrl.org/2003/instance'/>"
+
+    def fake_generate(path, db):
+        assert path.endswith("reference_xml_accepted.xml")
+        return {"cin": CIN, "xml": written, "fact_count": 1,
+                "report": SimpleNamespace(is_clean=True, summary=lambda: "clean")}
+
+    monkeypatch.setattr("app.routes_compare.services.generate_from_instance",
+                        fake_generate)
+    r = client.post("/compare/adopt", data={"confirm": "yes"})
+    assert r.status_code == 302 and "adopted=1" in r.headers["Location"]
+    with open(os.path.join(client.filing_dir, "generated.xml"), "rb") as fh:
+        assert fh.read() == written
+    con = appdb.connect(client.application.config["APP_DB"])
+    try:
+        assert con.execute("SELECT status FROM filings WHERE cin=? AND fy=?",
+                           (CIN, FY)).fetchone()["status"] == "generated"
+        rows = [dict(x) for x in con.execute(
+            "SELECT action, element FROM audit_log WHERE action='adopt_reference'")]
+        assert rows and rows[0]["element"] == "reference_xml_accepted.xml"
+    finally:
+        con.close()
+    html = client.get("/compare?adopted=1").get_data(as_text=True)
+    assert "The accepted reference is now this filing" in html
+
+
+def test_adopting_needs_the_confirmation_tick(client, pair):
+    with open(os.path.join(client.filing_dir, "generated.xml"), "wb") as fh:
+        fh.write(pair["ours"])
+    _post(client, pair["ref"], "accepted.xml")
+    r = client.post("/compare/adopt", data={})
+    assert r.status_code == 400 and "Tick the confirmation" in r.get_data(as_text=True)
