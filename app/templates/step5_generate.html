@@ -73,6 +73,17 @@
 {% else %}
 {% set gaps = coverage | rejectattr('status', 'equalto', 'complete') | list %}
 {% set complete = coverage | selectattr('status', 'equalto', 'complete') | list %}
+{# the warnings, split: MCA V5.1's rule groups, what MCA asks the CS for, the rest #}
+{% set yoy = report.warnings|selectattr("code","equalto","YOY_ANOMALY")|list %}
+{% set others = report.warnings|rejectattr("code","equalto","YOY_ANOMALY")|list %}
+{% set v51 = [] %}{% set asks = [] %}{% set rest = [] %}
+{% for f in others %}
+  {% if f.code.startswith("MCA_V51_") %}{% set _ = v51.append(f) %}
+  {% elif f.code in ("MCA_REQUIRED_UNANSWERED", "MCA_WAITS_FOR_NOTE", "MCA_PROFILE_DIFFERS",
+                     "MCA_NOT_IN_BOARD_REPORT", "MCA_COMPLETION_FAILED") %}
+    {% set _ = asks.append(f) %}
+  {% else %}{% set _ = rest.append(f) %}{% endif %}
+{% endfor %}
 
 <div class="card">
   <div class="section-card-head">
@@ -169,8 +180,14 @@
   <div class="callout success">
     <span class="ico" aria-hidden="true">✓</span>
     <div class="body">
+      {% if v51 %}
+      <p><span class="badge red">{{ v51|length }} MCA V5.1 rule{{ 's' if v51|length != 1 }} to
+      clear</span> The file has no internal errors, but MCA's validation tool will still reject
+      it — see the V5.1 pre-check below before signing off.</p>
+      {% else %}
       <p><span class="badge green">No validation errors</span> Before the MCA validation tool:
       check the coverage above, then a named sign-off of this exact file.</p>
+      {% endif %}
     </div>
   </div>
 
@@ -281,8 +298,63 @@
 {% endif %}
 
 {% if report.warnings %}
-  {% set yoy = report.warnings|selectattr("code","equalto","YOY_ANOMALY")|list %}
-  {% set others = report.warnings|rejectattr("code","equalto","YOY_ANOMALY")|list %}
+<div class="card">
+  <div class="section-card-head">
+    <h2 style="margin:0">MCA's validation tool (V5.1) — pre-check</h2>
+    <span class="spacer"></span>
+    {% if v51 %}<span class="badge red">{{ v51|length }} rule{{ 's' if v51|length != 1 }} still
+      broken</span>
+    {% else %}<span class="badge green">nothing outstanding</span>{% endif %}
+  </div>
+  {% if v51 %}
+  <p class="hint" style="margin-top:0">What MCA's Windows-only tool will reject this file for.
+    The checks mirror its rule groups on the final facts; the tool itself decides. Each row is
+    one rule — fix it, then generate again.</p>
+  <table>
+    <caption class="sr-only">MCA V5.1 rules this filing breaks</caption>
+    <thead><tr><th scope="col">Rule</th><th scope="col">What it means</th>
+      <th scope="col">What to fix</th></tr></thead>
+    <tbody>
+    {% for f in v51 %}
+      {% set fe = (friendly or {}).get(f.code) %}
+      <tr><td><span class="badge red">{{ f.code }}</span></td>
+          <td>{% if fe %}{{ fe.what }}{% endif %}</td>
+          <td class="hint">{{ f.message }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint" style="margin:0">Every rule group V5.1 reported on a real filing is met by
+    this XML, as far as the tool can check it without Windows.</p>
+  {% endif %}
+</div>
+
+{% if asks %}
+<div class="card" style="border-left:4px solid var(--accent)">
+  <div class="section-card-head">
+    <h2 style="margin:0">MCA asks for — your answers</h2>
+    <span class="spacer"></span>
+    <span class="badge amber">{{ asks|length }} item{{ 's' if asks|length != 1 }}</span>
+  </div>
+  <p class="hint" style="margin-top:0">Nothing here was guessed, and nothing that needs a
+    judgment was filed as nil. Answer the items on
+    <a class="link" href="{{ url_for('wizard.disclosures') }}#mca-required">Disclosures</a>;
+    items waiting on a note are filled once its lines are confirmed on
+    <a class="link" href="{{ url_for('wizard.review') }}">Review</a>.</p>
+  {% for f in asks %}
+    <div class="callout {{ 'warning' if f.code != 'MCA_COMPLETION_FAILED' else 'danger' }}">
+      <span class="ico" aria-hidden="true">!</span>
+      <div class="body">
+        <p style="margin:0"><span class="badge amber">{{ f.code }}</span>
+          <strong>{{ (friendly or {}).get(f.code, {}).get('what', f.code) }}</strong></p>
+        <p class="hint" style="margin:4px 0 0">{{ f.message }}</p>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if yoy or rest %}
 <div class="card">
   <h2 style="margin-top:0">Warnings — worth a look, not blocking</h2>
   {% if yoy %}
@@ -299,13 +371,13 @@
       </tbody>
     </table>
   {% endif %}
-  {% if others %}
-    <h3 style="font-size:13px;margin:16px 0 4px">Other checks ({{ others|length }})</h3>
+  {% if rest %}
+    <h3 style="font-size:13px;margin:16px 0 4px">Other checks ({{ rest|length }})</h3>
     <table>
       <caption class="sr-only">Other validation warnings</caption>
       <thead><tr><th scope="col">Check</th><th scope="col">What it means</th><th scope="col">Detail</th></tr></thead>
       <tbody>
-      {% for f in others[:30] %}
+      {% for f in rest[:30] %}
         {% set fe = (friendly or {}).get(f.code) %}
         <tr><td><span class="badge amber">{{ f.code }}</span></td>
             <td>{{ fe.what if fe else '' }}</td>
@@ -315,6 +387,7 @@
     </table>
   {% endif %}
 </div>
+{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

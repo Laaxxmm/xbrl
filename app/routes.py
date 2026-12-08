@@ -76,7 +76,8 @@ def _max_step() -> int:
 
 # per-filing artifacts computed from the uploaded workbook
 _DERIVED_FROM_WORKBOOK = ("sheet_config.json", "review.json", "tieout.json",
-                          "generated.xml", "signoff.json", "xls_converted.json") + reading.FILES
+                          "generated.xml", "signoff.json", "xls_converted.json",
+                          "mca_pending.json") + reading.FILES
 
 # an .xls carries no usable cell number formats after conversion, so the
 # "shown in thousands" display scale cannot be inferred — the CS must check it
@@ -1153,7 +1154,9 @@ def disclosures():
     mem, db = _memory(cin), current_app.taxonomy
     last = _last_year_xml(cin, fy)
     if request.method == "POST":
-        errors = services.save_disclosures(mem, request.form, db)
+        errors = services.save_disclosures(mem, request.form, db,
+                                           required=services.mca_pending(
+                                               _filing_dir(cin, fy)))
         if not errors:
             con = _con()
             _audit(con, cin, fy, "disclosures", source="manual",
@@ -1163,7 +1166,8 @@ def disclosures():
         profile = services.load_profile(mem)
         carried = services.last_year_offer(mem, db, last, fy, profile,
                                            documents=_documents(cin, fy))
-        page = services.disclosure_page(db, profile, posted=request.form, carried=carried)
+        page = services.disclosure_page(db, profile, posted=request.form, carried=carried,
+                                        required=services.mca_pending(_filing_dir(cin, fy)))
         return render_template("step_disclosures.html", step=4, page=page, errors=errors,
                                carried=carried,
                                carried_groups=_carried_groups("disclosures"))
@@ -1173,7 +1177,8 @@ def disclosures():
     profile = services.load_profile(mem)
     carried = services.last_year_offer(mem, db, last, fy, profile,
                                            documents=_documents(cin, fy))
-    page = services.disclosure_page(db, profile, prefill=prefill, carried=carried)
+    page = services.disclosure_page(db, profile, prefill=prefill, carried=carried,
+                                    required=services.mca_pending(_filing_dir(cin, fy)))
     return render_template("step_disclosures.html", step=4, page=page, carried=carried,
                            carried_groups=_carried_groups("disclosures"),
                            saved=request.args.get("saved"))

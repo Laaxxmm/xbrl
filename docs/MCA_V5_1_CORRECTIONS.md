@@ -136,6 +136,16 @@ against `taxonomy.db` at load, and every added fact is reported by its source.
 - [x] **Signing tables take directors only** — a row needs a DIN, so the
       company secretary is no longer filed as a director signing.
 
+- [x] **The screens.** Generate shows MCA's V5.1 rules as their own card (one
+      row per rule broken, with what it means and what to fix) and the items
+      MCA asks the CS for as a second card; when a rule is broken the sign-off
+      says the file will still be rejected. Disclosures lists exactly what the
+      last generation could not fill — each with why (note not confirmed, memo
+      line, statements incomplete, not proved nil, not found) — one input per
+      year, typed from the taxonomy. An answer is audited, saved in the
+      profile and filed by the next generation; where it disagrees with a
+      figure already filed, the workbook stands and the difference is said.
+
 Measured on Skynet 2024-25 from the workbook alone (no reference adopted):
 686 → **2,084 facts**, 0 internal errors. The remaining V5.1 findings are
 honest: 16 note lines the CS has not confirmed yet, and the company

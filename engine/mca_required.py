@@ -117,10 +117,13 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
                       report=None, last_year=None, shareholders=None,
                       statement_elements=(), carried=frozenset(),
                       open_parents=frozenset(), derived=frozenset(),
-                      never_nil=frozenset()) -> tuple:
+                      never_nil=frozenset(), answers=None) -> tuple:
     """(facts, contexts, notes) — notes = {source: [element, …]} of what was
-    added, plus 'conflicts' (profile vs last year) and 'unanswered' (required
-    and not fillable). `rules` = validators.mca_v51.rules(db)."""
+    added, plus 'conflicts' (profile vs last year), 'unanswered' (required
+    and not fillable) and 'pending' (a structured list of exactly what the CS
+    is asked for, for the Disclosures screen). `rules` =
+    validators.mca_v51.rules(db); `answers` = {"<element>|<year>": value} the
+    CS entered for a pending item, which always win."""
     profile = profile or {}
     report = report or {}
     by_ctx = {c.id: c for c in contexts}
@@ -157,6 +160,48 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
     req = rules["required"]
     wanted = [(e, ("cy", "py")) for e in req["both"]] + [(e, ("cy",)) for e in req["cy"]] \
         + [(e, ("py",)) for e in req["py"]]
+
+    # what the CS is asked for: element -> {years: set, why: ...}. Every path
+    # that leaves a required element unfilled records itself here, so the
+    # Disclosures screen can list exactly what is needed and why.
+    pending = {}
+
+    def flag(element, year=None, why="unanswered"):
+        entry = pending.setdefault(element, {"element": element, "years": set(),
+                                             "why": why})
+        if year:
+            entry["years"].add(year)
+        return entry
+
+    # what is filed, by element and year, without dimensions
+    roles = _calc_roles(db)
+
+    def _plain_id(element, year):
+        return next((cid for (el, cid) in key if el == element
+                     and not by_ctx[cid].dims and _year(by_ctx[cid], rp) == year), None)
+
+    def plain_value(element, year):
+        f = next((f for (el, cid), f in key.items() if el == element
+                  and not by_ctx[cid].dims and _year(by_ctx[cid], rp) == year), None)
+        return None if f is None else _dec(f.value)
+
+    # 0. the CS's own answers, from the Disclosures screen: they always win
+    for name, value in (answers or {}).items():
+        element, _, year = str(name).rpartition("|")
+        e = db.element(element)
+        if year not in ("cy", "py") or e is None:
+            continue
+        if e["data_type"] == "booleanItemType":
+            value = str(value).strip().lower()
+        if year in have[element]:
+            filed = plain_value(element, year)
+            if str(filed) != str(value):
+                notes["conflicts"].append(
+                    f"{element} ({'this year' if year == 'cy' else 'last year'}): your "
+                    f"answer '{value}' differs from the figure filed from the "
+                    f"workbook ('{filed}') — the workbook's figure stands")
+            continue
+        put(element, year, value, "answer")
 
     # 1. the board's report, section by section
     for element, found in report.items():
@@ -203,17 +248,6 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
     # 5. a required amount the workbook has no line for: nil — unless a filed
     #    total it adds into, in some calculation role, would then be left
     #    with this nil as its only part (that total would not add up)
-    roles = _calc_roles(db)
-
-    def _plain_id(element, year):
-        return next((cid for (el, cid) in key if el == element
-                     and not by_ctx[cid].dims and _year(by_ctx[cid], rp) == year), None)
-
-    def plain_value(element, year):
-        f = next((f for (el, cid), f in key.items() if el == element
-                  and not by_ctx[cid].dims and _year(by_ctx[cid], rp) == year), None)
-        return None if f is None else _dec(f.value)
-
     def breaks(element, year):
         """True unless a nil for `element` is PROVABLE: every filed total it
         adds into (in any calculation role) is already explained by the parts
@@ -282,19 +316,23 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
                 continue
             if element in waiting:
                 notes["note_open"].append(element)
+                flag(element, year, "note_open")
                 continue
             if element in memo:
                 # its figure also sits inside another filed line, so the
                 # statements adding up proves nothing about it
                 notes["unanswered"].append(element)
+                flag(element, year, "memo")
                 continue
             if element in never_nil:
                 # the statements cannot vouch for a nil here (a line is
                 # unconfirmed, misfit or left out): never say 0 for the CS
                 notes["unanswered"].append(element)
+                flag(element, year, "statements_incomplete")
                 continue
             if breaks(element, year):
                 notes["unanswered"].append(element)
+                flag(element, year, "unproved")
                 continue
             put(element, year, 0, "nil")
 
@@ -430,7 +468,15 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
         missing = [y for y in years if y not in have[element]]
         if missing and element not in notes["unanswered"]:
             notes["unanswered"].append(element)
-    for flag, needed in req.get("when_true", {}).items():
-        if any(str(f.value).lower() == "true" for (el, cid), f in key.items() if el == flag):
-            notes["unanswered"] += [e for e in needed if "cy" not in have[e]]
+        for year in missing:
+            flag(element, year, "not_found")
+    for cond, needed in req.get("when_true", {}).items():
+        if any(str(f.value).lower() == "true" for (el, cid), f in key.items() if el == cond):
+            for element in needed:
+                if "cy" not in have[element]:
+                    notes["unanswered"].append(element)
+                    flag(element, "cy", "conditional")
+    notes["pending"] = [{"element": e, "years": sorted(p["years"]), "why": p["why"]}
+                        for e, p in sorted(pending.items())
+                        if any(y not in have[e] for y in p["years"])]
     return facts, contexts, dict(notes)

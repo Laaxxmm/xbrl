@@ -2972,7 +2972,9 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             carried={id(f) for f in skel["facts"]},
             open_parents=set(open_note_parents),
             never_nil=set(nil_unknown),
-            derived={(a["element"], a["context"]) for a in mca_added if a.get("residual")})
+            derived={(a["element"], a["context"]) for a in mca_added if a.get("residual")},
+            answers=profile.get(MCA_ANSWERS) or {})
+        _write_mca_pending(xlsx_path, db, required_notes.get("pending") or [])
     except Exception as exc:          # never let it stop a filing
         logging.exception("MCA required-element completion failed")
         required_notes = {"failed": [type(exc).__name__]}
@@ -4267,7 +4269,75 @@ def _caro_options(db, axis) -> list:
     return out
 
 
-def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None) -> dict:
+MCA_ANSWERS = "mca_required_answers"   # profile store: "<element>|<year>" -> value
+MCA_WHY = {
+    "note_open": "the workbook's note for this line still has lines to confirm on Review",
+    "memo": "its amount also sits inside another line, so only you can say what it is",
+    "statements_incomplete": "a statement line is not confirmed, a misfit, or left out",
+    "unproved": "the filed figures do not prove it is nil",
+    "not_found": "not found in the workbook, the reports or last year's filing",
+    "conditional": "required because one of the company's answers is Yes",
+}
+
+
+def mca_pending(filing_dir: str) -> list:
+    """What the last generation asked the CS for (written beside it by
+    _write_mca_pending): [{element, years, why, label}] — [] when nothing."""
+    path = os.path.join(filing_dir, "mca_pending.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            items = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return [i for i in items if isinstance(i, dict) and i.get("element")]
+
+
+def _write_mca_pending(xlsx_path: str, db, pending: list) -> None:
+    """Record, beside this filing, exactly what MCA requires and the CS must
+    answer — so the Disclosures screen lists it without regenerating. Never
+    lets a write failure stop generation."""
+    try:
+        base = os.path.dirname(os.path.dirname(os.path.abspath(xlsx_path)))
+        items = []
+        for p in pending:
+            e = db.element(p["element"])
+            if e is None:
+                continue
+            label = next((l["label"] for l in db.labels(p["element"])
+                          if l["role"] == "label" and l["lang"] == "en"), p["element"])
+            items.append({"element": p["element"], "years": sorted(p["years"]),
+                          "why": p["why"], "label": label})
+        path = os.path.join(base, "mca_pending.json")
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(items, fh, indent=1, ensure_ascii=False)
+    except Exception:
+        logging.exception("could not record the MCA pending items")
+
+
+def _mca_answer_fields(db, profile, pending) -> list:
+    """One input per pending element and year: type, label and options from
+    the taxonomy, value from the CS's saved answers."""
+    out = []
+    for item in pending or ():
+        e = db.element(item["element"])
+        if e is None:
+            continue
+        spec = _input_spec(db, [{"field": item["element"], "element": item["element"],
+                                 "multiline": bool(e["is_text_block"])}], set())
+        saved = profile.get(MCA_ANSWERS) or {}
+        for year in item.get("years") or ():
+            v = saved.get(f"{item['element']}|{year}")
+            out.append({**_shown(spec, v),
+                        "name": f"mca::{item['element']}|{year}",
+                        "element": item["element"], "year": year,
+                        "label": f"{spec['label']} — "
+                                 f"{'this year' if year == 'cy' else 'last year'}",
+                        "why": MCA_WHY.get(item.get("why"), "")})
+    return out
+
+
+def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None,
+                    required=None) -> dict:
     """Everything a filing carries beyond the statements and company details,
     as inputs built from profile_fields.json + the taxonomy (like Company
     details): general disclosures (yes/no, dates, choices, narratives), the
@@ -4317,16 +4387,18 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None) 
     return {"general": [scalar(m["element"], "disclosures") for m in cfg["disclosures"]],
             "notes": [scalar(m["element"], "note_textblocks") for m in cfg["note_textblocks"]],
             "caro": caro,
+            "required": _mca_answer_fields(db, profile, required),
             "sections": [_section_rows(ent, profile, posted, (prefill or {}).get(ent["source"]),
                                        carried)
                          for ent in _entity_sections(db, cfg, "disclosure_entities")]}
 
 
-def save_disclosures(memory, form, db) -> list:
+def save_disclosures(memory, form, db, required=None) -> list:
     """Validate and save the Disclosures page into profile.json — nothing is
-    written if anything is invalid; sections not on the form are kept."""
+    written if anything is invalid; sections not on the form are kept.
+    `required` = the pending MCA items the page listed (services.mca_pending)."""
     profile = load_profile(memory)
-    page = disclosure_page(db, profile)
+    page = disclosure_page(db, profile, required=required)
     errors = []
     for store, specs in (("disclosures", page["general"]), ("note_textblocks", page["notes"])):
         if not any(k.startswith(store + "::") for k in form):
@@ -4343,6 +4415,20 @@ def save_disclosures(memory, form, db) -> list:
             else:
                 data[f["element"]] = value
         profile[store] = data
+    if any(str(k).startswith("mca::") for k in form):
+        data = dict(profile.get(MCA_ANSWERS) or {})
+        for f in page.get("required") or []:
+            raw = str(form.get(f["name"]) or "").strip()
+            store_key = f"{f['element']}|{f['year']}"
+            if not raw:
+                data.pop(store_key, None)              # unanswered: not filed
+                continue
+            value, err = _clean_company_value(f, raw)
+            if err:
+                errors.append(err)
+            else:
+                data[store_key] = str(value).lower() if isinstance(value, bool) else value
+        profile[MCA_ANSWERS] = data
     if any(k.startswith("caro::") for k in form):
         data = {}
         for c in page["caro"]:

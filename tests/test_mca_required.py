@@ -106,3 +106,33 @@ def test_a_statement_line_printed_for_one_year_is_nil_in_the_other(db):
 
 def test_names_match_without_honorifics():
     assert person("Mr.Yang Zhijun") == person("YANG ZHIJUN") == "YANG ZHIJUN"
+
+
+def test_the_cs_answer_is_filed_and_the_pending_list_says_what_is_missing(db):
+    # the answer files exactly the year it is given for; the other year, a
+    # standalone disclosure nothing else can explain, is still proved nil
+    by, notes = _run(db, [], answers={"DepositsAcceptedOrRenewedDuringPeriod|py": "4200"})
+    assert by[("DepositsAcceptedOrRenewedDuringPeriod", "D_PY")] == "4200"
+    assert by[("DepositsAcceptedOrRenewedDuringPeriod", "D_CY")] == "0"
+    assert "DepositsAcceptedOrRenewedDuringPeriod" not in \
+        {p["element"] for p in notes["pending"]}
+
+
+def test_an_answer_that_disagrees_with_the_workbook_is_said_not_filed(db):
+    by, notes = _run(db, [_f("Rent", 5000)], answers={"Rent|cy": "9000"})
+    assert by[("Rent", "D_CY")] == "5000"                 # the workbook stands
+    assert any("Rent" in c and "9000" in c for c in notes["conflicts"])
+
+
+def test_a_boolean_answer_is_filed_lower_case(db):
+    by, _ = _run(db, [], answers={"WhetherCompanyIsSubsidiaryCompany|cy": "False"})
+    assert by[("WhetherCompanyIsSubsidiaryCompany", "D_CY")] == "false"
+
+
+def test_the_pending_list_carries_each_reason(db):
+    by, notes = _run(db, [_f("OtherExpenses", 10_000_000), _f("PowerAndFuel", 4_000_000)],
+                     open_parents={"OtherExpenses"})
+    pend = {p["element"]: p for p in notes["pending"]}
+    assert pend["Rent"]["why"] == "note_open"             # its note waits for the CS
+    by, notes = _run(db, [_f("Expenses", 10_000_000), _f("OtherExpenses", 10_000_000)])
+    assert {p["element"]: p for p in notes["pending"]}["CSRExpenditure"]["why"] == "memo"

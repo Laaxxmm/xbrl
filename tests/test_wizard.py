@@ -22,6 +22,7 @@ import pytest
 
 from app import create_app
 from app import db as appdb
+from app import services
 from matcher.memory import ClientMemory
 from tests.regression.diff_instances import diff_instances
 
@@ -937,3 +938,83 @@ def test_confirm_all_green_leaves_the_cs_own_decisions_alone(tmp_path):
     assert mem.element_for("Reserves", "BS") == "ShareCapital"        # kept
     assert mem.is_excluded("Dropped", "BS")                           # still not filed
     assert mem.element_for("Untouched", "BS") == "Inventories"        # the open green confirmed
+
+
+def test_the_generate_screen_shows_the_v51_pre_check_and_what_mca_asks(tmp_path):
+    """MCA's V5.1 rules are reported as their own card on Generate, one row
+    per rule, and the items the CS must answer have their own card that
+    points at Disclosures — not buried in 'other checks'."""
+    from validators.model import ValidationReport, Severity
+    from flask import render_template
+    app = _make_app(tmp_path)
+    report = ValidationReport()
+    report.add("MCA_V51_REQUIRED", Severity.WARNING,
+               "Rent is required by MCA for this year and last year and is not filed.",
+               element="Rent")
+    report.add("MCA_V51_DETAIL", Severity.WARNING,
+               "OtherExpenses is filed in D_CY but none of its detail lines is.", element="OtherExpenses")
+    report.add("MCA_WAITS_FOR_NOTE", Severity.WARNING,
+               "3 required by MCA and held back because the workbook's note still has lines to confirm.",
+               element=None)
+    report.add("PY_CARRIED", Severity.WARNING, "2 prior-year figures carried.", element=None)
+    with app.test_request_context("/"):
+        html = render_template("step5_generate.html", step=5, generated=True,
+                               mode="forward from confirmed mappings", report=report,
+                               fact_count=10, unmapped=0, digest="d", signed=None,
+                               coverage=[], decisions=[], absorbed=[], excluded_lines=[],
+                               adopted_reference=None, friendly=services.FRIENDLY_ERRORS)
+    assert "MCA's validation tool (V5.1) — pre-check" in html
+    assert "2 rules still" in html and "MCA_V51_REQUIRED" in html and "MCA_V51_DETAIL" in html
+    assert "MCA asks for — your answers" in html and "MCA_WAITS_FOR_NOTE" in html
+    # the ask card points at Disclosures; the rest is still listed as warnings
+    assert "Disclosures#mca-required" in html.replace("&amp;", "&") or "disclosures" in html
+    assert "Other checks (1)" in html and "PY_CARRIED" in html
+    assert "will still reject" in html          # said beside the sign-off
+
+
+def test_the_v51_pre_check_is_quiet_when_nothing_is_broken(tmp_path):
+    from validators.model import ValidationReport
+    from flask import render_template
+    app = _make_app(tmp_path)
+    with app.test_request_context("/"):
+        html = render_template("step5_generate.html", step=5, generated=True,
+                               mode="m", report=ValidationReport(), fact_count=1,
+                               unmapped=0, digest="d", signed=None, coverage=[],
+                               decisions=[], absorbed=[], excluded_lines=[],
+                               adopted_reference=None, friendly=services.FRIENDLY_ERRORS)
+    assert "nothing outstanding" not in html    # no warnings at all: no card to stand in
+    assert "will still reject" not in html
+
+
+def test_mca_pending_items_are_listed_and_saved_on_disclosures(tmp_path):
+    """The items the last generation could not fill are listed on Disclosures
+    (from the filing's mca_pending.json), answered there, saved to the
+    profile, and filed by the next generation — never guessed in between."""
+    from app import services
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    base = os.path.join(app.config["CLIENTS_ROOT"], CIN, "filings", FY)
+    os.makedirs(base, exist_ok=True)
+    with open(os.path.join(base, "mca_pending.json"), "w", encoding="utf-8") as fh:
+        json.dump([{"element": "Rent", "years": ["cy", "py"], "why": "unproved",
+                    "label": "Rent"},
+                   {"element": "WhetherCompanyIsSubsidiaryCompany",
+                    "years": ["cy"], "why": "not_found", "label": "Subsidiary?"}], fh)
+    html = c.get("/disclosures").get_data(as_text=True)
+    assert "MCA requires these" in html
+    assert 'name="mca::Rent|cy"' in html and 'name="mca::Rent|py"' in html
+    assert 'name="mca::WhetherCompanyIsSubsidiaryCompany|cy"' in html
+    assert "the filed figures do not prove it is nil" in html
+    r = c.post("/disclosures", data={"mca::Rent|cy": "125000", "mca::Rent|py": "98000",
+                                     "mca::WhetherCompanyIsSubsidiaryCompany|cy": "false"})
+    assert r.status_code == 302
+    prof = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "profile.json")))
+    assert prof[services.MCA_ANSWERS] == {"Rent|cy": 125000, "Rent|py": 98000,
+                                         "WhetherCompanyIsSubsidiaryCompany|cy": "false"}
+    # a bad value is refused, and nothing is saved
+    body = c.post("/disclosures", data={"mca::Rent|cy": "many"}).get_data(as_text=True)
+    assert "must be a number" in body
+    assert json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN,
+                                       "profile.json")))[services.MCA_ANSWERS]["Rent|cy"] == 125000

@@ -1003,10 +1003,15 @@ accuracy 91/121, 0 wrong greens):
       tables file the whole movement grid. Skynet workbook-only: 686 → 2,084
       facts, 0 internal errors. Plan and measurements:
       docs/MCA_V5_1_CORRECTIONS.md.
-- [ ] Screens for the above: a "V5.1 pre-check" card on Generate (the
-      `MCA_V51_*` groups) and an entry on Disclosures for every
-      `MCA_REQUIRED_UNANSWERED` / `MCA_WAITS_FOR_NOTE` item, so the CS can
-      answer them without reading warning text.
+- [x] Screens for the above (8 Dec 2026). Generate has a "MCA's validation
+      tool (V5.1) — pre-check" card, one row per rule broken, and an "MCA asks
+      for — your answers" card; the sign-off says when V5.1 will still reject
+      the file. Disclosures has an "MCA requires these" card listing exactly
+      what the last generation could not fill, with the reason, one input per
+      year (type and options from the taxonomy); an answer is saved in the
+      profile (`mca_required_answers`) and filed by the next generation.
+      The list is written beside the filing at generation time
+      (`mca_pending.json`), so the page needs no regeneration to show it.
 - [x] Generic MCA structure built: CFS grouping parents, residual detail
       buckets, cash/bank components, trade-receivables security table,
       share-capital class type/zeros, >5% TypeOfShare, prior-year asset

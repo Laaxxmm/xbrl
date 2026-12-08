@@ -10,6 +10,9 @@
   blank is <strong>not filed</strong> (never guessed) — the coverage report on
   Generate shows what is missing.</p>
   <nav class="chips form-section-nav" aria-label="Disclosure sections">
+    {% if page.required %}
+    <a class="chip" href="#mca-required">MCA requires — {{ page.required|length }} to answer</a>
+    {% endif %}
     <a class="chip" href="#general">General disclosures</a>
     <a class="chip" href="#caro">CARO clauses</a>
     <a class="chip" href="#notes">Explanatory notes</a>
@@ -53,6 +56,25 @@
   <p class="hint" style="margin:0">The buttons at the bottom save every section on
   this page at once. You can leave and come back — your saved answers are kept.</p>
 </div>
+
+{% if page.required %}
+<div class="card" id="mca-required" style="border-left:4px solid var(--accent)">
+  <div class="section-card-head">
+    <h2 style="margin:0">MCA requires these — answer what applies</h2>
+    <span class="spacer"></span>
+    <span class="badge amber">{{ page.required|map(attribute='element')|unique|list|length }}
+      item{{ 's' if page.required|map(attribute='element')|unique|list|length != 1 }}</span>
+  </div>
+  <p class="hint" style="margin-top:0">MCA's validation tool requires each of these and the
+    last generation could not fill them from the workbook, the reports or last year's filing.
+    Nothing was guessed. <strong>An answer files it exactly as entered</strong>; leaving a box
+    blank files nothing. Each item says why it could not be filled.</p>
+  {% for f in page.required %}
+    {{ field_input(f, f.name, 'mca-' ~ loop.index) }}
+    {% if f.why %}<p class="hint" style="margin:-6px 0 14px 0">Why it is asked: {{ f.why }}.</p>{% endif %}
+  {% endfor %}
+</div>
+{% endif %}
 
 <div class="card" id="general">
   <div class="section-card-head">
