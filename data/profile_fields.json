@@ -279,6 +279,81 @@
           "element": "TurnoverOfHighestContributingProductOrService"
         }
       ]
+    },
+    {
+      "id": "csr_projects",
+      "axis": "ClassificationOfCSRSpendingAxis",
+      "source": "csr_projects",
+      "fields": [
+        {
+          "field": "CSRProjectOrActivityIdentified",
+          "element": "CSRProjectOrActivityIdentified"
+        },
+        {
+          "field": "SectorInWhichProjectIsCovered",
+          "element": "SectorInWhichProjectIsCovered"
+        },
+        {
+          "field": "WhetherProjectsOrProgramsUndertakenInLocalAreaOrOther",
+          "element": "WhetherProjectsOrProgramsUndertakenInLocalAreaOrOther"
+        },
+        {
+          "field": "NameOfStateOrUnionTerritoryWhereProjectsOrProgramsWasUndertaken",
+          "element": "NameOfStateOrUnionTerritoryWhereProjectsOrProgramsWasUndertaken"
+        },
+        {
+          "field": "NameOfDistrictWhereProjectsOrProgramsWasUndertaken",
+          "element": "NameOfDistrictWhereProjectsOrProgramsWasUndertaken"
+        },
+        {
+          "field": "BudgetAmountOutlayProjectOrProgramWise",
+          "element": "BudgetAmountOutlayProjectOrProgramWise"
+        },
+        {
+          "field": "DirectExpenditureOnProjectsOrPrograms",
+          "element": "DirectExpenditureOnProjectsOrPrograms"
+        },
+        {
+          "field": "OverheadsOnProjectsOrPrograms",
+          "element": "OverheadsOnProjectsOrPrograms"
+        },
+        {
+          "field": "AmountSpentOnProjectsOrPrograms",
+          "element": "AmountSpentOnProjectsOrPrograms"
+        },
+        {
+          "field": "CumulativeExpenditureUptoReportingPeriod",
+          "element": "CumulativeExpenditureUptoReportingPeriod"
+        },
+        {
+          "field": "ModeOfAmountSpent",
+          "element": "ModeOfAmountSpent"
+        }
+      ]
+    },
+    {
+      "id": "csr_net_profits",
+      "axis": "NetProfitsForLastThreeFinancialYearsAxis",
+      "source": "csr_net_profits",
+      "members": [
+        "FinancialYearMember1",
+        "FinancialYearMember2",
+        "FinancialYearMember3"
+      ],
+      "fields": [
+        {
+          "field": "DescriptionOfFinancialYear",
+          "element": "DescriptionOfFinancialYear"
+        },
+        {
+          "field": "ProfitBeforeTaxOfFinancialYear",
+          "element": "ProfitBeforeTaxOfFinancialYear"
+        },
+        {
+          "field": "NetProfitComputedUnderSection198AndAdjustedAsPerRule21FOfCompaniesCSRPolicyRules2014",
+          "element": "NetProfitComputedUnderSection198AndAdjustedAsPerRule21FOfCompaniesCSRPolicyRules2014"
+        }
+      ]
     }
   ],
   "textblocks": [
@@ -806,7 +881,8 @@
       "carry": "this_year"
     },
     {
-      "element": "WhetherCompanyHasWrittenCSRPolicy"
+      "element": "WhetherCompanyHasWrittenCSRPolicy",
+      "group": "csr"
     },
     {
       "element": "WhetherCompanyIsMaintainingBooksOfAccountAndOtherRelevantBooksAndPapersInElectronicForm"
@@ -825,7 +901,8 @@
     },
     {
       "element": "WhetherProvisionsOfCorporateSocialResponsibilityAreApplicableOnCompany",
-      "carry": "this_year"
+      "carry": "this_year",
+      "group": "csr"
     },
     {
       "element": "WhetherSecretarialAuditReportIsApplicableOnCompany",
@@ -845,6 +922,152 @@
     },
     {
       "element": "WhetherThereAreMaterialContractsArrangementsTransactionsAtArmsLengthBasis",
+      "carry": "this_year"
+    },
+    {
+      "field": "DetailsCSRPolicyTextBlock",
+      "element": "DetailsCSRPolicyTextBlock",
+      "group": "csr"
+    },
+    {
+      "field": "DisclosureOfCompositionOfCSRCommitteeTextBlock",
+      "element": "DisclosureOfCompositionOfCSRCommitteeTextBlock",
+      "group": "csr"
+    },
+    {
+      "field": "DisclosureOverviewOfProjectsOrProgramsProposedToBeUndertakenCSRPolicy",
+      "element": "DisclosureOverviewOfProjectsOrProgramsProposedToBeUndertakenCSRPolicy",
+      "group": "csr"
+    },
+    {
+      "field": "DisclosureWebLinkOfCompanyAtWhichCSRPolicyIsPlaced",
+      "element": "DisclosureWebLinkOfCompanyAtWhichCSRPolicyIsPlaced",
+      "group": "csr"
+    },
+    {
+      "field": "DisclosureWebLinkProjectsOrProgramsUndertakenCSRPolicy",
+      "element": "DisclosureWebLinkProjectsOrProgramsUndertakenCSRPolicy",
+      "group": "csr"
+    },
+    {
+      "field": "DisclosureOtherContentsCSRPolicy",
+      "element": "DisclosureOtherContentsCSRPolicy",
+      "group": "csr"
+    },
+    {
+      "field": "AverageNetProfitForLastThreeFinancialYears",
+      "element": "AverageNetProfitForLastThreeFinancialYears",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "PrescribedCSRExpenditure",
+      "element": "PrescribedCSRExpenditure",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountCSRToBeSpentForFinancialYear",
+      "element": "AmountCSRToBeSpentForFinancialYear",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "CSRExpenditure",
+      "element": "CSRExpenditure",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountCSRSpentForFinancialYear",
+      "element": "AmountCSRSpentForFinancialYear",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentInLocalArea",
+      "element": "AmountSpentInLocalArea",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentOnConstructionOrAcquisitionOfAnyAssetInCash",
+      "element": "AmountSpentOnConstructionOrAcquisitionOfAnyAssetInCash",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentOnConstructionOrAcquisitionOfAnyAssetYetToBePaidInCash",
+      "element": "AmountSpentOnConstructionOrAcquisitionOfAnyAssetYetToBePaidInCash",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentOnConstructionOrAcquisitionOfAnyAsset",
+      "element": "AmountSpentOnConstructionOrAcquisitionOfAnyAsset",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentOnPurposesOtherThanConstructionOrAcquisitionOfAnyAssetInCash",
+      "element": "AmountSpentOnPurposesOtherThanConstructionOrAcquisitionOfAnyAssetInCash",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentOnPurposesOtherThanConstructionOrAcquisitionOfAnyAssetYetToBePaidInCash",
+      "element": "AmountSpentOnPurposesOtherThanConstructionOrAcquisitionOfAnyAssetYetToBePaidInCash",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountSpentOnPurposesOtherThanConstructionOrAcquisitionOfAnyAsset",
+      "element": "AmountSpentOnPurposesOtherThanConstructionOrAcquisitionOfAnyAsset",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "ExpenditureOnAdministrativeOverheads",
+      "element": "ExpenditureOnAdministrativeOverheads",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "AmountUnspentCSR",
+      "element": "AmountUnspentCSR",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "DisclosureMannerInWhichAmountCSRSpentDuringFinancialYearExplanatoryTextBlock",
+      "element": "DisclosureMannerInWhichAmountCSRSpentDuringFinancialYearExplanatoryTextBlock",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "DetailsOfImplementingAgency",
+      "element": "DetailsOfImplementingAgency",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "DisclosureResponsibilityStatementOfCSRCommitteeThatImplementationAndMonitoringOfCSRPolicyIsInComplianceWithCSRPolicyOfCompany",
+      "element": "DisclosureResponsibilityStatementOfCSRCommitteeThatImplementationAndMonitoringOfCSRPolicyIsInComplianceWithCSRPolicyOfCompany",
+      "group": "csr",
+      "carry": "this_year"
+    },
+    {
+      "field": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock",
+      "element": "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock",
+      "group": "reports",
+      "multiline": true,
+      "carry": "this_year"
+    },
+    {
+      "field": "DisclosureInAuditorsReportExplanatoryTextBlock",
+      "element": "DisclosureInAuditorsReportExplanatoryTextBlock",
+      "group": "reports",
+      "multiline": true,
       "carry": "this_year"
     }
   ],
@@ -1225,6 +1448,19 @@
       "source": "products",
       "title": "Principal products and services",
       "singular": "product or service"
+    },
+    {
+      "source": "csr_projects",
+      "title": "CSR projects and programmes",
+      "singular": "CSR project",
+      "this_year_only": true
+    },
+    {
+      "source": "csr_net_profits",
+      "title": "Net profit of the last three financial years (CSR)",
+      "singular": "financial year",
+      "fixed_rows": 3,
+      "this_year_only": true
     }
   ]
 }

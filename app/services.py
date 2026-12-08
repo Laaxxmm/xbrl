@@ -215,6 +215,16 @@ FRIENDLY_ERRORS = {
         "fix": "Correct it where it was entered (Company details, the "
                "disclosures, or the line's element on Review), then generate "
                "again."},
+    "FIGURE_SCALE_SUSPECT": {
+        "what": "A tagged amount is exactly 100 or 1,000 times a figure the "
+                "filing's own text states — the usual sign of rupees typed "
+                "into a box that was in thousands or lakhs.",
+        "fix": "Check the figure against the signed accounts or annexure and "
+               "correct the one that is wrong. MCA's tool cannot see this."},
+    "FIGURES_DISAGREE": {
+        "what": "Two figures in the filing contradict each other.",
+        "fix": "Check both against the signed accounts and correct the wrong "
+               "one on Disclosures or Review."},
     "MCA_V51_REQUIRED": {
         "what": "MCA's validation tool requires these elements and the filing "
                 "does not carry them.",
@@ -2397,23 +2407,45 @@ def _has_figure(li) -> bool:
     return any(v not in (None, 0) for v in (li.cy_value, li.py_value))
 
 
-def filing_rounding_level(memory) -> str:
-    """The client's chosen level of rounding (profile), default Thousands.
-    Everything that shows or confirms a derived total must use it: the
-    Review screen's figures and the generator's must be the same, or a
-    confirmation is stored for values the generator never computes."""
+LEVEL_BY_FY = "level_of_rounding_by_fy"   # profile: {fy: level} — see below
+
+
+def filing_level_override(memory, fy: str = None) -> dict:
+    """{"level_of_rounding": this year's own answer} when the year HAS one,
+    else {} — so a screen or a build uses the filing's level where it was
+    given, and behaves exactly as before where it was not."""
+    own = (load_profile(memory).get(LEVEL_BY_FY) or {}).get(fy) if fy else None
+    from engine.rounding import is_valid_level
+    return {"level_of_rounding": own} if is_valid_level(own) else {}
+
+
+def filing_rounding_level(memory, fy: str = None) -> str:
+    """THIS FILING's level of rounding, default Thousands.
+
+    Each year's accounts choose their own: Skynet's 2023-24 accounts are in
+    lakhs and its 2024-25 accounts in rupees. The level therefore belongs to
+    the filing, not to the client — kept in profile[LEVEL_BY_FY][fy], with
+    the client-wide `level_of_rounding` as what a year without its own answer
+    (and every filing made before this was split) uses. Asked without a year,
+    the client-wide answer stands.
+
+    Everything that shows or confirms a derived total must use it: the Review
+    screen's figures and the generator's must be the same, or a confirmation
+    is stored for values the generator never computes."""
     from engine.rounding import DEFAULT_LEVEL, is_valid_level
-    level = DEFAULT_LEVEL
     prof_path = os.path.join(memory.dir, "profile.json")
+    profile = {}
     if os.path.exists(prof_path):
         try:
             with open(prof_path, encoding="utf-8") as f:
-                chosen = (json.load(f) or {}).get("level_of_rounding")
+                profile = json.load(f) or {}
         except (OSError, ValueError):
-            chosen = None
+            profile = {}
+    for chosen in ((profile.get(LEVEL_BY_FY) or {}).get(fy) if fy else None,
+                   profile.get("level_of_rounding")):
         if is_valid_level(chosen):
-            level = chosen
-    return level
+            return chosen
+    return DEFAULT_LEVEL
 
 
 def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
@@ -2428,7 +2460,7 @@ def generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     reference_xml: the same-year accepted instance on file, used only to
     detect a scale (10^n) mistake, never as a source."""
     from engine.rounding import rounding_level
-    with rounding_level(filing_rounding_level(memory)):
+    with rounding_level(filing_rounding_level(memory, fy)):
         return _generate_from_confirmed(xlsx_path, fy, cin, memory, db,
                                         report_docx, overrides, last_year_xml,
                                         note_lines, reference_xml)
@@ -2456,6 +2488,9 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # financial_year_end ('MM-DD') lets a client whose year doesn't close on
     # 31 March file correctly; the default is the Indian FY.
     profile = load_profile(memory)
+    # the level of rounding this filing declares is its own year's, where the
+    # year has its own answer (see filing_rounding_level)
+    profile = {**profile, **filing_level_override(memory, fy)}
     rp = reporting_period_from_fy(fy, profile.get("financial_year_end"))
     # boolean applicability disclosures a returning client answered last year:
     # carry only what the profile has not answered, and warn so the CS can
@@ -2718,7 +2753,7 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
     # narrative disclosures from the auditor/director report DOCX
     if report_docx:
         from engine.profile import textblock_facts
-        facts.extend(textblock_facts(report_docx, db))
+        facts.extend(textblock_facts(report_docx, db, profile=profile))
 
     from engine.profile import _round_thousands
     items = statement_items(xlsx_path, db, overrides)
@@ -3103,6 +3138,14 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
         report.add(code, Severity.WARNING,
                    f"{len(set(entries))} {what}: {shown[:900]}"
                    + (" …" if len(shown) > 900 else ""), element=None)
+    # figures that contradict the filing's own words, or look entered at the
+    # wrong scale — what MCA's tool cannot see (validators/figures.py)
+    try:
+        from validators import figures as figure_checks
+        report.extend(figure_checks.check(facts, contexts, db, mca_v51.rules(db)))
+    except Exception:
+        logging.exception("figure cross-check failed")
+
     # the V5.1 pre-check: one finding per rule, not one per element, so the
     # Generate screen stays readable when a filing is far from complete
     try:
@@ -3539,7 +3582,10 @@ def _section_rows(ent, profile, posted, prefill=None, carried=None):
         if not rows and prefill:              # nothing saved: offer the workbook's
             rows, read_from = prefill["rows"], prefill
     rows = [r for r in rows if any(str(v).strip() for v in r.values() if v is not None)]
-    rows.append({})
+    if ent.get("fixed_rows"):            # a table whose rows ARE fixed members
+        rows = (rows + [{}] * ent["fixed_rows"])[:ent["fixed_rows"]]
+    else:
+        rows.append({})
     draft = (carried or {}).get("draft") or {}
     documents = (carried or {}).get("documents")
     offered = _offered_rows(ent, draft, documents)
@@ -3676,7 +3722,8 @@ def _parse_section(form, ent, errors):
         key = lambda fld: f"{ent['source']}-{i}-{fld}"
         raws = {f["field"]: str(form.get(key(f["field"])) or "").strip()
                 for f in ent["fields"]}
-        if form.get(key("_remove")) or not any(raws.values()):
+        blank = not any(raws.values())
+        if form.get(key("_remove")) or (blank and not ent.get("fixed_rows")):
             continue
         row, n = {}, len(kept) + 1
         for f in ent["fields"]:
@@ -3686,9 +3733,13 @@ def _parse_section(form, ent, errors):
                     errors.append(f"{ent['singular'].capitalize()} {n}: {err}")
                 row[f["field"]] = value
         first = ent["fields"][0]
-        if not raws[first["field"]]:
+        # a fixed table keeps its rows in place (row 2 IS the second member),
+        # and a row left blank simply files nothing
+        if not raws[first["field"]] and not ent.get("fixed_rows"):
             errors.append(f"{ent['singular'].capitalize()} {n}: {first['label']} is required.")
         kept.append(row)
+    while kept and not kept[-1]:         # a fixed table left blank at the end
+        kept.pop()
     return kept
 
 
@@ -3840,11 +3891,16 @@ def _clean_company_value(f: dict, raw: str):
     return raw, None
 
 
-def save_company(memory, form, db, client_name: str = "") -> list:
+def save_company(memory, form, db, client_name: str = "", fy: str = None) -> list:
     """Validate the posted company details; when all pass, merge them into
     profile.json (sections this screen doesn't own — disclosures, related
     parties… — untouched) and return []. Otherwise return plain-English
-    errors and save nothing."""
+    errors and save nothing.
+
+    The level of rounding is recorded against THIS filing's year as well as
+    on the client: each year's accounts choose their own, and one year's
+    answer must not change what another year files (Skynet's 2023-24 accounts
+    are in lakhs, its 2024-25 accounts in rupees)."""
     profile = load_profile(memory)
     identity, entities = _company_config(db)
     errors, updates = [], {}
@@ -3873,6 +3929,8 @@ def save_company(memory, form, db, client_name: str = "") -> list:
             profile.pop(k, None)
         else:
             profile[k] = v
+    if fy and updates.get("level_of_rounding"):
+        profile.setdefault(LEVEL_BY_FY, {})[fy] = updates["level_of_rounding"]
     _write_profile(memory, profile)
     return []
 
@@ -4046,7 +4104,10 @@ def _carried_items(profile: dict, db, draft: dict, documents=None) -> list:
         if v is not None and not f["fixed"] and profile.get(f["field"]) in (None, ""):
             add(f"company::{f['field']}", "company", f["label"], v, _readable(f["kind"], v))
     page = disclosure_page(db, {})                 # the page's inputs and labels
-    for store, specs in (("disclosures", page["general"]), ("note_textblocks", page["notes"])):
+    # the CSR amounts and the two report text blocks are this year's own: last
+    # year's filing is never quoted beside them, so they are not offered here
+    for store, specs in (("disclosures", page["general"] + page["csr"] + page["reports"]),
+                         ("note_textblocks", page["notes"])):
         for f in specs:
             read = (docs.get(store) or {}).get(f["element"])
             v = read["value"] if read else (draft.get(store) or {}).get(f["element"])
@@ -4063,6 +4124,8 @@ def _carried_items(profile: dict, db, draft: dict, documents=None) -> list:
                 f"{dict(c['options'])[v['member']]}: {v['text']}",
                 source=read and said(read["source"]), individual=bool(read))
     for ent in entities + page["sections"]:
+        if ent.get("this_year_only"):
+            continue      # this year's own figures (CSR): last year says nothing
         saved = list(profile.get(ent["source"]) or [])
         ids, first = _entity_ids(ent)
         for o in _offered_rows(ent, draft, documents):
@@ -4085,7 +4148,8 @@ def _carried_items(profile: dict, db, draft: dict, documents=None) -> list:
 _PUBLIC = ("key", "group", "label", "value", "row", "source", "flag", "individual", "version")
 
 
-def last_year_offer(memory, db, last_year_xml, fy, profile=None, documents=None) -> dict:
+def last_year_offer(memory, db, last_year_xml, fy, profile=None, documents=None,
+                    report_docx=None) -> dict:
     """What the Company-details and Disclosures pages show of what was READ:
     {"draft": carry_forward's draft of last year's filing ({} when nothing is
     taken from the file), "documents": this year's reading
@@ -4097,8 +4161,16 @@ def last_year_offer(memory, db, last_year_xml, fy, profile=None, documents=None)
     profile = load_profile(memory) if profile is None else profile
     draft, note = _last_year_draft(memory, db, last_year_xml, fy, profile)
     note = " ".join([n for n in [note] + list((documents or {}).get("notes") or []) if n])
+    read_reports = {}
+    if report_docx:
+        from engine.profile import report_textblocks
+        try:
+            read_reports = report_textblocks(report_docx, db)
+        except Exception:         # an unreadable upload never breaks the page
+            logging.exception("could not read the uploaded reports")
     return {"draft": draft, "documents": documents, "note": note or None,
             "items": _carried_items(profile, db, draft, documents),
+            "report_textblocks": read_reports,
             "year": draft and f"{date.fromisoformat(draft['period_end']):%d %b %Y}"}
 
 
@@ -4384,7 +4456,21 @@ def disclosure_page(db, profile: dict, posted=None, prefill=None, carried=None,
             "last_year": was and {**was, "remark": dict(options)[was["member"]],
                                   "says": cite(read["source"]) if read else "Last year",
                                   "read": bool(read)}})
-    return {"general": [scalar(m["element"], "disclosures") for m in cfg["disclosures"]],
+    grouped = {}
+    for m in cfg["disclosures"]:
+        grouped.setdefault(m.get("group") or "general", []).append(
+            scalar(m["element"], "disclosures"))
+    # what this year's reports say, so the two report text blocks are shown as
+    # they would be filed and can be corrected rather than guessed at
+    read_reports = (carried or {}).get("report_textblocks") or {}
+    for f in grouped.get("reports", []):
+        if not str(f["value"] or "").strip() and read_reports.get(f["element"]):
+            f["last_year"] = "Read from this year's report"
+            f["last_year_raw"] = read_reports[f["element"]]
+            f["read_value"] = read_reports[f["element"]]
+    return {"general": grouped.get("general", []),
+            "csr": grouped.get("csr", []),
+            "reports": grouped.get("reports", []),
             "notes": [scalar(m["element"], "note_textblocks") for m in cfg["note_textblocks"]],
             "caro": caro,
             "required": _mca_answer_fields(db, profile, required),
@@ -4400,7 +4486,8 @@ def save_disclosures(memory, form, db, required=None) -> list:
     profile = load_profile(memory)
     page = disclosure_page(db, profile, required=required)
     errors = []
-    for store, specs in (("disclosures", page["general"]), ("note_textblocks", page["notes"])):
+    general = page["general"] + page["csr"] + page["reports"]
+    for store, specs in (("disclosures", general), ("note_textblocks", page["notes"])):
         if not any(k.startswith(store + "::") for k in form):
             continue
         data = dict(profile.get(store) or {})

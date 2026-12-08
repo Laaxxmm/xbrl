@@ -16,7 +16,8 @@ import json
 from decimal import Decimal, ROUND_HALF_UP
 
 from engine.facts import Fact, derive_unit
-from engine.contexts import generate_typed_dim_contexts, Context, ExplicitDim
+from engine.contexts import (generate_typed_dim_contexts,
+                             generate_explicit_dim_contexts, Context, ExplicitDim)
 from engine.namespaces import split_qname
 from matcher.normalize import normalize_label
 
@@ -375,8 +376,15 @@ def load_textblock_bindings(path: str, db) -> list:
     return groups
 
 
+def report_textblocks(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS) -> dict:
+    """{element: HTML} — what each report would be filed as, read from this
+    year's documents. The Disclosures screen shows it so the CS can correct
+    it; generation uses the CS's version when there is one."""
+    return {f.element: f.value for f in textblock_facts(report_docx, db, fields_path)}
+
+
 def textblock_facts(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS,
-                    context_id: str = "D_CY") -> list:
+                    context_id: str = "D_CY", profile: dict = None) -> list:
     """Build textblock disclosure facts from report DOCX files. report_docx
     maps a source key (e.g. 'directors_report') to a .docx path; each bound
     element gets a fact whose value is the report's HTML (textBlockItemType is
@@ -392,8 +400,11 @@ def textblock_facts(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS,
     from extraction.report_sections import report_html
     facts = []
     paths = [p for p in (report_docx or {}).values() if p and os.path.exists(p)]
+    edited = (profile or {}).get("disclosures") or {}
     for g in load_textblock_bindings(fields_path, db):
         own = report_docx.get(g["source"])
+        if str(edited.get(g["element"]) or "").strip():
+            continue              # the CS corrected it on Disclosures: that wins
         if not own or not os.path.exists(own):
             continue
         html = ""
@@ -410,14 +421,21 @@ def textblock_facts(report_docx: dict, db, fields_path: str = DEFAULT_FIELDS,
 
 
 def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
-    """Build typed-dimension contexts + facts for the directors, KMP and
-    auditor groups (one typed context per entity, indexed 1..N), from the
-    profile's `directors` / `auditors` lists. Returns (contexts, facts)."""
+    """Build dimensional contexts + facts for the directors, KMP, auditor,
+    related-party, product and CSR groups, from the profile's lists. A group
+    is typed (one context per entity, indexed 1..N) unless its config names
+    explicit `members` — a table whose rows ARE fixed members of its axis
+    (the CSR note's three earlier financial years). Returns (contexts, facts)."""
     period = ("duration", rp.cy_start, rp.cy_end)
     contexts, facts = [], []
     for g in load_dimensional_groups(fields_path, db):
         axis_qname = db.element(g["axis"])["qname"]   # resolve prefix from DB
         entities = profile.get(g["source"], [])
+        if g.get("members"):
+            contexts_facts = _member_rows(g, entities, db, axis_qname, period, profile)
+            contexts += contexts_facts[0]
+            facts += contexts_facts[1]
+            continue
         # a table whose rows need a field (directors signing: a DIN) holds
         # only the entities that have it — a company secretary signs without
         # a DIN and is no row of a directors' signing table
@@ -433,6 +451,26 @@ def dimensional_facts(profile: dict, db, rp, fields_path: str = DEFAULT_FIELDS):
             if entity_facts:
                 contexts.append(ctx)
                 facts.extend(entity_facts)
+    return contexts, facts
+
+
+def _member_rows(g, entities, db, axis_qname, period, profile):
+    """(contexts, facts) for a table whose rows are fixed members of its axis:
+    row 1 is the first member, row 2 the second, and so on. A row the CS has
+    not filled files nothing."""
+    contexts, facts = [], []
+    for member, entity in zip(g["members"], entities or []):
+        e = db.element(member)
+        if e is None:
+            raise LookupError(f"{g['id']}: member {member!r} not in taxonomy.db")
+        ctx = generate_explicit_dim_contexts(
+            db, axis_qname, "D_CY", period, profile.get("cin", ""),
+            members=[member])[0]
+        row = [f for m in g["fields"]
+               if (f := _fact_for(m, (entity or {}).get(m["field"]), db, ctx.id)) is not None]
+        if row:
+            contexts.append(ctx)
+            facts.extend(row)
     return contexts, facts
 
 

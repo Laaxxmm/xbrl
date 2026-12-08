@@ -14,6 +14,8 @@
     <a class="chip" href="#mca-required">MCA requires — {{ page.required|length }} to answer</a>
     {% endif %}
     <a class="chip" href="#general">General disclosures</a>
+    {% if page.csr %}<a class="chip" href="#csr">CSR</a>{% endif %}
+    {% if page.reports %}<a class="chip" href="#reports">Board &amp; auditor reports</a>{% endif %}
     <a class="chip" href="#caro">CARO clauses</a>
     <a class="chip" href="#notes">Explanatory notes</a>
     {% for s in page.sections %}
@@ -104,6 +106,74 @@
   </div>
   {% endif %}
 </div>
+
+{% if page.csr %}
+<div class="card" id="csr">
+  <div class="section-card-head">
+    <h2 style="margin:0">Corporate social responsibility</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ page.csr|length }} field{{ 's' if page.csr|length != 1 }}</span>
+  </div>
+  <p class="hint" style="margin-top:0">This year's CSR figures, from the signed CSR annexure to
+    the board's report. <strong>Enter amounts in rupees</strong>, exactly as the annexure states
+    them — the tool does not scale them. Nothing here is carried from last year: a box left
+    blank is not filed. The project table below takes one row per project.</p>
+  {% set csr_yesno = page.csr | selectattr('kind', 'equalto', 'bool') | list %}
+  {% set csr_amount = page.csr | selectattr('kind', 'equalto', 'number') | list %}
+  {% set csr_text = page.csr | rejectattr('kind', 'equalto', 'bool') | rejectattr('kind', 'equalto', 'number') | list %}
+  {% if csr_yesno %}
+  <div class="answer-group">
+    <h3>Does CSR apply?</h3>
+    <div class="q-grid">{% for f in csr_yesno %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
+  </div>
+  {% endif %}
+  {% if csr_amount %}
+  <div class="answer-group">
+    <h3>Amounts (in rupees)</h3>
+    <div class="fld-grid">{% for f in csr_amount %}{{ field_input(f, f.name, f.name) }}{% endfor %}</div>
+  </div>
+  {% endif %}
+  {% if csr_text %}
+  <div class="answer-group">
+    <h3>Policy, committee and how the money was spent</h3>
+    {% for f in csr_text %}{{ field_input(f, f.name, f.name) }}{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if page.reports %}
+<div class="card" id="reports">
+  <div class="section-card-head">
+    <h2 style="margin:0">Board's report and auditor's report — as they will be filed</h2>
+    <span class="spacer"></span>
+    <span class="badge neutral">{{ page.reports|length }}</span>
+  </div>
+  <p class="hint" style="margin-top:0">Each is read from the document you uploaded for this year,
+    from where the report itself begins — an AGM notice or cover pages before it are left out.
+    Check the text below and correct it if the wrong part was taken.
+    <strong>Anything you save here is filed instead of the document's text.</strong>
+    Leave a box empty to file the document as read.</p>
+  {% for f in page.reports %}
+    <div class="fld">
+      <label for="rep-{{ loop.index }}">{{ f.label }}</label>
+      <textarea id="rep-{{ loop.index }}" name="{{ f.name }}" rows="8"
+                spellcheck="false">{{ f.value }}</textarea>
+      {% if f.read_value %}
+      <div class="hint">Read from this year's document ({{ f.read_value|length }} characters,
+        begins “{{ f.read_value | striptags | truncate(90) }}”).
+        <button type="button" class="btn secondary small"
+                data-read="{{ f.read_value }}"
+                onclick="var e=document.getElementById('rep-{{ loop.index }}'); e.value=this.dataset.read; e.focus()">
+          Copy it in to edit</button></div>
+      {% else %}
+      <div class="hint">Nothing was read for this report — no document uploaded, or its first
+        page does not say where the report begins. Paste the report's text here to file it.</div>
+      {% endif %}
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
 
 <div class="card" id="caro">
   <div class="section-card-head">

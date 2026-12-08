@@ -537,6 +537,10 @@ def test_a_failed_reading_leaves_the_pages_as_they_were(tmp_path, docs, spec):
     assert "The reports could not be read" in _text(c, "/upload")
     for url in ("/company", "/disclosures"):            # as with no reports at all
         page = _text(c, url)
+        # the two report text blocks are shown as they would be filed — read
+        # straight from the .docx, not from the AI — so that card is not part
+        # of what a failed reading must leave empty
+        page = page.split("Board's report and auditor's report")[0]
         assert "Upload last year's XBRL" in page and "data-last-year" not in page
         assert not [w for w in ("ASHA RAO", "11111111", "123456W", "was read", "30 Aug 2025",
                                 "haven't confirmed") if w in page]

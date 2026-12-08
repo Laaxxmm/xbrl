@@ -1018,3 +1018,58 @@ def test_mca_pending_items_are_listed_and_saved_on_disclosures(tmp_path):
     assert "must be a number" in body
     assert json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN,
                                        "profile.json")))[services.MCA_ANSWERS]["Rent|cy"] == 125000
+
+
+def test_csr_and_the_reports_have_their_own_editable_sections(tmp_path):
+    """The CSR figures, the board's report and the auditor's report are the
+    CS's to enter or correct: each has its own card on Disclosures, saved to
+    the profile. Nothing about this year's CSR is taken from last year."""
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    c.post("/start", data={"cs_name": "Asha Rao", "cin": CIN, "name": "Syeds",
+                           "fy": FY, "taxonomy": "C&I"})
+    html = c.get("/disclosures").get_data(as_text=True)
+    assert "Corporate social responsibility" in html
+    assert 'name="disclosures::AmountCSRSpentForFinancialYear"' in html
+    assert 'name="disclosures::AmountUnspentCSR"' in html
+    assert "Enter amounts in rupees" in html          # the 1000x trap, named
+    assert "CSR projects and programmes" in html
+    assert "Net profit of the last three financial years (CSR)" in html
+    assert "as they will be filed" in html
+    assert 'name="disclosures::DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"' in html
+    assert 'name="disclosures::DisclosureInAuditorsReportExplanatoryTextBlock"' in html
+    r = c.post("/disclosures", data={
+        "disclosures::AmountCSRSpentForFinancialYear": "0",
+        "disclosures::AmountUnspentCSR": "7710316",
+        "disclosures::AmountCSRToBeSpentForFinancialYear": "7710316",
+        "disclosures::DisclosureInBoardOfDirectorsReportExplanatoryTextBlock": "<span>Our report</span>",
+        "csr_projects-0-CSRProjectOrActivityIdentified": "Community school",
+        "csr_projects-0-AmountSpentOnProjectsOrPrograms": "0",
+        "csr_net_profits-0-DescriptionOfFinancialYear": "2023-24",
+        "csr_net_profits-0-ProfitBeforeTaxOfFinancialYear": "491692421",
+        "csr_net_profits-1-DescriptionOfFinancialYear": "",
+        "csr_net_profits-2-DescriptionOfFinancialYear": "2021-22",
+        "csr_net_profits-2-ProfitBeforeTaxOfFinancialYear": "94288823"})
+    assert r.status_code == 302
+    prof = json.load(open(os.path.join(app.config["CLIENTS_ROOT"], CIN, "profile.json")))
+    assert prof["disclosures"]["AmountUnspentCSR"] == 7710316
+    assert prof["disclosures"]["DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"] \
+        == "<span>Our report</span>"
+    assert prof["csr_projects"][0]["CSRProjectOrActivityIdentified"] == "Community school"
+    # the three-year table keeps its rows in place: a blank middle year stays
+    # blank, so the third row is still the third financial year
+    assert len(prof["csr_net_profits"]) == 3
+    assert prof["csr_net_profits"][0]["ProfitBeforeTaxOfFinancialYear"] == 491692421
+    assert prof["csr_net_profits"][1] == {}
+    assert prof["csr_net_profits"][2]["DescriptionOfFinancialYear"] == "2021-22"
+
+
+def test_a_corrected_board_report_is_filed_instead_of_the_document(db):
+    """What the CS saves on Disclosures wins over the uploaded .docx."""
+    from engine.profile import textblock_facts
+    from tests.test_profile import REPORT_DOCX
+    el = "DisclosureInBoardOfDirectorsReportExplanatoryTextBlock"
+    profile = {"disclosures": {el: "<span>The CS's own wording</span>"}}
+    facts = textblock_facts(REPORT_DOCX, db, profile=profile)
+    assert el not in {f.element for f in facts}      # left to the profile's value
+    assert "DisclosureInAuditorsReportExplanatoryTextBlock" in {f.element for f in facts}

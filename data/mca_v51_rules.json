@@ -147,6 +147,25 @@
       "CSRExpenditure"
     ]
   },
+  "cross_checks": {
+    "_comment": "Pairs the filing's own structure says must agree. MCA's tool checks tagging, not sense: the Skynet 2024-25 file filed a CSR obligation of 0, Rs 771 crore spent on projects and Rs 2,13,000 of CSR expense in the P&L, all at once, and passed. `says` is shown to the CS; only the CS can say which figure is right.",
+    "equal": [
+      {"a": "AmountCSRSpentForFinancialYear", "b": "AmountSpentOnProjectsOrPrograms",
+       "says": "the CSR amount spent for the year should equal what the project table adds up to."},
+      {"a": "PrescribedCSRExpenditure", "b": "AmountCSRToBeSpentForFinancialYear",
+       "says": "the prescribed CSR spend and the amount to be spent for the year should be the same figure."}
+    ],
+    "not_above": [
+      {"a": "AmountSpentOnProjectsOrPrograms", "b": "AmountCSRToBeSpentForFinancialYear",
+       "says": "more was spent on CSR projects than the year's whole CSR obligation — check the scale of both."},
+      {"a": "AmountUnspentCSR", "b": "AmountCSRToBeSpentForFinancialYear",
+       "says": "the unspent CSR amount cannot exceed the amount to be spent for the year."}
+    ],
+    "zero_together": [
+      {"a": "CSRExpenditure", "b": "AmountCSRSpentForFinancialYear",
+       "says": "the CSR expense in the profit and loss and the CSR amount spent for the year should either both be nil or both carry a figure."}
+    ]
+  },
   "at_least_one": {
     "_comment": "In context X, as PARENT is present, at least one of CHILDREN is mandatory (V5.1 errors 1, 3, 6-8, 13, 41-44). Children come from taxonomy.db: the parent's calculation children.",
     "parents": [

@@ -422,7 +422,7 @@ def company():
     client_name = session.get("name", "")
     last = _last_year_xml(cin, fy)
     if request.method == "POST":
-        errors = services.save_company(mem, request.form, db, client_name)
+        errors = services.save_company(mem, request.form, db, client_name, fy=fy)
         if not errors:
             con = _con()
             _audit(con, cin, fy, "company_details",
@@ -441,6 +441,9 @@ def company():
                                sections=sections, errors=errors, carried=carried,
                                carried_groups=_carried_groups("company"))
     profile = services.load_profile(mem)
+    # this year's own level of rounding, not another year's (services.
+    # filing_rounding_level)
+    profile = {**profile, **services.filing_level_override(mem, fy)}
     carried = services.last_year_offer(mem, db, last, fy, profile,
                                            documents=_documents(cin, fy))
     fields, sections = services.company_fields(db, profile, client_name,
@@ -1109,7 +1112,7 @@ def review():
     derived = []
     if xlsx and n_confirmed:
         db = current_app.taxonomy
-        with rounding_level(services.filing_rounding_level(mem)):
+        with rounding_level(services.filing_rounding_level(mem, fy)):
             filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
             derived = services.derive_totals(filed, db, services._required_numeric(
                 db, _open_statements(rows)))
@@ -1165,7 +1168,8 @@ def disclosures():
             return redirect(url_for("wizard.disclosures", saved=1))
         profile = services.load_profile(mem)
         carried = services.last_year_offer(mem, db, last, fy, profile,
-                                           documents=_documents(cin, fy))
+                                           documents=_documents(cin, fy),
+                                           report_docx=_report_docx(cin, fy))
         page = services.disclosure_page(db, profile, posted=request.form, carried=carried,
                                         required=services.mca_pending(_filing_dir(cin, fy)))
         return render_template("step_disclosures.html", step=4, page=page, errors=errors,
@@ -1176,7 +1180,8 @@ def disclosures():
                if xlsx else {})
     profile = services.load_profile(mem)
     carried = services.last_year_offer(mem, db, last, fy, profile,
-                                           documents=_documents(cin, fy))
+                                       documents=_documents(cin, fy),
+                                       report_docx=_report_docx(cin, fy))
     page = services.disclosure_page(db, profile, prefill=prefill, carried=carried,
                                     required=services.mca_pending(_filing_dir(cin, fy)))
     return render_template("step_disclosures.html", step=4, page=page, carried=carried,
@@ -1197,7 +1202,7 @@ def confirm_derived():
     for r in rows:
         r["confirmed_element"] = mem.element_for(r["label"], r["section"])
         r["excluded"] = mem.is_excluded(r["label"], r["section"])
-    with rounding_level(services.filing_rounding_level(mem)):
+    with rounding_level(services.filing_rounding_level(mem, fy)):
         filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
         found = {d["element"]: d for d in services.derive_totals(
             filed, db, services._required_numeric(db, _open_statements(rows)))}
@@ -1497,7 +1502,7 @@ def decide():
         for r in rows:
             r["confirmed_element"] = mem.element_for(r["label"], r["section"])
             r["excluded"] = mem.is_excluded(r["label"], r["section"])
-        with rounding_level(services.filing_rounding_level(mem)):
+        with rounding_level(services.filing_rounding_level(mem, fy)):
             filed = services.confirmed_line_values(xlsx, db, mem, _sheet_config(cin, fy))
             found = {d["element"]: d for d in services.derive_totals(
                 filed, db, services._required_numeric(db, _open_statements(rows)))}

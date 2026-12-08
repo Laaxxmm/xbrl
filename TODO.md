@@ -1025,6 +1025,29 @@ accuracy 91/121, 0 wrong greens):
       still open, so those elements are reported `MCA_WAITS_FOR_NOTE` and are
       deliberately NOT filed as 0 (the earlier build did, which was wrong).
 
+- [x] CSR, the board's report and the auditor's report are editable (8 Dec
+      2026): a CSR card on Disclosures (obligation, spent, unspent, overheads,
+      policy and committee text, the project table and the three-year net
+      profit table), and both reports shown as they will be filed, correctable,
+      with the CS's wording winning over the .docx. Nothing about this year's
+      CSR is carried from last year.
+- [x] New check for what MCA's tool cannot see (`validators/figures.py`): a
+      tagged amount that is exactly 100x/1000x a figure the filing's own text
+      states in rupees, and pairs of figures that contradict each other. On
+      MCA's accepted Skynet file it reports exactly the four real errors (the
+      CSR obligation of Rs 77,10,316 tagged as Rs 7,71,03,16,000 in three
+      fields, and the contradiction that causes) and nothing false.
+- [x] Bug fixed: the level of rounding was kept per CLIENT, so switching
+      Skynet 2024-25 to rupees on 7 Dec silently changed what 2023-24 would
+      file and unconfirmed its derived totals. Each filing now keeps its own
+      (`profile['level_of_rounding_by_fy'][fy]`, client-wide value as the
+      fallback); every existing filing's level was recorded from the XML it
+      produced.
+- [ ] Skynet: the workbook line "Corporate Social Responsibility Expenses"
+      (Rs 2,13,091) is confirmed as MiscellaneousExpenses, so the CSR spend
+      never reaches the CSR note — and the signed annexure says nothing was
+      spent. The CS must settle which is right.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression

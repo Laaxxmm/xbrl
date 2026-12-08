@@ -178,12 +178,12 @@ def lines_needing_nothing(rows) -> int:
 
 
 # ---- totals the workbook doesn't print ---------------------------------
-def total_questions(rows, memory, db, xlsx, overrides) -> list:
+def total_questions(rows, memory, db, xlsx, overrides, fy=None) -> list:
     """Required totals calculated from the confirmed lines, awaiting the CS's
     yes for their current value — the Review screen's "derived" card."""
     if not xlsx or not any(r.get("confirmed_element") for r in rows):
         return []
-    with rounding_level(services.filing_rounding_level(memory)):
+    with rounding_level(services.filing_rounding_level(memory, fy)):
         filed = services.confirmed_line_values(xlsx, db, memory, overrides)
         derived = services.derive_totals(filed, db, services._required_numeric(
             db, open_statements(rows)))
@@ -427,7 +427,7 @@ def open_questions(cin, fy, *, rows, memory, db, xlsx, overrides, last_year_xml,
     rows = overlay(rows, memory)
     out = []
     if generated is not False and xlsx:
-        out += total_questions(rows, memory, db, xlsx, overrides)
+        out += total_questions(rows, memory, db, xlsx, overrides, fy)
         if generated is None:
             generated = run_checks(cin, fy, memory=memory, db=db, xlsx=xlsx,
                                    overrides=overrides, last_year_xml=last_year_xml,

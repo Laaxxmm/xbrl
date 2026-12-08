@@ -1,6 +1,7 @@
 """Per-filing rounding level (engine/rounding.py) — the declaration, the value
 rounding and the XBRL decimals must all follow the level the filing chooses."""
 
+import os
 from decimal import Decimal
 
 import pytest
@@ -87,3 +88,46 @@ def test_calc_tolerance_follows_the_declared_level():
         assert _rounding_half(FS, rules) == half
     FS.facts = []
     assert _rounding_half(FS, rules) == Decimal(500)
+
+
+def test_each_year_keeps_its_own_level_of_rounding(tmp_path, db):
+    """Audit (Skynet, 8 Dec): the level of rounding was kept per CLIENT, so
+    switching 2024-25 to rupees silently changed what 2023-24 would file and
+    unconfirmed its derived totals. Each filing keeps its own."""
+    import json as _json
+    from app import services
+    from matcher.memory import ClientMemory
+    cin = "U51909KA2015PTC085050"
+    root = tmp_path / "clients"
+    mem = ClientMemory(cin, clients_root=str(root), db=db)
+    os.makedirs(mem.dir, exist_ok=True)
+    with open(os.path.join(mem.dir, "profile.json"), "w") as fh:
+        _json.dump({"level_of_rounding": "Actual",
+                    services.LEVEL_BY_FY: {"2023-24": "Lakhs"}}, fh)
+    assert services.filing_rounding_level(mem, "2023-24") == "Lakhs"   # its own
+    assert services.filing_rounding_level(mem, "2024-25") == "Actual"  # falls back
+    assert services.filing_rounding_level(mem) == "Actual"
+    assert services.filing_level_override(mem, "2023-24") == {"level_of_rounding": "Lakhs"}
+    assert services.filing_level_override(mem, "2024-25") == {}        # no own answer
+
+
+def test_saving_company_details_records_the_level_for_that_year(tmp_path, db):
+    from app import services
+    from matcher.memory import ClientMemory
+    import json as _json
+    cin = "U51909KA2015PTC085050"
+    mem = ClientMemory(cin, clients_root=str(tmp_path / "clients"), db=db)
+    os.makedirs(mem.dir, exist_ok=True)
+    identity, _ = services._company_config(db)
+    answer = {"bool": "false", "date": "2015-01-01", "number": "1",
+              "select": None, "text": "Skynet Electronic Private Limited"}
+    form = {f["field"]: ("" if not f["required"] else
+                         (f["options"][0] if f["kind"] == "select"
+                          else answer.get(f["kind"], "x")))
+            for f in identity if not f["fixed"]}
+    form.update({"cin": cin, "level_of_rounding": "Lakhs",
+                 "registration_date": "2015-01-01", "financial_year_end": "03-31"})
+    assert services.save_company(mem, form, db, "Skynet", fy="2023-24") == []
+    saved = _json.load(open(os.path.join(mem.dir, "profile.json")))
+    assert saved[services.LEVEL_BY_FY] == {"2023-24": "Lakhs"}
+    assert saved["level_of_rounding"] == "Lakhs"

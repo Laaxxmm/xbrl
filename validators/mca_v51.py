@@ -43,6 +43,9 @@ def rules(db, path: str = RULES_PATH) -> dict:
     for k, v in req.get("when_true", {}).items():
         names |= {k, *v}
     names |= set(r.get("memo", {}).get("elements", []))
+    for pairs in (r.get("cross_checks") or {}).values():
+        if isinstance(pairs, list):
+            names |= {n for p in pairs for n in (p["a"], p["b"])}
     names |= set(r["at_least_one"]["parents"])
     names |= {n for p in r["requires"]["pairs"] for n in p}
     for t in r["tables"]["typed"]:

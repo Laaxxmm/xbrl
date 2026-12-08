@@ -59,7 +59,10 @@ def profile(db):
     for ent in entities + page["sections"]:
         p[ent["source"]] = [{f["field"]: _value(f, i) for f in ent["fields"]}
                             for i in range(2)]
-    p["disclosures"] = {f["element"]: _value(f) for f in page["general"]}
+    # every box the screen shows, including the CSR card and the two report
+    # text blocks — grouped on the page, one store underneath
+    p["disclosures"] = {f["element"]: _value(f)
+                        for f in page["general"] + page["csr"] + page["reports"]}
     p["note_textblocks"] = {f["element"]: f"<p>{f['label']}</p>" for f in page["notes"]}
     p["caro"] = {c["element"]: {"member": c["options"][n % len(c["options"])][0],
                                 "text": f"{c['label']} — as the auditor put it"}
@@ -646,7 +649,8 @@ def test_disclosures_screen_quotes_last_year_and_saving_it_saves_nothing_new(tmp
     assert c.post("/disclosures", data=form).status_code == 302
     saved = _saved_profile(app)
     assert saved == {"cin": CIN, "disclosures": {}, "note_textblocks": {}, "caro": {},
-                     "shareholders": [], "related_parties": [], "products": []}
+                     "shareholders": [], "related_parties": [], "products": [],
+                     "csr_projects": [], "csr_net_profits": []}
     assert _pending(app, db) == pending                   # and nothing was settled
 
 

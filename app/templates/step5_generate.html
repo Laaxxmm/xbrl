@@ -76,9 +76,10 @@
 {# the warnings, split: MCA V5.1's rule groups, what MCA asks the CS for, the rest #}
 {% set yoy = report.warnings|selectattr("code","equalto","YOY_ANOMALY")|list %}
 {% set others = report.warnings|rejectattr("code","equalto","YOY_ANOMALY")|list %}
-{% set v51 = [] %}{% set asks = [] %}{% set rest = [] %}
+{% set v51 = [] %}{% set asks = [] %}{% set rest = [] %}{% set fishy = [] %}
 {% for f in others %}
-  {% if f.code.startswith("MCA_V51_") %}{% set _ = v51.append(f) %}
+  {% if f.code in ("FIGURE_SCALE_SUSPECT", "FIGURES_DISAGREE") %}{% set _ = fishy.append(f) %}
+  {% elif f.code.startswith("MCA_V51_") %}{% set _ = v51.append(f) %}
   {% elif f.code in ("MCA_REQUIRED_UNANSWERED", "MCA_WAITS_FOR_NOTE", "MCA_PROFILE_DIFFERS",
                      "MCA_NOT_IN_BOARD_REPORT", "MCA_COMPLETION_FAILED") %}
     {% set _ = asks.append(f) %}
@@ -294,6 +295,33 @@
       <p class="hint" style="margin-top:8px">{{ f.message }}</p>
     </div>
   {% endfor %}
+</div>
+{% endif %}
+
+{% if fishy %}
+<div class="card" style="border-left:4px solid var(--danger)">
+  <div class="section-card-head">
+    <h2 style="margin:0">Figures that look wrong — read these before signing</h2>
+    <span class="spacer"></span>
+    <span class="badge red">{{ fishy|length }}</span>
+  </div>
+  <p class="hint" style="margin-top:0">MCA's validation tool checks that a figure is tagged
+    correctly, never that it is right — a filing can say one thing in its signed text and tag
+    another beside it, and still pass. These are the places where this file contradicts itself.
+    Only you can say which figure is meant.</p>
+  <table>
+    <caption class="sr-only">Figures that contradict the filing's own text</caption>
+    <thead><tr><th scope="col">Check</th><th scope="col">What it means</th>
+      <th scope="col">Detail</th></tr></thead>
+    <tbody>
+    {% for f in fishy %}
+      {% set fe = (friendly or {}).get(f.code) %}
+      <tr><td><span class="badge red">{{ f.code }}</span></td>
+          <td>{{ fe.what if fe else '' }}</td>
+          <td class="hint">{{ f.message }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
 </div>
 {% endif %}
 
