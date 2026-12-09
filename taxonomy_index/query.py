@@ -5,16 +5,45 @@ review-screen dropdowns, and validators consume.
 
 import re
 import sqlite3
+import threading
 
 
 class TaxonomyDB:
+    """Read-only access to taxonomy.db.
+
+    ONE CONNECTION PER THREAD. taxonomy.db never changes at runtime, so
+    sharing it between the web server's worker threads is safe — but sharing
+    a single sqlite3 CONNECTION is not: two threads reading through it at the
+    same moment interleave on the same statement state and raise
+    "bad parameter or other API misuse", or return a half-built row. A live
+    filing hit this repeatedly (8 Dec: the Questions screen fires several
+    requests at once), losing the CS's checks and answers to 500s.
+
+    Each thread therefore gets its own connection, made when it first reads.
+    `check_same_thread=True` (the default) keeps one connection and SQLite's
+    own cross-thread guard, which the tests rely on.
+    """
+
     def __init__(self, db_path: str, check_same_thread: bool = True):
-        # taxonomy.db is read-only at runtime, so a single connection can be
-        # shared across the Flask dev server's worker threads
-        # (check_same_thread=False). SQLite's default serialized mode keeps
-        # concurrent reads safe.
-        self.con = sqlite3.connect(db_path, check_same_thread=check_same_thread)
-        self.con.row_factory = sqlite3.Row
+        self.db_path = db_path
+        self._guarded = check_same_thread
+        self._local = threading.local()
+        self._first = self._connect()
+
+    def _connect(self):
+        con = sqlite3.connect(self.db_path, check_same_thread=self._guarded)
+        con.row_factory = sqlite3.Row
+        return con
+
+    @property
+    def con(self):
+        """This thread's connection (the one and only one when guarded)."""
+        if self._guarded:
+            return self._first
+        con = getattr(self._local, "con", None)
+        if con is None:
+            con = self._local.con = self._connect()
+        return con
 
     # ---- retrieval for the constrained matcher -------------------------
     def search(self, query: str, limit: int = 15, monetary_only: bool = False):
