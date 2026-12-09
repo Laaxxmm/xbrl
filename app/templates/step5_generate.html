@@ -78,7 +78,7 @@
 {% set others = report.warnings|rejectattr("code","equalto","YOY_ANOMALY")|list %}
 {% set v51 = [] %}{% set asks = [] %}{% set rest = [] %}{% set fishy = [] %}
 {% for f in others %}
-  {% if f.code in ("FIGURE_SCALE_SUSPECT", "FIGURES_DISAGREE") %}{% set _ = fishy.append(f) %}
+  {% if f.code in ("FIGURE_SCALE_SUSPECT", "FIGURES_DISAGREE", "TEXT_CHARACTER_LOST") %}{% set _ = fishy.append(f) %}
   {% elif f.code.startswith("MCA_V51_") %}{% set _ = v51.append(f) %}
   {% elif f.code in ("MCA_REQUIRED_UNANSWERED", "MCA_WAITS_FOR_NOTE", "MCA_PROFILE_DIFFERS",
                      "MCA_NOT_IN_BOARD_REPORT", "MCA_COMPLETION_FAILED") %}

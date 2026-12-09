@@ -88,6 +88,36 @@ def scale_findings(facts, db, limit: int = 40) -> list:
     return out
 
 
+#   "?77,10,316" / "\ufffd77,10,316" — a currency symbol lost when the text was
+#   written out in a single-byte encoding. Relyon's Skynet 2024-25 file carries
+#   seven of these; a filing that copies such a file carries them too.
+_LOST = re.compile(r"[?\ufffd](?=\s?\d{1,3}(?:,\d{2,3})+|\s?\d{4,})")
+
+
+def text_findings(facts, db, limit: int = 20) -> list:
+    """[Finding] for text that has lost a character before an amount."""
+    out = []
+    for f in facts:
+        e = db.element(f.element)
+        if e is None or not (e.get("is_text_block") or e["data_type"] == "stringItemType"):
+            continue
+        plain = _TAG.sub(" ", str(f.value or ""))
+        hits = _LOST.findall(plain)
+        if not hits:
+            continue
+        where = _LOST.search(plain)
+        out.append(Finding(
+            "TEXT_CHARACTER_LOST", Severity.WARNING,
+            f"{f.element}: {len(hits)} amount{'s' if len(hits) != 1 else ''} in this "
+            f"text begin with “?” where a rupee sign belongs — e.g. "
+            f"“{plain[where.start():where.start() + 24].strip()}”. The character was "
+            f"lost before the text reached this filing; retype it on Disclosures.",
+            element=f.element, context_id=f.context_id))
+        if len(out) >= limit:
+            break
+    return out
+
+
 def agreement_findings(facts, contexts, db, rules) -> list:
     """[Finding] for each pair in `cross_checks` that does not agree. Rules:
     "equal" (a must equal b), "not_above" (a must not exceed b), and
@@ -135,5 +165,6 @@ def agreement_findings(facts, contexts, db, rules) -> list:
 
 
 def check(facts, contexts, db, rules=None) -> list:
-    """Both checks, for the generation report."""
-    return scale_findings(facts, db) + agreement_findings(facts, contexts, db, rules)
+    """All three checks, for the generation report."""
+    return (scale_findings(facts, db) + text_findings(facts, db)
+            + agreement_findings(facts, contexts, db, rules))

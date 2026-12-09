@@ -221,6 +221,12 @@ FRIENDLY_ERRORS = {
                 "into a box that was in thousands or lakhs.",
         "fix": "Check the figure against the signed accounts or annexure and "
                "correct the one that is wrong. MCA's tool cannot see this."},
+    "TEXT_CHARACTER_LOST": {
+        "what": "An amount in a text block begins with “?” where a rupee sign "
+                "belongs. The character was lost before the text reached this "
+                "filing — usually by an earlier tool writing it out wrongly.",
+        "fix": "Retype that text on Disclosures (the board's report, the "
+               "auditor's report or the CSR card), then generate again."},
     "FIGURES_DISAGREE": {
         "what": "Two figures in the filing contradict each other.",
         "fix": "Check both against the signed accounts and correct the wrong "

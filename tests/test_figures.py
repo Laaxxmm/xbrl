@@ -87,15 +87,47 @@ def test_figures_that_agree_raise_nothing(db):
 
 @pytest.mark.skipif(not os.path.exists(os.path.join(
     REPO, "data/clients", CIN, "filings/2024-25/uploads")), reason="client not on this machine")
-def test_the_accepted_skynet_file_shows_its_four_real_errors_and_nothing_else(db):
+def test_the_accepted_skynet_file_shows_its_real_errors_and_nothing_else(db):
     """Calibration against the file MCA accepted: the three CSR amounts at
-    1,000x and the contradiction they cause — and no false alarm."""
+    1,000x, the contradiction they cause, the two texts whose rupee sign was
+    lost — and no false alarm."""
     from engine.load import parse_instance
     up = os.path.join(REPO, "data/clients", CIN, "filings/2024-25/uploads")
     ref = next(os.path.join(up, f) for f in sorted(os.listdir(up))
                if f.startswith("reference_xml_"))
     _, ctxs, _, facts, _ = parse_instance(ref)
     found = figures.check(facts, ctxs, db, _rules(db))
-    assert sorted(f.code for f in found) == ["FIGURES_DISAGREE"] + \
-        ["FIGURE_SCALE_SUSPECT"] * 3
-    assert all("7,710,316" in f.message for f in found)
+    from collections import Counter
+    assert Counter(f.code for f in found) == {
+        "FIGURE_SCALE_SUSPECT": 3, "TEXT_CHARACTER_LOST": 2, "FIGURES_DISAGREE": 1}
+    assert all("7,710,316" in f.message or "?77,10,316" in f.message for f in found)
+
+
+def test_a_rupee_sign_lost_before_an_amount_is_said(db):
+    """Audit (Skynet 2024-25): Relyon's file carries "?77,10,316" seven times
+    — the rupee sign was lost when the text was written out. A filing that
+    copies such a file carries the damage, so it is reported."""
+    facts = [_text("DetailsCSRPolicyTextBlock",
+                   "<span>required to spend an amount of ?77,10,316/- towards CSR</span>")]
+    found = figures.text_findings(facts, db)
+    assert [f.code for f in found] == ["TEXT_CHARACTER_LOST"]
+    assert "?77,10,316" in found[0].message
+
+
+def test_an_ordinary_question_mark_is_not_mistaken_for_a_lost_symbol(db):
+    facts = [_text("DetailsCSRPolicyTextBlock",
+                   "<span>Was the policy published? Yes. 12 projects ran.</span>")]
+    assert figures.text_findings(facts, db) == []
+
+
+def test_the_accepted_skynet_file_shows_its_lost_rupee_signs(db):
+    import os
+    from engine.load import parse_instance
+    up = os.path.join(REPO, "data/clients", CIN, "filings/2024-25/uploads")
+    if not os.path.isdir(up):
+        pytest.skip("client not on this machine")
+    ref = next(os.path.join(up, f) for f in sorted(os.listdir(up))
+               if f.startswith("reference_xml_"))
+    _, _, _, facts, _ = parse_instance(ref)
+    found = figures.text_findings(facts, db)
+    assert found and all("?" in f.message for f in found)
