@@ -136,3 +136,24 @@ def test_the_pending_list_carries_each_reason(db):
     assert pend["Rent"]["why"] == "note_open"             # its note waits for the CS
     by, notes = _run(db, [_f("Expenses", 10_000_000), _f("OtherExpenses", 10_000_000)])
     assert {p["element"]: p for p in notes["pending"]}["CSRExpenditure"]["why"] == "memo"
+
+
+def test_two_rows_with_the_same_pan_are_reported(db):
+    """Audit (Syeds 2024-25, V5.1 error 125): the CS re-entered two related
+    parties with their names spelt correctly instead of correcting the
+    original rows, so each PAN appeared twice and MCA rejected the table."""
+    from engine.contexts import Context, TypedDim
+    axis = db.element("CategoriesOfRelatedPartiesAxis")["qname"]
+    domain = db.typed_domain("RelatedPartiesDomain")["qname"]
+    ctxs, facts = [], []
+    for i, pan in ((1, "AAOFV7392L"), (2, "AAOFV7392L"), (3, "AECPI1267D")):
+        cid = f"RP_{i}"
+        ctxs.append(Context(id=cid, entity_cin=CIN,
+                            period=("duration", RP.cy_start, RP.cy_end),
+                            dims=(TypedDim(axis=axis, domain=domain, value=str(i)),)))
+        facts.append(Fact(element="PermanentAccountNumberOfRelatedParty",
+                          context_id=cid, value=pan))
+    found = [f for f in mca_v51.check(facts, ctxs, db, RP)
+             if f.code == "MCA_V51_DUPLICATE"]
+    assert len(found) == 1 and "AAOFV7392L" in found[0].message
+    assert "listed twice" in found[0].message

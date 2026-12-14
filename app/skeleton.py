@@ -241,6 +241,23 @@ def keep_consistent(facts, contexts, added, db, rules) -> tuple:
 
 
 # --------------------------------------------------------- prior-year carry
+@functools.lru_cache(maxsize=1)
+def _this_year_only() -> frozenset:
+    """Elements MCA accepts for THIS year only — it rejects them for the
+    previous year ("X is not applicable for previous year"). Last year's
+    filing holds them as its own current year, so they are never carried
+    (data/mca_v51_rules.json)."""
+    import json as _json
+    import os as _os
+    path = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                         "data", "mca_v51_rules.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            return frozenset((_json.load(fh).get("current_year_only") or {}).get("elements", []))
+    except (OSError, ValueError):
+        return frozenset()
+
+
 def prior_year_carry(facts, contexts, rp, cin, last, db, rules, level) -> dict:
     """Numeric facts of last year's filing that sit in one of this filing's
     prior-year periods (matched on dates) and that generation did not
@@ -288,6 +305,9 @@ def prior_year_carry(facts, contexts, rp, cin, last, db, rules, level) -> dict:
         key = (f.element, lc.signature())
         if unit is None or key in seen or not _dims_ok(db, lc.dims):
             continue                         # text, a date, or not in this taxonomy
+        if f.element in _this_year_only():
+            out["this_year_only"] = out.get("this_year_only", 0) + 1
+            continue                         # MCA rejects it for the prior year
         if exact_only and unit[0] == "INR" and value % quantum != 0:
             out["imprecise"] += 1            # would need rounding: never carried
             continue

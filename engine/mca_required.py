@@ -304,6 +304,7 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
     # to file: never nil it in the meantime (the note may hold its figure)
     from app.note_lines import parts as note_parts
     memo = set(rules.get("memo", {}).get("elements", ()))
+    this_year_only = set((rules.get("current_year_only") or {}).get("elements", ()))
     waiting = set()
     for parent in open_parents:
         waiting |= set(note_parts(db, parent))
@@ -454,6 +455,8 @@ def complete_required(facts, contexts, db, rp, *, cin, rules, profile=None,
         if f is None:
             continue
         value = _dec(f.value)
+        if other == "py" and element in this_year_only:
+            continue                     # MCA rejects it for the previous year
         if (value == 0 or element in statement_elements) and not lone_part(element, other):
             put(element, other, 0, "pairing")
         elif element in statement_elements and remainder(element, other) is not None:

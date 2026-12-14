@@ -150,20 +150,35 @@
   "cross_checks": {
     "_comment": "Pairs the filing's own structure says must agree. MCA's tool checks tagging, not sense: the Skynet 2024-25 file filed a CSR obligation of 0, Rs 771 crore spent on projects and Rs 2,13,000 of CSR expense in the P&L, all at once, and passed. `says` is shown to the CS; only the CS can say which figure is right.",
     "equal": [
-      {"a": "AmountCSRSpentForFinancialYear", "b": "AmountSpentOnProjectsOrPrograms",
-       "says": "the CSR amount spent for the year should equal what the project table adds up to."},
-      {"a": "PrescribedCSRExpenditure", "b": "AmountCSRToBeSpentForFinancialYear",
-       "says": "the prescribed CSR spend and the amount to be spent for the year should be the same figure."}
+      {
+        "a": "AmountCSRSpentForFinancialYear",
+        "b": "AmountSpentOnProjectsOrPrograms",
+        "says": "the CSR amount spent for the year should equal what the project table adds up to."
+      },
+      {
+        "a": "PrescribedCSRExpenditure",
+        "b": "AmountCSRToBeSpentForFinancialYear",
+        "says": "the prescribed CSR spend and the amount to be spent for the year should be the same figure."
+      }
     ],
     "not_above": [
-      {"a": "AmountSpentOnProjectsOrPrograms", "b": "AmountCSRToBeSpentForFinancialYear",
-       "says": "more was spent on CSR projects than the year's whole CSR obligation — check the scale of both."},
-      {"a": "AmountUnspentCSR", "b": "AmountCSRToBeSpentForFinancialYear",
-       "says": "the unspent CSR amount cannot exceed the amount to be spent for the year."}
+      {
+        "a": "AmountSpentOnProjectsOrPrograms",
+        "b": "AmountCSRToBeSpentForFinancialYear",
+        "says": "more was spent on CSR projects than the year's whole CSR obligation — check the scale of both."
+      },
+      {
+        "a": "AmountUnspentCSR",
+        "b": "AmountCSRToBeSpentForFinancialYear",
+        "says": "the unspent CSR amount cannot exceed the amount to be spent for the year."
+      }
     ],
     "zero_together": [
-      {"a": "CSRExpenditure", "b": "AmountCSRSpentForFinancialYear",
-       "says": "the CSR expense in the profit and loss and the CSR amount spent for the year should either both be nil or both carry a figure."}
+      {
+        "a": "CSRExpenditure",
+        "b": "AmountCSRSpentForFinancialYear",
+        "says": "the CSR expense in the profit and loss and the CSR amount spent for the year should either both be nil or both carry a figure."
+      }
     ]
   },
   "at_least_one": {
@@ -184,50 +199,153 @@
   "requires": {
     "_comment": "In context X, as A is present, B is mandatory (V5.1 errors 17-18, 21-40).",
     "pairs": [
-      ["ProfitLossForPeriodFromContinuingOperations", "ProfitLossForPeriodBeforeMinorityInterest"],
-      ["ProfitBeforeExtraordinaryItemsAndTax", "CashFlowsFromUsedInOperations"],
-      ["PurchaseOfTangibleAssetsClassifiedAsInvestingActivities", "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems"],
-      ["OtherInflowsOutflowsOfCashClassifiedAsInvestingActivities", "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems"],
-      ["AdjustmentsForDepreciationAndAmortisationExpense", "AdjustmentsToProfitLoss"],
-      ["OtherAdjustmentsToReconcileProfitLoss", "AdjustmentsToProfitLoss"],
-      ["AdjustmentsForDecreaseIncreaseInInventories", "AdjustmentsForWorkingCapital"],
-      ["AdjustmentsForDecreaseIncreaseInTradeReceivables", "AdjustmentsForWorkingCapital"],
-      ["AdjustmentsForDecreaseIncreaseInOtherCurrentAssets", "AdjustmentsForWorkingCapital"],
-      ["AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities", "AdjustmentsForWorkingCapital"],
-      ["AdjustmentsForProvisions", "AdjustmentsForWorkingCapital"],
-      ["IncreaseDecreaseInCashAndCashEquivalents", "IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges"]
+      [
+        "ProfitLossForPeriodFromContinuingOperations",
+        "ProfitLossForPeriodBeforeMinorityInterest"
+      ],
+      [
+        "ProfitBeforeExtraordinaryItemsAndTax",
+        "CashFlowsFromUsedInOperations"
+      ],
+      [
+        "PurchaseOfTangibleAssetsClassifiedAsInvestingActivities",
+        "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems"
+      ],
+      [
+        "OtherInflowsOutflowsOfCashClassifiedAsInvestingActivities",
+        "CashFlowsFromUsedInInvestingActivitiesBeforeExtraordinaryItems"
+      ],
+      [
+        "AdjustmentsForDepreciationAndAmortisationExpense",
+        "AdjustmentsToProfitLoss"
+      ],
+      [
+        "OtherAdjustmentsToReconcileProfitLoss",
+        "AdjustmentsToProfitLoss"
+      ],
+      [
+        "AdjustmentsForDecreaseIncreaseInInventories",
+        "AdjustmentsForWorkingCapital"
+      ],
+      [
+        "AdjustmentsForDecreaseIncreaseInTradeReceivables",
+        "AdjustmentsForWorkingCapital"
+      ],
+      [
+        "AdjustmentsForDecreaseIncreaseInOtherCurrentAssets",
+        "AdjustmentsForWorkingCapital"
+      ],
+      [
+        "AdjustmentsForIncreaseDecreaseInOtherCurrentLiabilities",
+        "AdjustmentsForWorkingCapital"
+      ],
+      [
+        "AdjustmentsForProvisions",
+        "AdjustmentsForWorkingCapital"
+      ],
+      [
+        "IncreaseDecreaseInCashAndCashEquivalents",
+        "IncreaseDecreaseInCashAndCashEquivalentsBeforeEffectOfExchangeRateChanges"
+      ]
     ]
   },
   "tables": {
     "_comment": "For table T, mandatory elements on every context of its members (V5.1 errors 55-69). typed: one context per typed member; explicit: per member set.",
     "typed": [
-      {"axis": "KeyManagerialPersonnelsAndDirectorsAxis",
-       "elements": ["DateOfBirthOfKeyManagerialPersonnelOrDirector", "QualificationOfKeyManagerialPersonnelOrDirector",
-                    "SharesHeldByKeyManagerialPersonnelOrDirector", "GrossSalaryToKeyManagerialPersonnelOrDirector",
-                    "KeyManagerialPersonnelOrDirectorRemuneration"]},
-      {"axis": "DirectorsSigningBoardReportAxis",
-       "elements": ["DirectorIdentificationNumberOfDirector", "DateOfSigningBoardReport"]},
-      {"axis": "DirectorsSigningFinancialStatementsAxis",
-       "elements": ["DirectorIdentificationNumberOfDirector", "DateOfSigningOfFinancialStatementsByDirector"]},
-      {"axis": "TypesOfPrincipalProductOrServicesAxis",
-       "elements": ["TurnoverOfProductOrServiceCategory"]}
+      {
+        "axis": "KeyManagerialPersonnelsAndDirectorsAxis",
+        "elements": [
+          "DateOfBirthOfKeyManagerialPersonnelOrDirector",
+          "QualificationOfKeyManagerialPersonnelOrDirector",
+          "SharesHeldByKeyManagerialPersonnelOrDirector",
+          "GrossSalaryToKeyManagerialPersonnelOrDirector",
+          "KeyManagerialPersonnelOrDirectorRemuneration"
+        ]
+      },
+      {
+        "axis": "DirectorsSigningBoardReportAxis",
+        "elements": [
+          "DirectorIdentificationNumberOfDirector",
+          "DateOfSigningBoardReport"
+        ]
+      },
+      {
+        "axis": "DirectorsSigningFinancialStatementsAxis",
+        "elements": [
+          "DirectorIdentificationNumberOfDirector",
+          "DateOfSigningOfFinancialStatementsByDirector"
+        ]
+      },
+      {
+        "axis": "TypesOfPrincipalProductOrServicesAxis",
+        "elements": [
+          "TurnoverOfProductOrServiceCategory"
+        ]
+      }
     ],
     "explicit": [
-      {"axes": ["NameOfShareholderAxis", "ClassesOfShareCapitalAxis"], "period": "duration",
-       "elements": ["TypeOfShare", "NumberOfSharesHeldInCompany", "PercentageOfShareholdingInCompany"]},
-      {"axes": ["ClassificationOfInventoriesAxis"], "period": "duration", "elements": ["ModeOfValuation"]}
+      {
+        "axes": [
+          "NameOfShareholderAxis",
+          "ClassesOfShareCapitalAxis"
+        ],
+        "period": "duration",
+        "elements": [
+          "TypeOfShare",
+          "NumberOfSharesHeldInCompany",
+          "PercentageOfShareholdingInCompany"
+        ]
+      },
+      {
+        "axes": [
+          "ClassificationOfInventoriesAxis"
+        ],
+        "period": "duration",
+        "elements": [
+          "ModeOfValuation"
+        ]
+      }
+    ],
+    "unique": [
+      {
+        "axis": "CategoriesOfRelatedPartiesAxis",
+        "element": "PermanentAccountNumberOfRelatedParty",
+        "says": "two related parties carry the same PAN — the same party is listed twice."
+      },
+      {
+        "axis": "NameOfShareholderAxis",
+        "element": "PANOfShareholder",
+        "says": "two shareholders carry the same PAN — the same holder is listed twice."
+      }
     ]
   },
   "pair_years": {
     "_comment": "Since X is entered for one year, the corresponding value for the other year should be entered (V5.1 errors 112-127). Applies to every non-dimensional numeric duration/instant fact of the primary statements and their notes; this list names the elements V5.1 flagged that are not statement lines.",
     "elements": [
-      "ProfitLossFromDiscontinuingOperationAfterTax", "OthersLongTermOthers", "ValueOfSharesSubscribedButNotFullyPaid",
-      "ChangesInTangibleAssets", "AdjustmentsForProvisions", "OthersLongTerm", "OtherNoncurrentAssetsOthers",
-      "CashAndCashEquivalentsCashFlowStatement", "ProfitLossFromDiscontinuingOperationsBeforeTax",
-      "ForeignCurrencyMonetaryItemTranslationDifferenceLiabilityAccount", "OtherBankBalances",
-      "GrossAmountDueFromCustomersForContractWorkNoncurrent", "GrossAmountDueToCustomersForContractWorkNoncurrent",
-      "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets", "TaxExpenseOfDiscontinuingOperations",
+      "ProfitLossFromDiscontinuingOperationAfterTax",
+      "OthersLongTermOthers",
+      "ValueOfSharesSubscribedButNotFullyPaid",
+      "ChangesInTangibleAssets",
+      "AdjustmentsForProvisions",
+      "OthersLongTerm",
+      "OtherNoncurrentAssetsOthers",
+      "CashAndCashEquivalentsCashFlowStatement",
+      "ProfitLossFromDiscontinuingOperationsBeforeTax",
+      "ForeignCurrencyMonetaryItemTranslationDifferenceLiabilityAccount",
+      "OtherBankBalances",
+      "GrossAmountDueFromCustomersForContractWorkNoncurrent",
+      "GrossAmountDueToCustomersForContractWorkNoncurrent",
+      "AdditionsOtherThanThroughBusinessCombinationsTangibleAssets",
+      "TaxExpenseOfDiscontinuingOperations",
       "DepreciationTangibleAssets"
+    ]
+  },
+  "current_year_only": {
+    "_comment": "Elements MCA accepts for THIS year only: it rejects them for the previous year ('X is not applicable for previous year'). Last year's filing holds them as its own current year, so the prior-year carry must leave them out. Source: V5.1 report on Syeds 2024-25, 14 Dec 2026.",
+    "elements": [
+      "NumberOfEmployeesInTheCompanyAtTheEndOfTheFinancialYear",
+      "PercentageOfChangeInSharesHeldDuringYear",
+      "NumberOfMeetingsOfBoard"
     ]
   }
 }

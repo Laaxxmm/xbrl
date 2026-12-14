@@ -63,12 +63,18 @@ def propose_members(db, axis_qname: str, label: str, limit: int = 6) -> list:
 
 def axis_member_options(db, axis_qname: str) -> list:
     """All members of an axis as {member (qname), label} — the full constrained
-    dropdown the CS picks from when the proposal is wrong."""
+    dropdown the CS picks from when the proposal is wrong.
+
+    The axis's DEFAULT member is never offered: XBRL forbids it in a context,
+    so picking it files nothing on that axis and MCA rejects the table. Syeds
+    2024-25 had all five borrowings classified under it, which cost thirteen
+    validation errors."""
     axis_local = split_qname(axis_qname)[1]
+    default = db.axis_default(axis_local)
     opts = []
     for m in db.axis_members(axis_local):
         e = db.element(m)
-        if e is not None:
+        if e is not None and m != default:
             opts.append({"member": e["qname"], "label": _standard_label(db, m)})
     opts.sort(key=lambda x: x["label"])
     return opts

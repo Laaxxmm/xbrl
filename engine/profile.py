@@ -474,6 +474,24 @@ def _member_rows(g, entities, db, axis_qname, period, profile):
     return contexts, facts
 
 
+def _without_defaults(db, members: dict) -> dict:
+    """`members` with every axis dropped whose member is that axis's DEFAULT.
+
+    A fact without an axis already means the axis's default member, so XBRL
+    forbids writing it: MCA rejects the whole table when one appears ("the
+    default member dimension … must never appear in the context", Syeds
+    2024-25, where five borrowings were classified under the time-period
+    domain head and took twelve more errors down with them). Dropping the
+    axis keeps exactly the meaning the CS chose."""
+    out = {}
+    for axis, member in (members or {}).items():
+        default = db.axis_default(split_qname(axis)[1])
+        if default and split_qname(member)[1] == default:
+            continue
+        out[axis] = member
+    return out
+
+
 def classified_facts(classifications: list, db, rp, cin: str = "", issues: list = None):
     """Build multi-axis dimensional facts from CS-confirmed classifications.
 
@@ -505,7 +523,7 @@ def classified_facts(classifications: list, db, rp, cin: str = "", issues: list 
         e = db.element(c["element"])
         if e is None:
             raise LookupError(f"element {c['element']!r} not in taxonomy.db")
-        members = tuple(c.get("members", {}).items())
+        members = tuple(_without_defaults(db, c.get("members", {})).items())
         years = [(base_for[e["period_type"]][0], c["value"])]
         if c.get("py_value") is not None:
             years.append((base_for[e["period_type"]][1], c["py_value"]))

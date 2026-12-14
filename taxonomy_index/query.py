@@ -99,6 +99,19 @@ class TaxonomyDB:
             "SELECT uri, definition FROM elrs ORDER BY definition")]
 
     # ---- dimensions ------------------------------------------------------
+    def axis_default(self, axis: str):
+        """An axis's DEFAULT member (its dimension-default arc), or None.
+
+        XBRL forbids a default member from ever appearing in a context: a
+        fact without the axis already means that member. MCA's validator
+        rejects the whole table when one does appear ("the default member
+        dimension … must never appear in the context"), so nothing may file
+        it and nothing may offer it as a choice."""
+        r = self.con.execute(
+            "SELECT to_el FROM dimensions WHERE from_el=? AND "
+            "arcrole='dimension-default' LIMIT 1", (axis,)).fetchone()
+        return r["to_el"] if r else None
+
     def axis_members(self, axis: str):
         """Walk dimension-domain then domain-member arcs to list valid
         members for an axis — feeds context generation."""

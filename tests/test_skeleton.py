@@ -760,3 +760,24 @@ def test_the_generate_screen_and_questions_page_take_the_decisions(tmp_path, db,
     assert "PY_CARRY_CHANGED" in html and "Changed since your yes" in html
     assert "yes to 4 prior-year figures" in html
     assert "Carry 4 prior-year figures" in c.get("/questions/checks").get_data(as_text=True)
+
+
+def test_an_element_mca_allows_only_this_year_is_not_carried(tmp_path, db, tx):
+    """Audit (Syeds 2024-25, V5.1): the number of employees, the number of
+    board meetings and the percentage change in shares held were carried into
+    the prior year from last year's filing, and MCA answered "not applicable
+    for previous year" to each."""
+    from app import skeleton as S
+    only = sorted(S._this_year_only())
+    assert only, "data/mca_v51_rules.json must list the current-year-only elements"
+    element = next((e for e in only
+                    if db.element(e) and db.element(e)["period_type"] == "duration"), None)
+    assert element, only
+    _, ctxs, _, _ = _contexts(db, LAST_FY, tx)
+    with rounding_level(LEVEL):
+        xml = _write(tmp_path, db, ctxs, [_fact(db, element, "D_CY", 6),
+                                          _fact(db, tx["lines"][0], "I_CY", 70000)])
+    got, _ = _carry(db, tx, xml)
+    assert element not in [f.element for f, _ in got["add"]]
+    assert got["this_year_only"] == 1
+    assert tx["lines"][0] in [f.element for f, _ in got["add"]]      # the rest still carries

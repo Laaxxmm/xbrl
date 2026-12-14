@@ -43,6 +43,7 @@ def rules(db, path: str = RULES_PATH) -> dict:
     for k, v in req.get("when_true", {}).items():
         names |= {k, *v}
     names |= set(r.get("memo", {}).get("elements", []))
+    names |= set(r.get("current_year_only", {}).get("elements", []))
     for pairs in (r.get("cross_checks") or {}).values():
         if isinstance(pairs, list):
             names |= {n for p in pairs for n in (p["a"], p["b"])}
@@ -52,6 +53,8 @@ def rules(db, path: str = RULES_PATH) -> dict:
         names |= {t["axis"], *t["elements"]}
     for t in r["tables"]["explicit"]:
         names |= {*t["axes"], *t["elements"]}
+    for t in r["tables"].get("unique", []):
+        names |= {t["axis"], t["element"]}
     names |= set(r["pair_years"]["elements"])
     bad = sorted(n for n in names if db.element(n) is None)
     if bad:
@@ -185,6 +188,22 @@ def check(facts, contexts, db, rp, path: str = RULES_PATH) -> list:
                     f"{'/'.join(t['axes'])} row {named[key]}: MCA requires "
                     f"{', '.join(gone)}.", gone[0])
 
+    # 4b. a value MCA requires to be unique on an axis, used twice
+    for t in r["tables"].get("unique", []):
+        seen = defaultdict(list)
+        for f in facts:
+            c = ctx.get(f.context_id)
+            if c is None or f.element != t["element"] or t["axis"] not in _axes(c):
+                continue
+            value = str(f.value or "").strip().upper()
+            if value:
+                seen[value].append(c.id)
+        for value, where in seen.items():
+            if len(where) > 1:
+                add("MCA_V51_DUPLICATE",
+                    f"{t['element']} “{value}” is used by {len(where)} rows of "
+                    f"{t['axis']} ({', '.join(where[:4])}) — {t['says']}", t["element"])
+
     # 5. an asset class balance at a year end needs that year's movement
     movement = {"TangibleAssets": "ChangesInTangibleAssets",
                 "IntangibleAssets": "ChangesInIntangibleAssets"}
@@ -236,6 +255,7 @@ RULE_TITLES = {
     "MCA_V51_MOVEMENT": "asset balances without that year's movement",
     "MCA_V51_PAIR": "figures filed for one year only",
     "MCA_V51_HTML": "text blocks whose HTML MCA's checker rejects",
+    "MCA_V51_DUPLICATE": "rows that repeat a value MCA requires to be unique",
 }
 
 

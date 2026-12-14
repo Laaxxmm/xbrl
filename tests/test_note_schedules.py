@@ -793,3 +793,34 @@ def test_a_classification_note_whose_roles_do_not_resolve_fails_at_load(db, tmp_
     monkeypatch.setattr(profile, "DEFAULT_FIELDS", bad)
     with pytest.raises(LookupError):
         load_classification_notes(db)
+
+
+def test_an_axis_default_member_is_never_filed_or_offered(db):
+    """Audit (Syeds 2024-25, V5.1): all five borrowings were classified under
+    ClassificationBasedOnTimePeriodAxis' DOMAIN HEAD, which is the axis's
+    default member. XBRL forbids a default member in a context, so MCA
+    rejected it and voided the whole borrowings table — thirteen errors. The
+    axis is dropped instead (a fact without the axis already means its
+    default), and the screen never offers it."""
+    from engine.profile import classified_facts, _without_defaults
+    from matcher.members import axis_member_options
+    from app.services import reporting_period_from_fy
+    axis = "ClassificationBasedOnTimePeriodAxis"
+    default = db.axis_default(axis)
+    assert default, "the axis must have a default member for this test to mean anything"
+    axis_q, default_q = db.element(axis)["qname"], db.element(default)["qname"]
+
+    assert _without_defaults(db, {axis_q: default_q}) == {}
+    other = next(m for m in db.axis_members(axis) if m != default)
+    other_q = db.element(other)["qname"]
+    assert _without_defaults(db, {axis_q: other_q}) == {axis_q: other_q}
+
+    rp = reporting_period_from_fy(FY)
+    ctxs, facts = classified_facts(
+        [{"element": "Borrowings", "value": 100000, "members": {axis_q: default_q}}],
+        db, rp, CIN)
+    assert [f.value for f in facts] == ["100000"]
+    assert all(not c.dims for c in ctxs) or not ctxs      # no axis left to carry
+
+    assert default_q not in {o["member"] for o in axis_member_options(db, axis_q)}
+    assert other_q in {o["member"] for o in axis_member_options(db, axis_q)}

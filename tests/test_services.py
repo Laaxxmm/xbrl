@@ -167,7 +167,9 @@ def test_related_party_and_product_dimensional_facts(db):
                                         "profile.json")))
     contexts, facts = dimensional_facts(prof, db, reporting_period_from_fy(FY))
     names = [f.value for f in facts if f.element == "NameOfRelatedParty"]
-    assert len(names) == 5 and "Ihsan Agro Mills Private Limited" in names
+    # one row per related party the CS has saved (the client's list grows)
+    assert len(names) == len(prof["related_parties"])
+    assert "Ihsan Agro Mills Private Limited" in names
     assert any(f.element == "TurnoverOfProductOrServiceCategory"
                and f.value == "2448621000" for f in facts)
     # directors still emit (generalised axis-prefix didn't regress them)
@@ -396,6 +398,9 @@ def test_borrowings_footnote_attached_with_tie_out(tmp_path, db):
     assert "Loan from Directors" in cy.footnote and "APEX" in cy.footnote
     assert "64,86,26,000" in cy.footnote        # Total ties to the fact value
     assert b"footnoteArc" in out["xml"]
+    # MCA's footnote schema allows only <td> in a row: a <th> header cell is
+    # rejected outright (Syeds 2024-25, V5.1 errors 29-30)
+    assert "<th>" not in cy.footnote and "<td>Particulars</td>" in cy.footnote
 
 
 def test_borrowings_footnote_negative_tie_out(tmp_path, db, monkeypatch):

@@ -244,6 +244,12 @@ FRIENDLY_ERRORS = {
         "what": "MCA requires another element beside one that is filed.",
         "fix": "Confirm the statement line it belongs to, or answer it on "
                "Disclosures."},
+    "MCA_V51_DUPLICATE": {
+        "what": "Two rows of a table carry the same value where MCA requires "
+                "it to be unique — usually the same party entered twice, once "
+                "with its name misspelt.",
+        "fix": "On Disclosures, correct the first row and remove the duplicate "
+               "instead of adding a second one."},
     "MCA_V51_TABLE": {
         "what": "A table row is missing something MCA requires of every row "
                 "(a date of birth, a shareholding, a turnover).",
@@ -1374,7 +1380,9 @@ def _footnote_html(note_title, end_date, rows, total) -> str:
     a row per note line ('000-rounded, '-' for zero) and a Total = fact value."""
     out = [f"<div>{_html.escape(note_title)}</div>",
            '<table class="bordered">',
-           f"<tr><th>Particulars</th><th>{end_date.strftime('%d %B %Y')}</th></tr>"]
+           # MCA's footnote schema allows only <td> inside a <tr>: a <th>
+           # header cell is rejected outright (Syeds 2024-25, errors 29-30)
+           f"<tr><td>Particulars</td><td>{end_date.strftime('%d %B %Y')}</td></tr>"]
     for label, amt in rows:
         cell = "-" if int(amt) == 0 else _indian_commas(amt)
         out.append(f"<tr><td>{_html.escape(label)}</td><td>{cell}</td></tr>")
