@@ -57,32 +57,48 @@ def scale_findings(facts, db, limit: int = 40) -> list:
     crore times a figure the filing's own text states — and whose own value
     the text does not state anywhere. Each names both numbers so the CS can
     see which is meant."""
-    said, numeric = set(), []
+    said, numeric = {}, []                # amount -> the texts that state it
     for f in facts:
         e = db.element(f.element)
         if e is None:
             continue
         if e.get("is_text_block") or e["data_type"] in ("stringItemType",):
-            said |= text_amounts(f.value)
+            for amount in text_amounts(f.value):
+                said.setdefault(amount, set()).add(f.element)
         elif f.unit_id == "INR" and not f.is_nil:
             v = _dec(f.value)
             if v:
                 numeric.append((f, abs(v)))
-    out = []
+    hits = []
     for f, v in numeric:
         if v in said:
             continue                      # the text states this very figure
         for scale in SCALES:
             if v / scale in said:
-                smaller = v / scale
-                out.append(Finding(
-                    "FIGURE_SCALE_SUSPECT", Severity.WARNING,
-                    f"{f.element} is filed as {v:,.0f}, exactly {scale:,.0f} times "
-                    f"{smaller:,.0f} — a figure this filing's own text states. "
-                    f"Check which is meant: an amount typed into a box that was in "
-                    f"thousands or lakhs comes out this way.",
-                    element=f.element, context_id=f.context_id))
+                hits.append((f, v, scale, said[v / scale]))
                 break
+    # A note that PRINTS its figures in thousands states many of them, each
+    # exactly 1,000 below the tag: that is how the accounts are presented,
+    # not a mistake. A real scale error is an isolated amount (the Skynet CSR
+    # obligation). So a text that explains three or more different tagged
+    # amounts at the same scale is taken as a presentation scale and left
+    # alone — Syeds 2024-25 raised ten of these before this rule.
+    seen = {}
+    for _f, v, scale, texts in hits:
+        for t in texts:
+            seen.setdefault((t, scale), set()).add(v)
+    out = []
+    for f, v, scale, texts in hits:
+        if any(len(seen[(t, scale)]) >= 3 for t in texts):
+            continue
+        smaller = v / scale
+        out.append(Finding(
+            "FIGURE_SCALE_SUSPECT", Severity.WARNING,
+            f"{f.element} is filed as {v:,.0f}, exactly {scale:,.0f} times "
+            f"{smaller:,.0f} — a figure this filing's own text states. "
+            f"Check which is meant: an amount typed into a box that was in "
+            f"thousands or lakhs comes out this way.",
+            element=f.element, context_id=f.context_id))
         if len(out) >= limit:
             break
     return out

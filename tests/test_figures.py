@@ -131,3 +131,27 @@ def test_the_accepted_skynet_file_shows_its_lost_rupee_signs(db):
     _, _, _, facts, _ = parse_instance(ref)
     found = figures.text_findings(facts, db)
     assert found and all("?" in f.message for f in found)
+
+
+def test_a_note_printed_in_thousands_raises_no_scale_alarm(db):
+    """Audit (Syeds 2024-25): a note that PRINTS its figures in thousands
+    states many of them, each exactly 1,000 below the tag. That is how the
+    accounts are presented, not a mistake — ten false alarms before this. A
+    real scale error is an isolated amount."""
+    note = ("<span>Rs. 41,015 reserves, Rs. 11,861 profit, Rs. 92,015 funds, "
+            "Rs. 2,465,674 revenue</span>")
+    facts = [_text("DisclosureOfEarningsPerShareExplanatoryTextBlock", note),
+             _amount("Reserves", 41_015_000), _amount("ProfitLossForPeriod", 11_861_000),
+             _amount("ShareholdersFunds", 92_015_000), _amount("Revenue", 2_465_674_000)]
+    assert figures.scale_findings(facts, db) == []
+
+
+def test_one_isolated_amount_at_the_wrong_scale_is_still_caught(db):
+    """The same text with a single amount in it stays a finding: that is the
+    Skynet CSR obligation, Rs 77,10,316 tagged as Rs 7,71,03,16,000."""
+    facts = [_text("DetailsCSRPolicyTextBlock",
+                   "<span>required to spend \u20b977,10,316/- on CSR activities</span>"),
+             _amount("AmountSpentOnProjectsOrPrograms", 7_710_316_000),
+             _amount("BudgetAmountOutlayProjectOrProgramWise", 7_710_316_000)]
+    found = figures.scale_findings(facts, db)
+    assert len(found) == 2 and all(f.code == "FIGURE_SCALE_SUSPECT" for f in found)
