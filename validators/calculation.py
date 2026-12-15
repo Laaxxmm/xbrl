@@ -121,4 +121,16 @@ def validate_calculation(fs, db, rules) -> list:
                     f"in context {ctx_id}",
                     context_id=ctx_id,
                     detail={"left": str(L), "right": str(R), "id": bi["id"]}))
+            elif L != R:
+                # inside our rounding band, but MCA allows no difference at
+                # all ("'EquityAndLiabilities' should be equal to 'Assets'",
+                # Syeds 2024-25 I_PY, out by 1,000 and reported by nobody)
+                findings.append(Finding(
+                    code + "_ROUNDING", Severity.WARNING,
+                    f"{bi['description']}: {L} vs {R} (difference {abs(L - R)}) "
+                    f"in context {ctx_id}. This is inside the filing's rounding, "
+                    f"but MCA's validation tool allows no difference at all and "
+                    f"will reject it — correct the workbook's column so it adds up.",
+                    context_id=ctx_id,
+                    detail={"left": str(L), "right": str(R), "id": bi["id"]}))
     return findings

@@ -223,6 +223,13 @@ FRIENDLY_ERRORS = {
                 "line. The statement's own figure is untouched.",
         "fix": "Nothing to do unless a line must keep its exact printed "
                "figure — then correct the note in the workbook."},
+    "BS_EQUATION_ROUNDING": {
+        "what": "The balance sheet is out by a small amount in one of its "
+                "columns. It is inside the filing's rounding, so our own "
+                "checks pass it — but MCA's validation tool allows no "
+                "difference at all and will reject the file.",
+        "fix": "Correct that column in the workbook so it adds up exactly, "
+               "then process and generate again."},
     "FIGURE_SCALE_SUSPECT": {
         "what": "A tagged amount is exactly 100 or 1,000 times a figure the "
                 "filing's own text states — the usual sign of rupees typed "

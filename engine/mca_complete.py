@@ -488,6 +488,9 @@ def _complete_class_levels(facts, contexts, db, rp, by_key, by_ctx, put) -> None
             filed[element][base][member] = fact
 
     def context_for(member, base):
+        """This table's context for a member and period — the one already in
+        the filing whatever it is called (last year's carry rebuilds it under
+        its own id), never a second one meaning the same thing."""
         want = next(p for p, b in periods.items() if b == base)
         for c in contexts:
             if c.period == want and member_of(c) == member:
@@ -524,6 +527,8 @@ def _complete_class_levels(facts, contexts, db, rp, by_key, by_ctx, put) -> None
             for level, from_members in sorted(wanted.items(), key=lambda kv: str(kv[0])):
                 if level in here:
                     continue
+                if _family_incomplete(db, element, filed, base, level, in_table):
+                    continue              # see _family_incomplete
                 parts = [here[m] for m in from_members if m in here]
                 if not parts:
                     continue
@@ -545,6 +550,23 @@ def _complete_class_levels(facts, contexts, db, rp, by_key, by_ctx, put) -> None
                     f"{'sum of the' if numeric else ''} class"
                     f"{'es' if len(parts) != 1 else ''} below it")
                 here[level] = by_key[(element, ctx_id)]
+
+
+def _family_incomplete(db, element, filed, base, level, in_table) -> bool:
+    """True when `element` is a total of this table whose parts are not all
+    filed at `level`.
+
+    Lifting such a total alone would put a figure at a level where its parts
+    are missing, and MCA checks every calculation at the company level —
+    Syeds 2024-25 grew two CALC_ROLLUP errors that way, from a carried
+    "increase/decrease in share capital" whose increase last year's filing
+    kept only against the share class. The total simply stays where it is.
+    """
+    kids = {r["child"] for r in db.con.execute(
+        "SELECT DISTINCT child FROM calculation WHERE parent=?", (element,))}
+    if not kids or not (kids <= in_table):
+        return False
+    return any(filed.get(k, {}).get(base, {}).get(level) is None for k in kids)
 
 
 def _members_filed(filed, base) -> set:

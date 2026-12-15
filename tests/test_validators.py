@@ -278,3 +278,27 @@ def test_share_count_with_a_fraction_is_an_error(db, golden):
     hits = [f for f in _run(db, golden, m).errors if f.code == "SHARES_FRACTIONAL"]
     assert len(hits) == 1
     assert "per-share" in hits[0].message
+
+
+def test_a_balance_sheet_out_by_rounding_is_said_because_mca_allows_none(db):
+    """Audit (Syeds 2024-25, V5.1 error 117): the prior-year column was out by
+    1,000 — inside our rounding band, so every check passed it, and MCA
+    rejected the file. Any difference at all is now reported."""
+    from engine.contexts import generate_base_contexts
+    from app.services import reporting_period_from_fy
+    cin = "U51909KA2021PTC153732"
+    rp = reporting_period_from_fy("2024-25")
+    ctxs = generate_base_contexts(rp, cin)
+
+    def codes(assets, eqliab):
+        facts = [Fact("Assets", "I_PY", str(assets), "INR", "-1"),
+                 Fact("EquityAndLiabilities", "I_PY", str(eqliab), "INR", "-1")]
+        out = validate_all(facts, ctxs, db)
+        return [f for f in out.findings if f.code.startswith("BS_EQUATION")]
+
+    off = codes(983_430_000, 983_431_000)
+    assert [f.code for f in off] == ["BS_EQUATION_ROUNDING"]
+    assert off[0].severity == Severity.WARNING          # said, not blocking
+    assert "MCA's validation tool allows no difference" in off[0].message
+    assert codes(983_430_000, 983_430_000) == []        # balanced: silent
+    assert [f.code for f in codes(983_430_000, 990_000_000)] == ["BS_EQUATION"]
