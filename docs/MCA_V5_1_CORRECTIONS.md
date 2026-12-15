@@ -156,6 +156,40 @@ impossible: the Other-expenses detail (Rent, Insurance, …) while the note was
 open, and CSR expenditure, which MCA's accepted filing carries at 213,000
 while the P&L total still ties.
 
+## 1b. The first real measurement: Syeds 2024-25 (14 Dec 2026)
+
+Every earlier V5.1 run was on Skynet's ADOPTED file — Relyon's own XML
+re-emitted — so it passed because it had already passed for Relyon. Syeds is
+the first filing MCA has validated that this tool BUILT from a workbook.
+It came back with 125 errors. They are not 125 problems; they are six.
+
+| Cause | Errors | Status |
+|---|---|---|
+| The axis default member in a context (voids the whole borrowings table) | 13 | fixed |
+| Share-capital items filed with no class named | ~50 | fixed |
+| A note's rounded lines not adding up to its statement line | 4 | fixed |
+| A carried row arriving without the words that identify it | ~10 | fixed |
+| `<th>` in a footnote; facts carried into a year MCA rejects | 5 | fixed |
+| Duplicate PAN on an axis (the CS's data) | 3 | reported before MCA sees it |
+| CS answers, note detail, required elements | ~40 | open |
+
+What this measured, and the number that matters: on the same file our own
+V5.1 mirror reported **4** findings where MCA reported **125**. The mirror
+was transcribed from one V5.1 report on a nearly clean file, so it covers
+what that report happened to contain and is blind to everything else —
+default members, hypercube validity, "at least one child member on an axis",
+per-member mandatory sets. Closing that gap matters more than closing any
+single filing: every rule encoded here is a class of mistake that can never
+reach MCA again.
+
+Two rules learnt from MCA's accepted file, both now enforced:
+
+- Every calculation ties EXACTLY (138 parent checks, 0 inexact). Rounding
+  differences go on a note's largest line; the audited statement total never
+  moves, and each move is reported.
+- A table is filed at every level of its axis: the specific class, the class
+  above it, and the company total with no axis at all.
+
 ## 2. Build order
 
 ### Phase A — make the XML internally exact (highest value, small surface)

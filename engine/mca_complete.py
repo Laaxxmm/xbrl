@@ -19,11 +19,13 @@ reports every addition (`MCA_STRUCTURE_ADDED`) so the CS can see what the
 workbook did not spell out.
 """
 
+import json
+import logging
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 
 from engine.contexts import Context, ExplicitDim
-from engine.facts import Fact, derive_unit
+from engine.facts import Fact, derive_unit, is_numeric
 from engine.namespaces import split_qname
 
 # Missing calculation parents MCA's checks expect when their children are
@@ -79,7 +81,9 @@ def _dec(value):
     return d if d.is_finite() else None
 
 
-def _fmt(value: Decimal) -> str:
+def _fmt(value) -> str:
+    if not isinstance(value, Decimal):      # a wording copied as it stands
+        return str(value)
     return str(int(value)) if value == value.to_integral_value() \
         else format(value.normalize(), "f")
 
@@ -427,4 +431,127 @@ def complete_mca_structure(facts: list, contexts: list, db, rp,
                     "prior-year movement not in the workbook; filed as nil",
                     prior_nil=True)
 
+    _complete_class_levels(facts, contexts, db, rp, by_key, by_ctx, put)
     return facts, added
+
+
+def _complete_class_levels(facts, contexts, db, rp, by_key, by_ctx, put) -> None:
+    """File every item of the share-capital table at each level of the axis's
+    own hierarchy: the specific class, the class above it, and the company
+    total with no axis at all.
+
+    MCA files all three and rejects a filing that names only one of them —
+    "at least one child member out of {EquitySharesMember,
+    PreferenceSharesMember} should be present" was 50 of the 125 errors on
+    Syeds 2024-25, whose share-capital items were filed with no class at all.
+    A level already filed is never touched. A figure is the sum of the
+    classes beneath it; a wording is copied when every class below says the
+    same thing, and left for the CS when they differ (nothing is invented).
+    """
+    from engine.profile import DEFAULT_FIELDS, domain_parents, _levels
+    try:
+        with open(DEFAULT_FIELDS, encoding="utf-8") as fh:
+            cfg = json.load(fh).get("share_capital_table") or {}
+        axis, roles = cfg["axis"], tuple(cfg["roles"])
+        tree = domain_parents(db, axis, roles)
+    except (OSError, ValueError, KeyError, LookupError):
+        logging.exception("share-capital table completion is not configured")
+        return
+    in_table = {r["child"] for r in db.con.execute(
+        "SELECT DISTINCT child FROM presentation WHERE elr IN "
+        f"({','.join('?' * len(roles))})", roles)}
+    periods = {("instant", rp.cy_end): "I_CY", ("instant", rp.py_end): "I_PY",
+               ("duration", rp.cy_start, rp.cy_end): "D_CY",
+               ("duration", rp.py_start, rp.py_end): "D_PY"}
+    cin = contexts[0].entity_cin if contexts else ""
+
+    def member_of(c):
+        """(member local name or None) when the context is this table's —
+        None meaning the company total — or False when it is not."""
+        axes = {split_qname(d.axis)[1] for d in c.dims}
+        if not axes:
+            return None
+        if axes != {axis}:
+            return False
+        d = next(iter(c.dims))
+        return split_qname(d.member)[1] if getattr(d, "member", None) else False
+
+    # what is filed, by element and period: {base: {member or None: value}}
+    filed = defaultdict(lambda: defaultdict(dict))
+    for (element, ctx_id), fact in list(by_key.items()):
+        c, base = by_ctx.get(ctx_id), None
+        if c is None or element not in in_table:
+            continue
+        base = periods.get(c.period)
+        member = member_of(c) if base else False
+        if base and member is not False:
+            filed[element][base][member] = fact
+
+    def context_for(member, base):
+        want = next(p for p, b in periods.items() if b == base)
+        for c in contexts:
+            if c.period == want and member_of(c) == member:
+                return c.id
+        cid = base if member is None else f"{member}_{base}"
+        n = 2
+        while cid in by_ctx:
+            cid, n = f"{cid}_{n}", n + 1
+        dims = () if member is None else (
+            ExplicitDim(db.element(axis)["qname"], db.element(member)["qname"]),)
+        ctx = Context(id=cid, entity_cin=cin, period=want, dims=dims)
+        contexts.append(ctx)
+        by_ctx[cid] = ctx
+        return cid
+
+    for element, by_base in sorted(filed.items()):
+        e = db.element(element)
+        numeric = e is not None and is_numeric(e["data_type"])
+        for base, here in sorted(by_base.items()):
+            # every level this table draws above the classes that are filed
+            wanted = {}
+            for member in [m for m in here if m is not None]:
+                for up in _levels(member, tree, True)[1:]:
+                    wanted.setdefault(up, []).append(member)
+            if None not in here and None not in wanted:
+                wanted.setdefault(None, [m for m in here if m is not None])
+            # filed with no class at all: it belongs to every top class filed
+            if list(here) == [None]:
+                top = sorted({m for m in tree[0] if tree[0][m] is None
+                              and any(m == x or tree[0].get(x) == m
+                                      for x in _members_filed(filed, base))})
+                for m in top:
+                    wanted.setdefault(m, [None])
+            for level, from_members in sorted(wanted.items(), key=lambda kv: str(kv[0])):
+                if level in here:
+                    continue
+                parts = [here[m] for m in from_members if m in here]
+                if not parts:
+                    continue
+                if numeric:
+                    total = sum((_dec(p.value) or Decimal(0) for p in parts), Decimal(0))
+                    value = total
+                else:
+                    words = {str(p.value) for p in parts}
+                    if len(words) != 1:
+                        continue              # the classes differ: only the CS can say
+                    value = words.pop()
+                ctx_id = context_for(level, base)
+                if (element, ctx_id) in by_key:
+                    continue
+                where = "the company total" if level is None else _label(db, level)
+                put(element, ctx_id, value,
+                    f"MCA files the share-capital table at every level: "
+                    f"{element} at {where}, from the "
+                    f"{'sum of the' if numeric else ''} class"
+                    f"{'es' if len(parts) != 1 else ''} below it")
+                here[level] = by_key[(element, ctx_id)]
+
+
+def _members_filed(filed, base) -> set:
+    return {m for by_base in filed.values() for m in by_base.get(base, {}) if m}
+
+
+def _label(db, member) -> str:
+    return next((l["label"] for l in db.labels(member)
+                 if l["role"] == "label" and l["lang"] == "en"), member).replace(
+        " [Member]", "")

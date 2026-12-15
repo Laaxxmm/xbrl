@@ -1048,6 +1048,40 @@ accuracy 91/121, 0 wrong greens):
       never reaches the CSR note — and the signed annexure says nothing was
       spent. The CS must settle which is right.
 
+### MCA V5.1 on Syeds 2024-25 (14 Dec 2026) — 125 errors, the first real
+### measurement of the GENERIC builder (every earlier V5.1 run was on the
+### adopted Relyon copy, which passed because it was Relyon's own file)
+- [x] The axis DEFAULT member was offered on Classify and picked for all five
+      borrowings. XBRL forbids it in a context, so MCA voided the borrowings
+      table: 13 errors. Never offered, and dropped wherever stored.
+- [x] Share-capital items filed with no class named: ~50 errors. MCA files
+      that table at every level of the axis (the specific class, the class
+      above, the company total) and so do we now — Syeds 9 items wrong -> 0.
+- [x] A note's rounded lines must add up to its statement line EXACTLY (MCA's
+      accepted file: 138 calculation checks, 0 inexact). Our tie step only
+      looked at BS/PL/CFS roles. `engine.complete.tie_note_details` now spreads
+      the rounding onto the note's largest line, never the audited total, and
+      reports every move (NOTE_ROUNDING_SPREAD). Syeds 136 checks, 0 inexact.
+- [x] Footnote `<th>` cells (MCA's footnote schema allows only `<td>`).
+- [x] Employee count / board meetings / % change in shares carried into the
+      prior year, which MCA rejects (`current_year_only` in the rules file).
+- [x] A carried ROW now keeps the words that identify it (name, type of
+      share, country): only figures were carried, so MCA saw rows with a
+      percentage and no name — errors 98-100.
+- [x] Duplicate PAN on an axis is reported before MCA sees it. Syeds has
+      related parties 6 and 7 duplicating 3 and 4 (same PANs, re-entered with
+      the names spelt correctly instead of the originals being corrected).
+- [ ] Still open on that report, roughly 50: "at least one of" note detail
+      (1, 3, 4, 6, 9-11), required elements not filed (107-116), the
+      prior-year balance sheet not balancing (117), tangible-asset totals by
+      carrying amount (118-119), borrowings summation (120-121), and the
+      table-presence rules (122-124). Most need a CS answer or the note
+      detail confirmed on Review.
+- [ ] **Our mirror is far weaker than MCA's.** On the same file: ours 4
+      findings, MCA 125. Every V5.1 error must become a permanent check here,
+      or the next filing repeats this. That is the gap to close, not just the
+      125.
+
 Manual / gated on you:
 - [ ] Run a generated XML through MCA Validation Tool V5.1 on the ThinkPad
       (Windows-only). Every V5.1 error → a permanent validator rule + regression

@@ -630,8 +630,12 @@ def test_last_years_share_capital_is_filed_only_when_it_ties_to_the_statement(tm
         assert not [k for k in by if k[0].endswith("_PY") and k[0].startswith("Equity")]
         assert ("I_PY", "NumberOfSharesIssued") not in by
         assert any("previous-year" in m for m in _warned(out, "NOTE_NOT_FILED"))
-    # the parent and the total need last year to tie too
-    assert not any(c.startswith("EquitySharesMember") for c, _ in by)
+    # the parent and the total need last year to tie too: this year's class
+    # rolls up to the class above it and to the company total (MCA files the
+    # table at every level), last year's does not roll up at all
+    assert by[("EquitySharesMember_I_CY", "ShareCapital")] == "980000"
+    assert not any(c.startswith("EquitySharesMember") and c.endswith("_PY")
+                   for c, _ in by)
 
 
 def test_a_total_is_filed_only_when_every_entry_beneath_it_has_the_figure(db):

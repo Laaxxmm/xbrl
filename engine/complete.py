@@ -282,3 +282,59 @@ def tie_calculations(facts: list, db, rounds: int = 24) -> tuple:
         if not progress:
             break
     return facts, changed
+
+
+def tie_note_details(facts: list, db, statement_elements=frozenset()) -> tuple:
+    """Make a NOTE's detail add up to the line it breaks down, exactly.
+
+    Returns (facts, [(element, context, from, to)]). Each note line is
+    rounded on its own, so a note of twenty lines can miss its statement line
+    by a few thousand — MCA rejects that outright, and its accepted filings
+    tie to the rupee (Skynet 2024-25: 138 calculation checks, 0 inexact).
+
+    The statement line is AUDITED, so it is never moved: the rounding
+    difference goes on the largest line of the note, the one it distorts
+    least, and only when the whole difference is inside the rounding band for
+    that many lines. Every adjustment is returned so the CS is told.
+    """
+    half = current_quantum() / 2
+    by_key = {(f.element, f.context_id): f for f in facts}
+    groups = defaultdict(dict)
+    for r in db.con.execute("SELECT elr, parent, child, weight FROM calculation"):
+        if any(h in r["elr"] for h in ("BalanceSheet", "StatementOfProfitAndLoss",
+                                       "CashFlow")):
+            continue                      # tie_calculations owns the statements
+        groups[r["parent"]].setdefault(r["elr"], []).append(
+            (r["child"], Decimal(str(r["weight"]))))
+
+    moved = []
+    for parent, by_elr in groups.items():
+        for ctx in {ctx for (el, ctx) in by_key if el == parent}:
+            pfact = by_key.get((parent, ctx))
+            pv = _decimal(pfact.value) if pfact is not None else None
+            if pv is None:
+                continue
+            for kids in by_elr.values():
+                present = [(c, w) for c, w in kids if (c, ctx) in by_key
+                           and _decimal(by_key[(c, ctx)].value) is not None]
+                if len(present) < 2:
+                    continue              # a single line: nothing to spread onto
+                total = sum((w * _decimal(by_key[(c, ctx)].value) for c, w in present),
+                            Decimal(0))
+                diff = pv - total
+                if diff == 0 or abs(diff) > half * (len(present) + 1):
+                    continue              # exact already, or a real gap: leave it
+                # a note line is moved before a statement line; when every
+                # part is itself a statement line (cash = bank + cash on
+                # hand) the parts are still what rounding distorts, so the
+                # largest part takes it and the audited TOTAL never moves
+                takers = [(c, w) for c, w in present if c not in statement_elements]
+                takers = takers or present
+                child, weight = max(
+                    takers, key=lambda cw: (abs(_decimal(by_key[(cw[0], ctx)].value)),
+                                            cw[0]))
+                fact = by_key[(child, ctx)]
+                was = _decimal(fact.value)
+                fact.value = _format(was + diff / weight)
+                moved.append((child, ctx, _format(was), fact.value))
+    return facts, moved

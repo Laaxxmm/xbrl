@@ -17,7 +17,7 @@ from app import create_app, questions, services, skeleton
 from app import db as appdb
 from engine.contexts import (Context, TypedDim, generate_base_contexts,
                              generate_explicit_dim_contexts, generate_typed_dim_contexts)
-from engine.facts import Fact, derive_unit, standard_units
+from engine.facts import Fact, derive_unit, is_numeric, standard_units
 from engine.instance import InstanceBuilder
 from engine.load import parse_instance
 from engine.rounding import rounding_level
@@ -203,10 +203,15 @@ def test_dimensional_and_typed_facts_are_rebuilt_in_this_filings_contexts(db, tx
         where.setdefault((f.element, bool(c.dims)), set()).add(c.id if not c.dims else "new")
     # this filing's own contexts where it has them; of last year's earlier
     # year only the opening balance of the roll-forward it carries
-    assert where == {(tx["lines"][0], False): {"I_PY"},
-                     (tx["opening"], False): {"I_PY", "I_PPY"},
-                     (tx["cell"], True): {"new"}, (tx["flow"], True): {"new"}}
-    assert len(got["add"]) == 5 and got["earlier"] == 1
+    figures = {k: v for k, v in where.items()
+               if is_numeric(db.element(k[0])["data_type"])}
+    assert figures == {(tx["lines"][0], False): {"I_PY"},
+                       (tx["opening"], False): {"I_PY", "I_PPY"},
+                       (tx["cell"], True): {"new"}, (tx["flow"], True): {"new"}}
+    # beside them, the words that identify each carried row, in that row's
+    # own context (test_a_carried_row_keeps_the_words_that_identify_it)
+    assert all(dims for (_el, dims) in set(where) - set(figures))
+    assert len(got["add"]) == 5 + got["identifiers"] and got["earlier"] == 1
     new = got["contexts"]                           # new ones, no id clash
     assert len(new) == 2 and not {c.id for c in new} & {c.id for c in ours}
     assert any(isinstance(d, TypedDim) and d.value == "7" for c in new for d in c.dims)
@@ -217,6 +222,7 @@ def test_dimensional_and_typed_facts_are_rebuilt_in_this_filings_contexts(db, tx
         xml = InstanceBuilder(db).to_bytes(CIN, ours + new, standard_units(),
                                            mine + [f for f, _ in got["add"]])
     # written and read back, the carried cells are last year's own, fact for fact
+    # (_cells keeps only the facts that carry a unit: the figures)
     _, ctxs, _, facts, _ = parse_instance(io.BytesIO(xml))
     _, lctx, _, lfacts, _ = parse_instance(last_year)
     theirs = {c for c in _cells(lfacts, lctx) if c[1][0] in skeleton._periods(rp, skeleton.PRIOR)
@@ -248,7 +254,9 @@ def test_ours_wins_and_is_counted(db, tx, last_year):
     got, _ = _carry(db, tx, last_year, mine)
     assert (got["ours"], got["ours_differ"], got["restated"]) == (1, 0, 0)
     assert not any(f.element == tx["lines"][0] for f, _ in got["add"])
-    assert len(got["add"]) == 4
+    # the figures, plus the words that identify each carried row (see
+    # test_a_carried_row_keeps_the_words_that_identify_it)
+    assert len(got["add"]) == 4 + got["identifiers"]
 
 
 def test_a_restated_line_takes_its_breakdown_with_it(tmp_path, db, tx):
@@ -781,3 +789,31 @@ def test_an_element_mca_allows_only_this_year_is_not_carried(tmp_path, db, tx):
     assert element not in [f.element for f, _ in got["add"]]
     assert got["this_year_only"] == 1
     assert tx["lines"][0] in [f.element for f, _ in got["add"]]      # the rest still carries
+
+
+def test_a_carried_row_keeps_the_words_that_identify_it(tmp_path, db, tx):
+    """Audit (Syeds 2024-25, V5.1 errors 98-100): only figures were carried,
+    so last year's shareholder rows arrived with a percentage and a number of
+    shares but no name, type of share or country — and MCA rejects a row
+    whose mandatory details are missing. A carried row now brings last year's
+    own words for that row too (never a figure, never a date, never over
+    anything this filing already says)."""
+    rp, ctxs, dim, _typed = _contexts(db, LAST_FY, tx)
+    # a text element of the same note, from taxonomy.db (never a name in code)
+    text_el = next(
+        r["child"] for r in db.con.execute(
+            "SELECT DISTINCT p.child FROM presentation p JOIN elements e ON e.name=p.child "
+            "WHERE e.abstract=0 AND e.data_type='stringItemType' AND e.period_type='instant'"
+            " LIMIT 1"))
+    with rounding_level(LEVEL):
+        xml = _write(tmp_path, db, ctxs + [dim],
+                     [_fact(db, tx["cell"], dim.id, 55000),
+                      Fact(element=text_el, context_id=dim.id, value="SYED HIDAYATH ULLA")])
+    got, _ = _carry(db, tx, xml)
+    carried = {(f.element, f.value) for f, _ in got["add"]}
+    assert (tx["cell"], "55000") in carried          # the figure, as before
+    assert (text_el, "SYED HIDAYATH ULLA") in carried
+    assert got["identifiers"] == 1
+    # the words land in the row's own context, not a plain one
+    ctx = next(c for f, c in got["add"] if f.element == text_el)
+    assert ctx.dims and ctx.signature()[1]

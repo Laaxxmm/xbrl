@@ -102,3 +102,50 @@ def test_reference_scale_check_catches_a_power_of_ten_mistake(tmp_path, db):
     right = [Fact(f.element, f.context_id, str(int(f.value) // 1000),
                   f.unit_id, f.decimals) for f in facts]
     assert reference_scale_findings(right, ctxs, ref, db, rp) == []
+
+
+def test_a_notes_rounded_lines_are_made_to_add_up_to_its_statement_line(db):
+    """Audit (Syeds 2024-25, V5.1 errors 2, 5, 7, 8): each note line is
+    rounded on its own, so a note of twenty lines missed its statement line
+    by up to 3,000 and MCA rejected it. Its accepted filings tie to the
+    rupee. The audited line never moves: the difference goes on the note's
+    largest line."""
+    from engine.complete import tie_note_details
+    facts = [_f("OtherExpenses", 128_757_000),
+             _f("MiscellaneousExpenses", 128_000_000),
+             _f("Rent", 500_000), _f("Insurance", 256_000)]
+    out, moved = tie_note_details(facts, db, statement_elements={"OtherExpenses"})
+    by = {f.element: Decimal(f.value) for f in out}
+    assert by["OtherExpenses"] == 128_757_000          # audited: untouched
+    assert by["MiscellaneousExpenses"] == 128_001_000  # the largest line took it
+    assert by["Rent"] == 500_000 and by["Insurance"] == 256_000
+    assert [m[0] for m in moved] == ["MiscellaneousExpenses"]
+
+
+def test_a_real_gap_is_left_alone_not_papered_over(db):
+    """Only a rounding difference is spread. A gap bigger than the rounding
+    band is a missing line, and the CS must see it."""
+    from engine.complete import tie_note_details
+    facts = [_f("OtherExpenses", 128_759_000), _f("MiscellaneousExpenses", 100_000_000),
+             _f("Rent", 500_000)]
+    out, moved = tie_note_details(facts, db, statement_elements={"OtherExpenses"})
+    assert moved == []
+    assert {f.element: Decimal(f.value) for f in out}["MiscellaneousExpenses"] \
+        == 100_000_000
+
+
+def test_when_every_part_is_a_statement_line_the_total_still_never_moves(db):
+    """Cash = bank + cash on hand, all three from the statements: the parts
+    are what rounding distorts, so the largest part takes the difference."""
+    from engine.complete import tie_note_details
+    facts = [_f("CashAndCashEquivalents", 8_538_000, "I_PY"),
+             _f("BalanceWithBanks", 307_000, "I_PY"),
+             _f("CashOnHand", 8_232_000, "I_PY")]
+    out, moved = tie_note_details(
+        facts, db, statement_elements={"CashAndCashEquivalents", "BalanceWithBanks",
+                                       "CashOnHand"})
+    by = {f.element: Decimal(f.value) for f in out}
+    assert by["CashAndCashEquivalents"] == 8_538_000   # audited total untouched
+    assert by["CashOnHand"] == 8_231_000               # the largest part took it
+    assert by["BalanceWithBanks"] == 307_000
+    assert [m[0] for m in moved] == ["CashOnHand"]

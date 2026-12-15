@@ -1462,5 +1462,13 @@
       "fixed_rows": 3,
       "this_year_only": true
     }
-  ]
+  ],
+  "share_capital_table": {
+    "_comment": "The share-capital classes table. MCA files every item of it at each level of the axis's own hierarchy: the specific class (Equity shares 1), the class above it (Equity shares) and the company total with no axis at all. A filing that names only one of them is rejected: 'at least one child member out of {EquitySharesMember, PreferenceSharesMember} should be present' — 50 of the 125 errors on Syeds 2024-25.",
+    "axis": "ClassesOfShareCapitalAxis",
+    "roles": [
+      "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesShareCapital",
+      "http://www.icai.org/xbrl/taxonomy/role/in-gaap/NotesShareCapital1"
+    ]
+  }
 }

@@ -35,7 +35,7 @@ from collections import defaultdict
 from decimal import Decimal
 
 from engine.contexts import Context, ExplicitDim, TypedDim, base_periods
-from engine.facts import Fact, derive_unit
+from engine.facts import Fact, derive_unit, is_numeric
 from engine.load import parse_instance
 from engine.namespaces import resolve_qname, split_qname
 from validators import DEFAULT_RULES, validate_all
@@ -354,9 +354,47 @@ def prior_year_carry(facts, contexts, rp, cin, last, db, rules, level) -> dict:
             break
         out["earlier"] += len(lone)
         out["add"] = [(f, c) for f, c in out["add"] if id(f) not in lone]
+    _carry_row_identifiers(out, last, ours, db, made)
     used = {c.id for _, c in out["add"]}
     out["contexts"] = [c for c in made.new if c.id in used]
     return out
+
+
+def _carry_row_identifiers(out, last, ours, db, made) -> None:
+    """A carried row of a table keeps the words that identify it.
+
+    Only figures are carried above, because only figures can be checked. But
+    a table's row is not a row without its name: MCA asks for the
+    shareholder's name, the type of share and the country beside the holding,
+    and rejects the row when they are missing ("mandatory element(s)
+    ['TypeOfShare','NameOfShareholder', …] is/are not present", Syeds
+    2024-25). So for every DIMENSIONAL row this carry files into, last year's
+    own non-numeric facts for that same row come too — never a figure, never
+    a date, and never over anything this filing already says.
+    """
+    rows = {c.signature() for _f, c in out["add"] if c.dims}
+    if not rows:
+        return
+    have = {(f.element, c.signature()) for f, c in out["add"]} | set(ours)
+    taken = 0
+    for f in last["facts"]:
+        lc = last["contexts"].get(f.context_id)
+        if lc is None or not lc.dims or lc.signature() not in rows:
+            continue
+        e = db.element(f.element)
+        if e is None or f.is_nil or e["abstract"]:
+            continue
+        if is_numeric(e["data_type"]) or e["data_type"] == "dateItemType":
+            continue                         # a figure or a date: never carried here
+        key = (f.element, lc.signature())
+        if key in have or not str(f.value or "").strip():
+            continue
+        have.add(key)
+        ctx = made.get(lc.period, lc.dims)
+        out["add"].append((Fact(element=f.element, context_id=ctx.id,
+                                value=str(f.value).strip()), ctx))
+        taken += 1
+    out["identifiers"] = taken
 
 
 # -------------------------------------------------------------------- zeros
@@ -477,8 +515,15 @@ def _rows(added, db, why) -> list:
             for d in ctx.dims))
     rows = [{"element": f.element, "label": _std_label(db, f.element),
              "detail": dims(c), "period": _period(c.signature()[0]),
-             "value": f"{to_decimal(f.value):,}", "why": why(f, c)} for f, c in added]
+             "value": _shown(f.value), "why": why(f, c)} for f, c in added]
     return sorted(rows, key=lambda r: (r["label"], r["detail"], r["period"]))
+
+
+def _shown(value) -> str:
+    """A carried value as the decision list shows it: a figure with digit
+    grouping, a word (a shareholder's name, a type of share) as it stands."""
+    number = to_decimal(value)
+    return f"{number:,}" if number is not None else str(value)[:60]
 
 
 def _n(n, word) -> str:

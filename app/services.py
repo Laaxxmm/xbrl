@@ -34,7 +34,8 @@ from matcher.confidence import (PRIOR_MIN_FIGURE, FIRM_MIN_CLIENTS,
                                 source_confidence)
 from matcher.firm_memory import FirmMemory, _POSITIONAL
 from engine.load import parse_instance, instance_taxonomy
-from engine.complete import dedupe_facts, tie_calculations, reference_scale_findings
+from engine.complete import (dedupe_facts, tie_calculations, tie_note_details,
+                             reference_scale_findings)
 from engine.mca_complete import complete_mca_structure
 from engine.instance import InstanceBuilder
 from engine.facts import Fact, standard_units, derive_unit, is_numeric
@@ -215,6 +216,13 @@ FRIENDLY_ERRORS = {
         "fix": "Correct it where it was entered (Company details, the "
                "disclosures, or the line's element on Review), then generate "
                "again."},
+    "NOTE_ROUNDING_SPREAD": {
+        "what": "Each note line is rounded on its own, so a long note can miss "
+                "its statement line by a few thousand. MCA rejects any "
+                "difference, so the rounding was put on the note's largest "
+                "line. The statement's own figure is untouched.",
+        "fix": "Nothing to do unless a line must keep its exact printed "
+               "figure — then correct the note in the workbook."},
     "FIGURE_SCALE_SUSPECT": {
         "what": "A tagged amount is exactly 100 or 1,000 times a figure the "
                 "filing's own text states — the usual sign of rupees typed "
@@ -3038,6 +3046,11 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
             f.value = sanitize_text_block(f.value)
     facts = dedupe_facts(facts)
     facts, tied = tie_calculations(facts, db)
+    # a note's rounded lines must add up to the line they break down, exactly
+    # — MCA rejects a difference of even one unit. The statement line is
+    # audited, so the rounding goes on the note's largest line.
+    facts, note_moved = tie_note_details(
+        facts, db, statement_elements={e for e in confirmed if e})
 
     # a filing whose values are a power of ten off the same-year reference is
     # a scale mistake, not an accounting one: block it while the CS can still
@@ -3105,6 +3118,14 @@ def _generate_from_confirmed(xlsx_path: str, fy: str, cin: str, memory, db,
                        f"so MCA's tangible/intangible table is complete. Check "
                        f"them on Preview; enter last year's movement on the "
                        f"fixed-assets schedule if it was not nil.", element=None)
+    if note_moved:
+        shown = "; ".join(f"{el} {was} -> {now}" for el, _c, was, now in note_moved[:8])
+        report.add("NOTE_ROUNDING_SPREAD", Severity.WARNING,
+                   f"{len(note_moved)} note line"
+                   f"{'s' if len(note_moved) != 1 else ''} moved by the rounding "
+                   f"difference so the note adds up to its statement line exactly, "
+                   f"as MCA requires: {shown}"
+                   + (" …" if len(note_moved) > 8 else ""))
     said = {
         "report": ("MCA_FROM_BOARD_REPORT", "read from the board's report"),
         "policies": ("MCA_FROM_ACCOUNTING_POLICIES",
